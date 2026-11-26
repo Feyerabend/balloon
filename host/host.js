@@ -157,6 +157,17 @@ async function main() {
     post(EV.MOUSE_UP, b, 0, mods(e));
   });
   canvas.addEventListener("contextmenu", e => e.preventDefault());
+  // the wheel scrolls the text or list under the mouse: three lines a
+  // notch, as the characters 30 (up) and 31 (down), which no key types
+  let wheel = 0;
+  canvas.addEventListener("wheel", e => {
+    e.preventDefault();
+    wheel += e.deltaY;
+    while (Math.abs(wheel) >= 40) {
+      post(EV.KEY_DOWN, wheel > 0 ? 31 : 30, 0, 0);
+      wheel -= Math.sign(wheel) * 40;
+    }
+  }, { passive: false });
   addEventListener("keydown", e => {
     // Cmd/Ctrl + = - 0: zoom the machine's screen, not the page
     if (e.metaKey || e.ctrlKey) {

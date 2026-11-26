@@ -202,10 +202,14 @@ from window to window, and the three buttons' roles: red to select, yellow
 for a menu of what to do with the selection, blue for a menu of what to do
 with the window.
 
-*Different:* until there is a debugger (M5b), an error is reported in the
-Transcript with the methods it happened in, and the ControlManager
-abandons the activity with a non-local return, where Smalltalk-80 opens a
-notifier. The label bars carry the Star's stripes. Text has one fixed-width
+*Different:* Smalltalk-80 runs the debugger in a process of its own while
+the one that failed waits, suspended. Balloon has no processes yet, so
+the debugger runs a control loop of its own on top of the methods that
+were running, which stay alive under it: proceed returns from the error,
+abandon goes back to the outermost loop by a non-local return. The tools
+are the book's, smaller: the System Browser's four panes, the Inspector,
+the Debugger's frames, source and variables; there is no notifier before
+the debugger, and the debugger does not step or restart. The label bars carry the Star's stripes. Text has one fixed-width
 font, where Smalltalk-80 had Paragraphs of proportional fonts and styles.
 
 ### 5.10 Persistence, files and network

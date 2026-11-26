@@ -502,6 +502,7 @@ displayString: aString on: aForm at: aPoint clippingBox: aRectangle rule: rule
 	x := aPoint x.
 	aString do: [:c |
 		code := c value.
+		code = 9 ifTrue: [code := 32].   "a tab: one column, blank"
 		(code < first or: [code >= (first + (glyphs width // characterWidth))]) ifTrue: [code := 63].
 		bb sourceOrigin: (code - first * characterWidth) @ 0;
 			destOrigin: x @ aPoint y;

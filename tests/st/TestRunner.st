@@ -73,6 +73,10 @@ deep: n
 !Probe methodsFor: 'examples'!
 here
 	^thisContext printString!
+tempsHere: x
+	| a b |
+	a := 1.
+	^thisContext tempNames!
 name
 	^'one'!
 contents

@@ -203,6 +203,14 @@ static int black_at(int x, int y)
     return (vm_present()[y * screen_w + x] & 0xFFFFFF) == 0;
 }
 
+/* A window's label bar is solid black; the gray background is half black:
+ * look for 24 black pixels in a row, which only a bar has. */
+static int bar_at(int x, int y)
+{
+    for (int i = 0; i < 24; i++) if (!black_at(x + i, y)) return 0;
+    return 1;
+}
+
 static int write_screen(const char *path)
 {
     if (!vm_init(640, 480)) { fprintf(stderr, "FAIL: vm_init\n"); return 0; }
@@ -213,7 +221,7 @@ static int write_screen(const char *path)
 
     /* the Transcript window's title bar is black at its top left (24, 28);
      * drag it by (60, 40), with the mouse a frame at a time */
-    if (!black_at(30, 31)) { fprintf(stderr, "FAIL: no title bar at (30, 31)\n"); write_ppm(path); return 0; }
+    if (!bar_at(26, 29)) { fprintf(stderr, "FAIL: no title bar at (30, 31)\n"); write_ppm(path); return 0; }
     vm_event(EV_MOUSE_MOVE, 40, 32, 0);
     frames(1);
     vm_event(EV_MOUSE_DOWN, 0, 0, 0);
@@ -224,7 +232,7 @@ static int write_screen(const char *path)
     }
     vm_event(EV_MOUSE_UP, 0, 0, 0);
     frames(3);
-    if (!black_at(90, 71) || black_at(30, 31)) {
+    if (!bar_at(86, 69) || bar_at(26, 29)) {
         fprintf(stderr, "FAIL: the window did not move by (60, 40)\n");
         write_ppm(path);
         return 0;
@@ -252,7 +260,26 @@ static int write_screen(const char *path)
     key(4);
     if (!expect("Error: 3 does not understand #foo")) return 0;
     if (interp_state() != RUN_RUNNING) { fprintf(stderr, "FAIL: the error stopped the machine\n"); return 0; }
-    printf("ok: an error reported in the Transcript, and the windows go on\n");
+    frames(5);
+    /* the debugger's window: its label bar is black at the top left */
+    if (!bar_at(44, 37)) { fprintf(stderr, "FAIL: no debugger\n"); write_ppm(path); return 0; }
+    write_ppm("build/debugger.ppm");
+    printf("ok: an error opens the debugger, on the methods that were running\n");
+    /* the yellow button on its list of frames: proceed, the first item */
+    vm_event(EV_MOUSE_MOVE, 100, 80, 0);
+    frames(3);
+    vm_event(EV_MOUSE_DOWN, 1, 0, 0);
+    frames(3);
+    vm_event(EV_MOUSE_UP, 1, 0, 0);
+    frames(5);
+    if (bar_at(44, 37) || interp_state() != RUN_RUNNING) {
+        fprintf(stderr, "FAIL: proceed did not close the debugger\n%s", console);
+        write_ppm(path);
+        return 0;
+    }
+    printf("ok: proceed closes the debugger, and the windows go on\n");
+    vm_event(EV_MOUSE_MOVE, 400, 440, 0);     /* back into the Workspace */
+    frames(3);
 
     /* the yellow button's menu, let go on its first item: do it */
     key(13);
@@ -272,8 +299,50 @@ static int write_screen(const char *path)
     frames(10);
 
     if (interp_state() != RUN_RUNNING) { fprintf(stderr, "FAIL: the machine stopped\n%s", console); return 0; }
-    if (getenv("SHOT_CONSOLE")) fputs(console, stdout);
     if (!write_ppm(path)) return 0;
+
+    /* another error, and abandon, the debugger's second item */
+    key(13);
+    type("nil zork");
+    key(4);
+    if (!expect("Error: nil does not understand #zork")) return 0;
+    frames(5);
+    if (!bar_at(44, 37)) { fprintf(stderr, "FAIL: no second debugger\n"); return 0; }
+    vm_event(EV_MOUSE_MOVE, 100, 80, 0);
+    frames(3);
+    vm_event(EV_MOUSE_DOWN, 1, 0, 0);
+    frames(3);
+    vm_event(EV_MOUSE_MOVE, 100, 80 + 13, 0);
+    frames(3);
+    vm_event(EV_MOUSE_UP, 1, 0, 0);
+    frames(5);
+    if (bar_at(44, 37) || interp_state() != RUN_RUNNING) {
+        fprintf(stderr, "FAIL: abandon did not close the debugger\n%s", console);
+        return 0;
+    }
+    printf("ok: abandon closes the debugger and goes back to the windows\n");
+
+    /* the gray background's menu: open browser, its first item */
+    vm_event(EV_MOUSE_MOVE, 626, 8, 0);
+    frames(3);
+    vm_event(EV_MOUSE_DOWN, 1, 0, 0);
+    frames(3);
+    vm_event(EV_MOUSE_UP, 1, 0, 0);
+    frames(20);
+    /* a category (the third), a class, a protocol and a method, each the first */
+    static const int clicks[4][2] = { { 40, 54 }, { 190, 32 }, { 340, 32 }, { 490, 32 } };
+    for (int i = 0; i < 4; i++) {
+        vm_event(EV_MOUSE_MOVE, clicks[i][0], clicks[i][1], 0);
+        frames(3);
+        vm_event(EV_MOUSE_DOWN, 0, 0, 0);
+        frames(2);
+        vm_event(EV_MOUSE_UP, 0, 0, 0);
+        frames(20);
+    }
+    if (interp_state() != RUN_RUNNING) { fprintf(stderr, "FAIL: the browser stopped the machine\n%s", console); return 0; }
+    write_ppm("build/browser.ppm");
+    printf("ok: the System Browser, opened from the background's menu, showing a method\n");
+    if (getenv("SHOT_CONSOLE")) fputs(console, stdout);
     printf("ok: the Display in %s\n", path);
     return 1;
 }

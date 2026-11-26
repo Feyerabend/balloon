@@ -245,10 +245,43 @@ the inspector, and a Star document can be opened in a Smalltalk browser.
   has come, and the start screen fades when Smalltalk makes its Display.
   Meanwhile the cursor is `Cursor wait`, the hourglass, as in Smalltalk-80
   during long work; `Cursor showWhile:` and `Cursor current` came with it.
-- **M5b — the tools.** The System Browser (categories, classes, protocols,
-  methods; accept to compile), the Inspector, and the Debugger in place
-  of the error report: the stack of contexts, each one's method and
-  variables, proceed and abandon. **The `smalltalk` edition.**
+- **M5b — done (2026-11-26).** The tools. **The `smalltalk` edition.**
+  - `st/mvc/Tools.st`: the **System Browser**, with the four panes of
+    Smalltalk-80 (categories, classes, protocols, methods; a menu for the
+    class side) and the text of the method, or the class's definition,
+    below; accept compiles into the chosen protocol. The **Inspector**,
+    on the fields of any object, named and indexed; accept stores the
+    value of the text in the field. The **Debugger**, which replaces the
+    error report.
+  - The debugger, without processes: an error opens it *on top of* the
+    methods that were running, in a control loop of its own
+    (`ScheduledControllers runUntil:`), so that the stack is alive and can
+    be looked at. Its panes: the frames (`Class(Superclass)>>selector`,
+    starting past `doesNotUnderstand:`), the source of the chosen one, and
+    its variables (self, the receiver's fields, the temporaries by the
+    names the compiler gave them) with the value of the one chosen. Its
+    menu: proceed (the method that raised the error answers nil, and the
+    work goes on), abandon (back to the windows), inspect receiver,
+    inspect field. Accept in it compiles the method again. Errors inside
+    a debugger open another, up to four deep.
+  - Pluggable views: `ListView on:list:selected:changeSelected:menu:` and
+    `TextView on:aspect:change:`; windows of several panes
+    (`addSubView:in:`, in hundredths); the mouse wheel scrolls lists and
+    text (as the characters 30 and 31).
+  - Code is evaluated with self bound to the model's object, the doIt not
+    installed anywhere: `Compiler evaluate:for:` and primitive 136,
+    `executeMethod:`. The text menu has inspect it. Syntax errors are
+    reported in the Transcript (`Compiler failWith:during:`).
+  - The image keeps each method's protocol (from `methodsFor:`) in its
+    class's ClassOrganizer, with its source, and the classes' categories
+    in `SystemOrganization`.
+  - **Tests:** 16 more expressions on the tools as models, without
+    windows (245); `tests/shot.c` now raises an error and sees the
+    debugger open, proceeds, raises another and abandons, and opens the
+    System Browser from the background's menu and clicks down to a
+    method (`docs/debugger.png`, `docs/browser.png`).
+  - **Not yet:** defining classes in the browser; the debugger cannot
+    restart or step, and shows no position in the source; processes.
 - **M6 — snapshots.** Save and resume the image (IndexedDB in the browser,
   a file natively), with a fingerprint and checksum as in Lantern.
 - **S1 — the Star desktop.** Icons for documents, folders and the

@@ -20,6 +20,12 @@ ClassDescription subclass: #Class
 	poolDictionaries: ''
 	category: 'Kernel-Classes'!
 
+Object subclass: #ClassOrganizer
+	instanceVariableNames: 'sources protocols'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Kernel-Classes'!
+
 ClassDescription subclass: #Metaclass
 	instanceVariableNames: 'thisClass'
 	classVariableNames: ''
@@ -81,12 +87,16 @@ addSelector: aSymbol withMethod: aCompiledMethod
 	methodDict at: aSymbol put: aCompiledMethod.
 	self flushCache!
 compile: source
-	"Compile source, a method, install it and keep its source. Answer its selector."
+	^self compile: source classified: nil!
+compile: source classified: protocol
+	"Compile source, a method, install it and keep its source, in protocol
+	(or the one it was in, if nil). Answer its selector."
 	| compiler method |
 	compiler := Compiler new.
 	method := compiler compile: source in: self.
 	self addSelector: compiler selector withMethod: method.
 	self sources at: compiler selector put: source.
+	protocol == nil ifFalse: [self organization classify: compiler selector under: protocol].
 	^compiler selector!
 sourceCodeAt: aSymbol
 	^self sources at: aSymbol ifAbsent: [nil]!
@@ -108,8 +118,36 @@ allInstVarNames
 	superclass == nil ifTrue: [^instanceVariables].
 	^superclass allInstVarNames , instanceVariables!
 sources
-	organization == nil ifTrue: [organization := Dictionary new].
+	^self organization sources!
+organization
+	"The source and the protocol of each method, in a ClassOrganizer."
+	organization == nil ifTrue: [organization := ClassOrganizer new].
 	^organization! !
+
+!ClassOrganizer methodsFor: 'accessing'!
+sources
+	sources == nil ifTrue: [sources := Dictionary new].
+	^sources!
+protocols
+	protocols == nil ifTrue: [protocols := Dictionary new].
+	^protocols!
+protocolOf: aSymbol
+	^self protocols at: aSymbol ifAbsent: [#'as yet unclassified']!
+classify: aSymbol under: aProtocol
+	self protocols at: aSymbol put: aProtocol asSymbol!
+protocolNames
+	"The protocols, sorted."
+	| names |
+	names := OrderedCollection new.
+	self sources keysDo: [:sel | | p |
+		p := self protocolOf: sel.
+		(names includes: p) ifFalse: [names add: p]].
+	^names asSortedArray!
+selectorsIn: aProtocol
+	| sels |
+	sels := OrderedCollection new.
+	self sources keysDo: [:sel | (self protocolOf: sel) = aProtocol ifTrue: [sels add: sel]].
+	^sels asSortedArray! !
 
 !Class methodsFor: 'variables'!
 classVariableAssociationAt: aString

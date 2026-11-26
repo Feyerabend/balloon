@@ -255,6 +255,24 @@ Transcript contents size > 0 ==> true
 Probe new here ==> 'Probe>>here'
 SubProbe new here ==> 'SubProbe(Probe)>>here'
 
+# The tools, as models, without windows
+(#(3 4) inspect) fieldList ==> ('self' '1' '2' )
+(Inspector inspect: 3 @ 4) fieldList ==> ('self' 'x' 'y' )
+| i | i := Inspector inspect: 3 @ 4. i fieldIndex: 3. i fieldText ==> '4'
+| i | i := Inspector inspect: (Array new: 2). i fieldIndex: 2. i acceptFieldText: '6 * 7'. i object ==> (42 nil )
+Probe new tempsHere: 9 ==> ('x' 'a' 'b' )
+Compiler evaluate: 'x' for: 3 @ 4 ==> 3
+Compiler evaluate: 'x := 5. self' for: 3 @ 4 ==> 5@4
+Compiler failWith: [:m | ^'caught: ' , m] during: [Compiler evaluate: '3 +'] ==> 'caught: unexpected nil'
+Integer organization protocolOf: #factorial ==> #arithmetic
+(Integer organization selectorsIn: #printing) ==> (#printString #printString: )
+(SystemOrganization at: #'Kernel-Classes') size > 3 ==> true
+(Point definition occurrencesOf: Character lf) ==> 3
+(Point definition copyFrom: 1 to: 23) ==> 'Object subclass: #Point'
+| b | b := Browser new. b categoryIndex: (b categoryList indexOf: #'Graphics-Primitives'). b classList ==> (#Point #Rectangle #Pen )
+| b | b := Browser new. b categoryIndex: (b categoryList indexOf: #'Graphics-Primitives'). b classIndex: 1. b protocolList ==> (#accessing #arithmetic #comparing #converting #printing #private )
+| b | b := Browser new. b categoryIndex: (b categoryList indexOf: #'Graphics-Primitives'). b classIndex: 1. b protocolIndex: 1. b selectorIndex: 1. b text = ('x' , (String with: Character lf) , '	^x') ==> true
+
 # become:
 | a b | a := Array new: 1. b := 'x'. a become: b. a ==> 'x'
 | a b | a := Array new: 1. b := 'x' copy. a become: b. b ==> (nil )

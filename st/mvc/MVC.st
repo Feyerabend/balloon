@@ -26,7 +26,7 @@ View subclass: #StandardSystemView
 	category: 'Interface-Framework'!
 
 View subclass: #TextView
-	instanceVariableNames: ''
+	instanceVariableNames: 'aspect change'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'Interface-Text'!
@@ -48,6 +48,18 @@ Controller subclass: #TextController
 	classVariableNames: 'Clipboard'
 	poolDictionaries: ''
 	category: 'Interface-Text'!
+
+View subclass: #ListView
+	instanceVariableNames: 'listSelector selectionSelector changeSelector menuSelector top'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Interface-Lists'!
+
+Controller subclass: #ListController
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Interface-Lists'!
 
 Controller subclass: #ScreenController
 	instanceVariableNames: ''
@@ -168,7 +180,19 @@ defaultControllerClass
 addSubView: aView
 	"One view fills the window, below the label."
 	super addSubView: aView.
-	aView frame: (self contentsFrame insetBy: 2)! !
+	aView frame: (self contentsFrame insetBy: 2)!
+addSubView: aView in: aRectangle
+	"A view in a part of the window, below the label: aRectangle is in
+	hundredths of its width and height."
+	| c box |
+	super addSubView: aView.
+	c := self contentsFrame insetBy: 2.
+	box := ((c left + (c width * aRectangle left // 100)) @ (c top + (c height * aRectangle top // 100)))
+		corner: ((c left + (c width * aRectangle right // 100)) @ (c top + (c height * aRectangle bottom // 100))).
+	"neighbouring panes share their border"
+	aRectangle right < 100 ifTrue: [box := box origin corner: (box right + 1) @ box bottom].
+	aRectangle bottom < 100 ifTrue: [box := box origin corner: box right @ (box bottom + 1)].
+	aView frame: box! !
 
 !StandardSystemView methodsFor: 'displaying'!
 displayBorder
@@ -196,21 +220,130 @@ setLabel: aString frame: aRectangle
 
 !TextView class methodsFor: 'instance creation'!
 on: aModel
-	^self new model: aModel! !
+	^self on: aModel aspect: #contents change: #contents:!
+on: aModel aspect: getSelector change: setSelector
+	"A view of the text the model answers to getSelector; accepting it
+	sends setSelector with the text. The model's changed: getSelector
+	shows it again."
+	^self new setAspect: getSelector change: setSelector; model: aModel; yourself! !
 
 !TextView methodsFor: 'accessing'!
 defaultControllerClass
-	^TextController! !
+	^TextController!
+modelText
+	| t |
+	t := model perform: aspect.
+	t == nil ifTrue: [^''].
+	^t!
+acceptText: aString
+	change == nil ifFalse: [model perform: change with: aString]! !
 
 !TextView methodsFor: 'displaying'!
-displayBorder
-	Display fillWhite: frame!
 displayView
 	self controller displayText! !
 
 !TextView methodsFor: 'updating'!
 update: aParameter
-	aParameter == #contents ifTrue: [self controller contentsChanged]! !
+	aParameter == aspect ifTrue: [self controller contentsChanged]! !
+
+!TextView methodsFor: 'private'!
+setAspect: getSelector change: setSelector
+	aspect := getSelector.
+	change := setSelector! !
+
+!ListView class methodsFor: 'instance creation'!
+on: aModel list: listSel selected: selectionSel changeSelected: changeSel menu: menuSel
+	"A view of the list the model answers to listSel, of which the item
+	at the index the model answers to selectionSel is selected; choosing
+	an item sends changeSel with its index (0 for none), and the yellow
+	button's menu is the Array of label and selector pairs the model
+	answers to menuSel."
+	^self new setList: listSel selected: selectionSel change: changeSel menu: menuSel; model: aModel; yourself! !
+
+!ListView methodsFor: 'accessing'!
+defaultControllerClass
+	^ListController!
+list
+	| l |
+	l := model perform: listSelector.
+	l == nil ifTrue: [^#()].
+	^l!
+selection
+	^model perform: selectionSelector!
+menu
+	menuSelector == nil ifTrue: [^nil].
+	^model perform: menuSelector!
+choose: index
+	model perform: changeSelector with: index!
+lineHeight
+	^StrikeFont default height!
+visibleLines
+	^(frame height - 4) // self lineHeight max: 1!
+top
+	top == nil ifTrue: [top := 1].
+	^top!
+scroll: lines
+	top := (self top + lines min: self list size - self visibleLines + 1) max: 1.
+	self display!
+indexAt: aPoint
+	| i |
+	i := aPoint y - frame top - 2 // self lineHeight + self top.
+	(i between: 1 and: self list size) ifFalse: [^0].
+	^i! !
+
+!ListView methodsFor: 'displaying'!
+displayView
+	| y l sel s |
+	l := self list.
+	sel := self selection.
+	"keep the selection in sight"
+	(sel > 0 and: [sel < self top]) ifTrue: [top := sel].
+	(sel > 0 and: [sel >= (self top + self visibleLines)]) ifTrue: [top := sel - self visibleLines + 1].
+	y := frame top + 2.
+	self top to: (l size min: self top + self visibleLines - 1) do: [:i |
+		s := (l at: i) isString ifTrue: [(l at: i) asString] ifFalse: [(l at: i) printString].
+		StrikeFont default displayString: s on: Display at: (frame left + 4) @ y
+			clippingBox: (self insideFrame) rule: Form store.
+		i = sel ifTrue: [Display reverse: (((frame left + 1) @ y) extent: (frame width - 2) @ self lineHeight)].
+		y := y + self lineHeight]! !
+
+!ListView methodsFor: 'updating'!
+update: aParameter
+	(aParameter == listSelector or: [aParameter == selectionSelector]) ifTrue: [
+		aParameter == listSelector ifTrue: [top := 1].
+		self isVisible ifTrue: [self display]]! !
+
+!ListView methodsFor: 'private'!
+setList: listSel selected: selectionSel change: changeSel menu: menuSel
+	listSelector := listSel.
+	selectionSelector := selectionSel.
+	changeSelector := changeSel.
+	menuSelector := menuSel! !
+
+!ListController methodsFor: 'control'!
+controlActivity
+	| key |
+	Sensor redButtonPressed ifTrue: [^self redButtonActivity].
+	Sensor yellowButtonPressed ifTrue: [^self yellowButtonActivity].
+	Sensor blueButtonPressed ifTrue: [^view topView controller blueButtonActivity].
+	key := Sensor keyboard.
+	key == nil ifTrue: [^self].
+	key value = 30 ifTrue: [^view scroll: -3].
+	key value = 31 ifTrue: [^view scroll: 3]!
+redButtonActivity
+	"Choose the item let go on; choosing the selected one again chooses none."
+	| i |
+	[Sensor redButtonPressed] whileTrue: [System yield].
+	i := view indexAt: Sensor mousePoint.
+	i = 0 ifTrue: [^self].
+	i = view selection ifTrue: [i := 0].
+	view choose: i!
+yellowButtonActivity
+	| items choice |
+	items := view menu.
+	items == nil ifTrue: [^Sensor waitNoButton].
+	choice := (PopUpMenu labels: (items collect: [:pair | pair at: 1])) startUp.
+	choice = 0 ifFalse: [model perform: ((items at: choice) at: 2)]! !
 
 !Controller methodsFor: 'accessing'!
 model: aModel view: aView
@@ -309,7 +442,7 @@ contentsChanged
 	self takeContents.
 	(view isVisible and: [view frame notNil]) ifTrue: [self displayText]!
 takeContents
-	text := model contents.
+	text := view modelText.
 	start := stop := text size + 1.
 	starts := nil.
 	top := 1.
@@ -325,6 +458,11 @@ controlActivity
 	key == nil ifFalse: [self typed: key]!
 isControlActive
 	^self viewHasCursor! !
+
+!TextController methodsFor: 'scrolling'!
+scroll: lines
+	top := (top + lines min: self lineStarts size - self visibleLines + 1) max: 1.
+	self displayText! !
 
 !TextController methodsFor: 'layout'!
 font
@@ -386,7 +524,7 @@ scrollToSelection
 displayText
 	| s y font box line last |
 	font := self font.
-	box := view frame.
+	box := view insideFrame.
 	Display fillWhite: box.
 	s := self lineStarts.
 	y := self textOrigin y.
@@ -447,6 +585,8 @@ typed: aCharacter
 	code = 3 ifTrue: [^self copySelection].
 	code = 24 ifTrue: [^self cut].
 	code = 22 ifTrue: [^self paste].
+	code = 30 ifTrue: [^self scroll: -3].
+	code = 31 ifTrue: [^self scroll: 3].
 	(code >= 32 and: [code < 127]) ifTrue: [self replaceSelectionWith: (String with: aCharacter)]!
 backspace
 	start = stop ifTrue: [start > 1 ifTrue: [start := start - 1]].
@@ -455,25 +595,36 @@ backspace
 !TextController methodsFor: 'menu messages'!
 yellowButtonActivity
 	| choice |
-	choice := (PopUpMenu labels: #('do it' 'print it' 'cut' 'copy' 'paste' 'accept' 'cancel')) startUp.
+	choice := (PopUpMenu labels: #('do it' 'print it' 'inspect it' 'cut' 'copy' 'paste' 'accept' 'cancel')) startUp.
 	choice = 1 ifTrue: [^self doIt].
 	choice = 2 ifTrue: [^self printIt].
-	choice = 3 ifTrue: [^self cut].
-	choice = 4 ifTrue: [^self copySelection].
-	choice = 5 ifTrue: [^self paste].
-	choice = 6 ifTrue: [^self accept].
-	choice = 7 ifTrue: [^self contentsChanged]!
+	choice = 3 ifTrue: [^self inspectIt].
+	choice = 4 ifTrue: [^self cut].
+	choice = 5 ifTrue: [^self copySelection].
+	choice = 6 ifTrue: [^self paste].
+	choice = 7 ifTrue: [^self accept].
+	choice = 8 ifTrue: [^self contentsChanged]!
 code
 	"The selection, or with none, the line the caret is in."
 	| k |
 	start = stop ifFalse: [^self selection].
 	k := self lineOf: start.
 	^self text copyFrom: (self lineStarts at: k) to: (self lineEnd: k) - 1!
+evaluate
+	"The value of the code, evaluated with the model's doItReceiver as self."
+	^Compiler evaluate: self code for: model doItReceiver!
+syntaxError: aString
+	Transcript show: 'Syntax error: ' , aString; cr.
+	^nil!
 doIt
-	^Compiler evaluate: self code!
+	^Compiler failWith: [:msg | ^self syntaxError: msg] during: [self evaluate]!
+inspectIt
+	| result |
+	result := Compiler failWith: [:msg | ^self syntaxError: msg] during: [self evaluate].
+	^result inspect!
 printIt
 	| result k |
-	result := Compiler evaluate: self code.
+	result := Compiler failWith: [:msg | ^self syntaxError: msg] during: [self evaluate].
 	start = stop ifTrue: [
 		k := self lineOf: start.
 		start := stop := self lineEnd: k].
@@ -489,7 +640,7 @@ copySelection
 paste
 	Clipboard == nil ifFalse: [self replaceSelectionWith: Clipboard]!
 accept
-	model contents: self text! !
+	Compiler failWith: [:msg | ^self syntaxError: msg] during: [view acceptText: self text]! !
 
 !ScreenController methodsFor: 'control'!
 isControlActive
@@ -497,10 +648,11 @@ isControlActive
 controlActivity
 	| choice |
 	Sensor redButtonPressed ifTrue: [^Sensor waitNoButton].
-	choice := (PopUpMenu labels: #('open workspace' 'open transcript' 'restore display')) startUp.
-	choice = 1 ifTrue: [^ScheduledControllers openWorkspace].
-	choice = 2 ifTrue: [^ScheduledControllers openTranscript].
-	choice = 3 ifTrue: [^ScheduledControllers restore]! !
+	choice := (PopUpMenu labels: #('open browser' 'open workspace' 'open transcript' 'restore display')) startUp.
+	choice = 1 ifTrue: [^Browser open].
+	choice = 2 ifTrue: [^ScheduledControllers openWorkspace].
+	choice = 3 ifTrue: [^ScheduledControllers openTranscript].
+	choice = 4 ifTrue: [^ScheduledControllers restore]! !
 
 !PopUpMenu class methodsFor: 'instance creation'!
 labels: anArray
@@ -614,6 +766,8 @@ pushBack: aController
 	self restore!
 isFront: aView
 	^active notNil and: [active view == aView]!
+controllers
+	^controllers!
 checkScreen
 	"The host's screen has changed size: make a Display to fit it, keep
 	every window's label on it, and draw them all again."
@@ -630,6 +784,16 @@ restore
 	Display fill: Display boundingBox mask: Form gray.
 	controllers do: [:c | c view display]! !
 
+!ControlManager methodsFor: 'running'!
+runUntil: aBlock
+	"Give the mouse to the windows, as the outermost loop does, until
+	aBlock answers true: the debugger runs so, on top of the methods that
+	were running when the error happened."
+	[aBlock value] whileFalse: [self cycle]!
+openView: aView
+	"Schedule a window, made by a tool."
+	self schedule: aView controller! !
+
 !ControlManager methodsFor: 'errors'!
 protect: aBlock
 	"Run aBlock; an error inside it comes back here (see recover)."
@@ -643,6 +807,10 @@ recover
 	r := recovery.
 	recovery := nil.
 	Cursor normal show.
+	"the debuggers' loops are being abandoned too: close their windows"
+	controllers := (controllers reject: [:c | c model isKindOf: Debugger]) asOrderedCollection.
+	active := controllers isEmpty ifTrue: [nil] ifFalse: [controllers last].
+	Debugger reset.
 	self restore.
 	r value: nil! !
 
@@ -669,12 +837,16 @@ workspaceText
 	s := ''.
 	#('"A Workspace. Put the caret in a line, or select some'
 	  'text, and press the yellow button (the middle one, or'
-	  'Option with the left) for a menu: do it, print it."'
+	  'Option with the left) for a menu: do it, print it,'
+	  'inspect it. The gray background has a menu too."'
 	  ''
 	  '3 + 4'
 	  '100 factorial'
 	  '#(3 1 2) collect: [:x | x * x]'
 	  'Transcript show: ''Hello from Balloon''; cr'
+	  'Browser open'
+	  '#(3 4) inspect'
+	  '3 zork'
 	  '(Pen new defaultNib: 2) place: 40 @ 440; goto: 160 @ 360'
 	  'Compiler recompileAll'
 	  'ScheduledControllers restore'

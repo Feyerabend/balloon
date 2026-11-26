@@ -118,6 +118,18 @@ become: otherObject
 	<primitive: 72>
 	self primitiveFailed! !
 
+!Object methodsFor: 'evaluating'!
+executeMethod: aCompiledMethod
+	"Run aCompiledMethod, of no arguments, with the receiver as self,
+	whatever its class: how doIts run without being installed."
+	<primitive: 136>
+	^self primitiveFailed!
+doItReceiver
+	"What self is, in code evaluated in a view of the receiver."
+	^nil!
+inspect
+	^Inspector inspect: self! !
+
 !Object methodsFor: 'message handling'!
 perform: aSymbol
 	<primitive: 83>
@@ -169,10 +181,11 @@ printNl
 
 !Object methodsFor: 'errors'!
 error: aString
-	"Report the error in the Transcript. With windows open, abandon what
-	was being done and go back to them; without, stop the machine. (The
-	debugger comes in M5b.)"
+	"With windows open, open a debugger on the methods that were running;
+	without, report the error in the Transcript, with the methods it
+	happened in, and stop the machine."
 	| c n |
+	ScheduledControllers == nil ifFalse: [^Debugger openOn: thisContext sender message: aString].
 	Transcript show: 'Error: ' , aString; cr.
 	"where it happened: the methods that were running, innermost first"
 	c := thisContext sender.
@@ -181,7 +194,6 @@ error: aString
 		Transcript show: '  in ' , c printString; cr.
 		c := c sender.
 		n := n + 1].
-	ScheduledControllers == nil ifFalse: [ScheduledControllers recover].
 	^self primitiveHalt!
 halt
 	^self error: 'halt'!

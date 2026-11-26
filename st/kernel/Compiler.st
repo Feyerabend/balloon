@@ -79,7 +79,7 @@ ParseNode subclass: #MethodNode
 
 Object subclass: #Compiler
 	instanceVariableNames: 'class code literals temps scopes depth maxDepth blockMax usesSuper selector'
-	classVariableNames: 'SpecialSelectors Inlined'
+	classVariableNames: 'SpecialSelectors Inlined FailBlock LastDoIt LastDoItSource'
 	poolDictionaries: ''
 	category: 'System-Compiler'!
 
@@ -235,6 +235,14 @@ scanHash
 		position := j.
 		^Token kind: #symbol value: (source copyFrom: start + 1 to: j - 1) start: start stop: position].
 	^self error: 'bad #'! !
+
+!Scanner methodsFor: 'errors'!
+error: aString
+	^Compiler syntaxError: aString! !
+
+!Parser methodsFor: 'errors'!
+error: aString
+	^Compiler syntaxError: aString! !
 
 !Parser methodsFor: 'parsing'!
 parseMethod: aString
@@ -591,13 +599,42 @@ statements
 
 !Compiler class methodsFor: 'compiling'!
 evaluate: aString
-	"Compile aString, statements, as the method DoIt of UndefinedObject,
-	run it, and answer the value of its last statement."
-	| compiler method |
+	^self evaluate: aString for: nil!
+evaluate: aString for: anObject
+	"Compile aString, statements, as a method DoIt of anObject's class
+	(so that its instance variables can be named), run it with anObject
+	as self, without installing it, and answer the value of its last
+	statement."
+	| method |
+	method := self new compile: (Parser new parseDoIt: aString) in: anObject class doIt: true.
+	LastDoIt := method.
+	LastDoItSource := aString.
+	^anObject executeMethod: method!
+lastDoIt
+	^LastDoIt!
+lastDoItSource
+	^LastDoItSource!
+failWith: handler during: aBlock
+	"Run aBlock; a syntax error in it is handed to handler, a one-argument
+	block, rather than reported as an error."
+	| old result |
+	old := FailBlock.
+	FailBlock := [:message | FailBlock := old. handler value: message].
+	result := aBlock value.
+	FailBlock := old.
+	^result!
+syntaxError: aString
+	FailBlock == nil ifTrue: [^super error: aString].
+	^FailBlock value: aString!
+tempNamesOf: source in: aClass doIt: doIt
+	"The names of a method's temporaries, its arguments first, in the
+	order its contexts hold them."
+	| compiler |
 	compiler := self new.
-	method := compiler compile: (Parser new parseDoIt: aString) in: UndefinedObject doIt: true.
-	UndefinedObject addSelector: #DoIt withMethod: method.
-	^nil perform: #DoIt!
+	compiler
+		compile: (doIt ifTrue: [Parser new parseDoIt: source] ifFalse: [Parser new parseMethod: source])
+		in: aClass doIt: doIt.
+	^compiler tempNames!
 recompileAll
 	"Compile every method in the image again from its source, check that
 	each is the method already there, byte for byte and literal for
@@ -639,6 +676,14 @@ inlined
 		Inlined := #(ifTrue: ifFalse: ifTrue:ifFalse: ifFalse:ifTrue: and: or:
 			whileTrue: whileFalse: whileTrue whileFalse)].
 	^Inlined! !
+
+!Compiler methodsFor: 'errors'!
+error: aString
+	^Compiler syntaxError: aString! !
+
+!Compiler methodsFor: 'accessing'!
+tempNames
+	^temps asArray! !
 
 !Compiler methodsFor: 'compiling'!
 compile: source in: aClass

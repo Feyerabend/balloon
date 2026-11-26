@@ -131,17 +131,58 @@ printString
 !MethodContext methodsFor: 'printing'!
 printString
 	"Class>>selector, with the class the method was found in."
+	| found |
+	found := self methodClassAndSelector.
+	found == nil ifTrue: [^'a MethodContext'].
+	(found at: 1) == receiver class ifTrue: [^(found at: 1) name , '>>' , (found at: 2)].
+	^receiver class name , '(' , (found at: 1) name , ')>>' , (found at: 2)! !
+
+!MethodContext methodsFor: 'debugging'!
+methodClassAndSelector
+	"The class the method is in and its selector, found by looking for it
+	in the receiver's class and its superclasses; a doIt is DoIt."
 	| c |
 	c := receiver class.
 	[c == nil] whileFalse: [
 		c methodDictionary keysAndValuesDo: [:selector :m |
 			"(a method replaced while it ran is still the same, if not identical)"
-			(m == method or: [m sameAs: method]) ifTrue: [
-				^c == receiver class
-					ifTrue: [c name , '>>' , selector]
-					ifFalse: [receiver class name , '(' , c name , ')>>' , selector]]].
+			(m == method or: [m sameAs: method]) ifTrue: [^Array with: c with: selector]].
 		c := c superclass].
-	^'a MethodContext'! !
+	method == Compiler lastDoIt ifTrue: [^Array with: receiver class with: #DoIt].
+	^nil!
+methodSource
+	| found |
+	method == Compiler lastDoIt ifTrue: [^Compiler lastDoItSource].
+	found := self methodClassAndSelector.
+	found == nil ifTrue: [^nil].
+	^(found at: 1) sourceCodeAt: (found at: 2)!
+tempNames
+	"The names of the temporaries, as the compiler declared them."
+	| source found |
+	source := self methodSource.
+	source == nil ifTrue: [^#()].
+	method == Compiler lastDoIt ifTrue: [
+		^Compiler tempNamesOf: source in: receiver class doIt: true].
+	found := self methodClassAndSelector.
+	^Compiler tempNamesOf: source in: (found at: 1) doIt: false!
+tempAt: index
+	^self basicAt: index!
+tempAt: index put: anObject
+	^self basicAt: index put: anObject! !
+
+!BlockContext methodsFor: 'debugging'!
+receiver
+	^home receiver!
+method
+	^home method!
+methodSource
+	^home methodSource!
+methodClassAndSelector
+	^home methodClassAndSelector!
+tempNames
+	^home tempNames!
+tempAt: index
+	^home tempAt: index! !
 
 !Message methodsFor: 'accessing'!
 selector

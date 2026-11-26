@@ -23,7 +23,7 @@ INTERP_SRC = vm/om.c vm/interp.c vm/image.c vm/bitblt.c vm/screen.c
 # the font, made from fonts/5x9.txt by tools/mkfont.py), then MVC.
 KERNEL_ST = st/kernel/Object.st st/kernel/Behavior.st st/kernel/Magnitude.st \
             st/kernel/Collection.st st/kernel/Methods.st st/kernel/Compiler.st st/kernel/System.st \
-            st/graphics/Graphics.st build/Font.st st/mvc/MVC.st
+            st/graphics/Graphics.st build/Font.st st/mvc/MVC.st st/mvc/Tools.st
 
 CFLAGS        = -std=c11 -Wall -Wextra -Werror -Ivm -Ibuild -D_DEFAULT_SOURCE
 WASM_CFLAGS   = $(CFLAGS) --target=wasm32 -O2 -ffreestanding -fno-builtin -nostdlib -mbulk-memory

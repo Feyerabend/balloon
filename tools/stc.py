@@ -814,6 +814,8 @@ class ClassInfo:
         self.class_ivars = []
         self.methods = {}          # selector -> source, instance side
         self.class_methods = {}
+        self.protocols = {}        # selector -> protocol, from methodsFor:
+        self.class_protocols = {}
         self.obj = self.meta = None
         self.pool = {}             # class variable -> Association Obj
 
@@ -868,12 +870,16 @@ class Builder:
         cname, meta = words[0], words[1] == "class"
         if cname not in self.classes:
             raise CompileError(f"{path}: methods for unknown class {cname}")
-        target = self.classes[cname].class_methods if meta else self.classes[cname].methods
+        info = self.classes[cname]
+        target = info.class_methods if meta else info.methods
+        protocols = info.class_protocols if meta else info.protocols
+        protocol = header.split("'")[1] if header.count("'") >= 2 else "as yet unclassified"
         for chunk in it:
             if not chunk:
                 return
             sel = Parser(chunk).method().selector
             target[sel] = (chunk, path)
+            protocols[sel] = protocol
 
     def define_class(self, chunk):
         p = Parser(chunk)
@@ -1023,7 +1029,7 @@ class Builder:
 
     def build(self, start, out):
         img = self.img
-        need = ["Object", "Behavior", "ClassDescription", "Class", "Metaclass", "UndefinedObject",
+        need = ["Object", "Behavior", "ClassDescription", "Class", "Metaclass", "UndefinedObject", "ClassOrganizer",
                 "True", "False", "SmallInteger", "String", "Symbol", "Array", "Character", "Association",
                 "MethodDictionary", "CompiledMethod", "MethodContext", "BlockContext", "Message",
                 "SystemDictionary"]
@@ -1083,6 +1089,7 @@ class Builder:
                 value = img.new(FMT_POINTERS, c.obj, [self.nil] * len(self.all_ivars(cname)))
             self.globals[name] = self.association(self.symbol(name), value)
         self.globals["CharacterTable"] = self.association(self.symbol("CharacterTable"), self.array(self.chars))
+        self.globals["SystemOrganization"] = self.association(self.symbol("SystemOrganization"), self.nil)
         smalltalk_assoc = self.association(self.symbol("Smalltalk"), self.nil)
         self.globals["Smalltalk"] = smalltalk_assoc
         for a in self.globals.values():
@@ -1118,13 +1125,28 @@ class Builder:
             self.globals["CharacterTable"].fields[1], c[cname].obj, self.symbol(sel),
             smalltalk_assoc, c["Point"].obj,
         ]
-        # every method's source, in its class's organization (see Behavior>>sources)
+        # every method's source and protocol, in its class's organization
+        # (a ClassOrganizer, see ClassDescription>>organization)
+        organizer = self.classes["ClassOrganizer"].obj
         for name in self.order:
             info = self.classes[name]
-            for table, holder in ((info.methods, info.obj), (info.class_methods, info.meta)):
-                assocs = [self.association(self.symbol(sel), self.string(src))
-                          for sel, (src, _) in table.items() if isinstance(src, str)]
-                holder.fields[4] = self.dictionary("Dictionary", assocs)
+            for table, protocols, holder in ((info.methods, info.protocols, info.obj),
+                                             (info.class_methods, info.class_protocols, info.meta)):
+                sources = [self.association(self.symbol(sel), self.string(src))
+                           for sel, (src, _) in table.items() if isinstance(src, str)]
+                prots = [self.association(self.symbol(sel), self.symbol(protocols.get(sel, "as yet unclassified")))
+                         for sel, (src, _) in table.items() if isinstance(src, str)]
+                holder.fields[4] = img.new(FMT_POINTERS, organizer, [
+                    self.dictionary("Dictionary", sources), self.dictionary("Dictionary", prots)])
+
+        # the categories of the classes, as SystemOrganization: a Dictionary
+        # from each category to the names of its classes, in order
+        categories = {}
+        for name in self.order:
+            categories.setdefault(self.classes[name].category or "Uncategorized", []).append(name)
+        self.globals["SystemOrganization"].fields[1] = self.dictionary("Dictionary", [
+            self.association(self.symbol(cat), self.array([self.symbol(n) for n in names]))
+            for cat, names in categories.items()])
 
         if "SymbolTable" in self.globals:
             self.globals["SymbolTable"].fields[1] = self.symbol_table()

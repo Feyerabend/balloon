@@ -112,6 +112,20 @@ asArray
 	self do: [:each | i := i + 1. result at: i put: each].
 	^result! !
 
+!Collection methodsFor: 'sorting'!
+asSortedArray
+	"The elements, in order by <=, sorted by insertion."
+	| a j x |
+	a := self asArray.
+	2 to: a size do: [:i |
+		x := a at: i.
+		j := i - 1.
+		[j >= 1 and: [(x <= (a at: j)) and: [(x = (a at: j)) not]]] whileTrue: [
+			a at: j + 1 put: (a at: j).
+			j := j - 1].
+		a at: j + 1 put: x].
+	^a! !
+
 !Collection methodsFor: 'testing'!
 isEmpty
 	^self size = 0!
@@ -286,6 +300,14 @@ sameCharactersAs: aString
 	self size = aString size ifFalse: [^false].
 	1 to: self size do: [:i | (self at: i) == (aString at: i) ifFalse: [^false]].
 	^true! !
+
+!String methodsFor: 'comparing'!
+<= aString
+	^(aString < self) not!
+> aString
+	^aString < self!
+>= aString
+	^(self < aString) not! !
 
 !String methodsFor: 'testing'!
 isString

@@ -22,20 +22,23 @@ images, fonts or artwork.
 
 ## Status
 
-M5a: Smalltalk-80's windows. A first image, built from `st/` by a
+M5b: the `smalltalk` edition. A first image, built from `st/` by a
 bootstrap compiler in Python, holds a compiler written in Smalltalk; at
 boot it compiles all of the image's methods again, itself included, and
 checks that every one is the same as the bootstrap compiler's. Then it
-makes a Display and opens the environment on it, Model-View-Controller as
-in Smalltalk-80: a Transcript and a Workspace in windows with label bars,
-the red button to select and drag, the yellow button's menu to do it or
-print it, the blue button's to move, put under or close a window. An error
-is reported in the Transcript with where it happened, and the windows go
-on. Below: the Blue Book's bytecode interpreter, BitBlt, LargeIntegers,
-and the object memory with the book's object table. Next: the System
-Browser, the Inspector and the Debugger.
+opens Smalltalk-80's environment on a Display it makes: windows,
+Model-View-Controller as in Smalltalk-80, the red, yellow and blue
+buttons, a Transcript and a Workspace, and the tools: the System Browser,
+the Inspector, and the Debugger, which opens on the methods that were
+running when an error happened, and proceeds or abandons. Below: the Blue
+Book's bytecode interpreter, BitBlt, LargeIntegers, and the object memory
+with the book's object table.
 
 ![The Transcript and a Workspace, in which expressions have been typed, done and printed](docs/desktop.png)
+
+![The Debugger, after 3 foo: the frames, the source of the one chosen, its variables](docs/debugger.png)
+
+![The System Browser: categories, classes, protocols, methods, and the source of the one chosen](docs/browser.png)
 
 ## Try it
 

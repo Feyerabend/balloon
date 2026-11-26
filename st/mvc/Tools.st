@@ -1,0 +1,359 @@
+"The tools of Smalltalk-80: the Inspector, the System Browser and the
+Debugger, each a model with views on it in a window: lists, and text that
+can be edited, evaluated in, and accepted."!
+
+Object subclass: #Inspector
+	instanceVariableNames: 'object field'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Interface-Inspector'!
+
+Object subclass: #Browser
+	instanceVariableNames: 'category className meta protocol selector'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Interface-Browser'!
+
+Object subclass: #Debugger
+	instanceVariableNames: 'message contexts frame field done'
+	classVariableNames: 'Depth'
+	poolDictionaries: ''
+	category: 'Interface-Debugger'!
+
+!Inspector class methodsFor: 'opening'!
+inspect: anObject
+	"Open a window on anObject's fields. Without windows, answer the
+	Inspector."
+	| inspector v name |
+	inspector := self new setObject: anObject.
+	ScheduledControllers == nil ifTrue: [^inspector].
+	name := anObject class name.
+	v := StandardSystemView label: ((name at: 1) isVowel ifTrue: ['an '] ifFalse: ['a ']) , name
+		frame: (ScheduledControllers fit: (Sensor mousePoint + (8 @ 8) extent: 300 @ 160)).
+	v model: inspector.
+	v addSubView: (ListView on: inspector list: #fieldList selected: #fieldIndex
+		changeSelected: #fieldIndex: menu: #fieldMenu) in: (0 @ 0 corner: 35 @ 100).
+	v addSubView: (TextView on: inspector aspect: #fieldText change: #acceptFieldText:)
+		in: (35 @ 0 corner: 100 @ 100).
+	ScheduledControllers openView: v.
+	^inspector! !
+
+!Inspector methodsFor: 'fields'!
+object
+	^object!
+fieldList
+	"self, the named fields, then the indexed ones (the first 200)."
+	| names |
+	names := OrderedCollection with: 'self'.
+	names addAll: object class allInstVarNames.
+	1 to: (self indexedSize min: 200) do: [:i | names add: i printString].
+	^names asArray!
+indexedSize
+	(object class == SmallInteger or: [object class isVariable not]) ifTrue: [^0].
+	^object basicSize!
+namedSize
+	object class == SmallInteger ifTrue: [^0].
+	^object class allInstVarNames size!
+fieldIndex
+	^field == nil ifTrue: [0] ifFalse: [field]!
+fieldIndex: anInteger
+	field := anInteger.
+	self changed: #fieldIndex.
+	self changed: #fieldText!
+fieldValue
+	| i |
+	i := self fieldIndex.
+	i <= 1 ifTrue: [^object].
+	i <= (self namedSize + 1) ifTrue: [^object instVarAt: i - 1].
+	^object basicAt: i - 1 - self namedSize!
+fieldText
+	self fieldIndex = 0 ifTrue: [^''].
+	^self fieldValue printString!
+acceptFieldText: aString
+	"Evaluate aString, with the object as self, and store its value in
+	the field."
+	| value i |
+	value := Compiler evaluate: aString for: object.
+	i := self fieldIndex.
+	i <= 1 ifTrue: [^self changed: #fieldText].
+	i <= (self namedSize + 1)
+		ifTrue: [object instVarAt: i - 1 put: value]
+		ifFalse: [object basicAt: i - 1 - self namedSize put: value].
+	self changed: #fieldText!
+fieldMenu
+	^#(('inspect' #inspectField))!
+inspectField
+	self fieldValue inspect!
+doItReceiver
+	^object! !
+
+!Inspector methodsFor: 'private'!
+setObject: anObject
+	object := anObject.
+	field := 0! !
+
+!Browser class methodsFor: 'opening'!
+open
+	"The System Browser: categories, classes, protocols and methods,
+	and the text of the one chosen; accept compiles it."
+	| b v |
+	b := self new.
+	v := StandardSystemView label: 'System Browser'
+		frame: (ScheduledControllers fit: (12 @ 12 extent: 616 @ 440)).
+	v model: b.
+	v addSubView: (ListView on: b list: #categoryList selected: #categoryIndex
+		changeSelected: #categoryIndex: menu: nil) in: (0 @ 0 corner: 25 @ 40).
+	v addSubView: (ListView on: b list: #classList selected: #classIndex
+		changeSelected: #classIndex: menu: #classMenu) in: (25 @ 0 corner: 50 @ 40).
+	v addSubView: (ListView on: b list: #protocolList selected: #protocolIndex
+		changeSelected: #protocolIndex: menu: nil) in: (50 @ 0 corner: 75 @ 40).
+	v addSubView: (ListView on: b list: #selectorList selected: #selectorIndex
+		changeSelected: #selectorIndex: menu: #selectorMenu) in: (75 @ 0 corner: 100 @ 40).
+	v addSubView: (TextView on: b aspect: #text change: #acceptText:) in: (0 @ 40 corner: 100 @ 100).
+	ScheduledControllers openView: v.
+	^b! !
+
+!Browser methodsFor: 'lists'!
+categoryList
+	^SystemOrganization keys asSortedArray!
+categoryIndex
+	^self categoryList indexOf: category!
+categoryIndex: i
+	category := i = 0 ifTrue: [nil] ifFalse: [self categoryList at: i].
+	className := protocol := selector := nil.
+	self changedAll!
+classList
+	category == nil ifTrue: [^#()].
+	^SystemOrganization at: category!
+classIndex
+	^self classList indexOf: className!
+classIndex: i
+	className := i = 0 ifTrue: [nil] ifFalse: [self classList at: i].
+	protocol := selector := nil.
+	self changedAll!
+protocolList
+	self selectedClass == nil ifTrue: [^#()].
+	^self selectedClass organization protocolNames!
+protocolIndex
+	^self protocolList indexOf: protocol!
+protocolIndex: i
+	protocol := i = 0 ifTrue: [nil] ifFalse: [self protocolList at: i].
+	selector := nil.
+	self changed: #protocolIndex; changed: #selectorList; changed: #text!
+selectorList
+	protocol == nil ifTrue: [^#()].
+	^self selectedClass organization selectorsIn: protocol!
+selectorIndex
+	^self selectorList indexOf: selector!
+selectorIndex: i
+	selector := i = 0 ifTrue: [nil] ifFalse: [self selectorList at: i].
+	self changed: #selectorIndex; changed: #text!
+selectedClass
+	| c |
+	className == nil ifTrue: [^nil].
+	c := Smalltalk at: className.
+	meta == true ifTrue: [^c class].
+	^c! !
+
+!Browser methodsFor: 'text'!
+text
+	selector == nil ifFalse: [^self selectedClass sourceCodeAt: selector].
+	className == nil ifTrue: [^''].
+	protocol == nil ifTrue: [^self selectedClass theNonMetaClass definition].
+	^'message selector and arguments
+	"comment"
+	| temporaries |
+	statements'!
+acceptText: aString
+	"Compile the text as a method of the chosen class, in the chosen
+	protocol, and choose it."
+	| cls sel |
+	cls := self selectedClass.
+	cls == nil ifTrue: [^Transcript show: 'Choose a class first'; cr].
+	(protocol == nil and: [selector == nil]) ifTrue: [
+		^Transcript show: 'Choose a protocol, to add a method to it (new classes are not made here yet)'; cr].
+	sel := cls compile: aString classified: (protocol == nil ifTrue: [#'as yet unclassified'] ifFalse: [protocol]).
+	protocol := cls organization protocolOf: sel.
+	selector := sel.
+	Transcript show: cls name , '>>' , sel , ' compiled'; cr.
+	self changedAll! !
+
+!Browser methodsFor: 'menus'!
+classMenu
+	^#(('instance' #showInstance) ('class' #showClass) ('inspect class' #inspectClass))!
+showInstance
+	meta := false.
+	protocol := selector := nil.
+	self changedAll!
+showClass
+	meta := true.
+	protocol := selector := nil.
+	self changedAll!
+inspectClass
+	self selectedClass == nil ifFalse: [self selectedClass inspect]!
+selectorMenu
+	^#(('inspect method' #inspectMethod))!
+inspectMethod
+	selector == nil ifFalse: [(self selectedClass compiledMethodAt: selector) inspect]! !
+
+!Browser methodsFor: 'private'!
+changedAll
+	#(#categoryIndex #classList #classIndex #protocolList #protocolIndex #selectorList #selectorIndex #text)
+		do: [:aspect | self changed: aspect]! !
+
+!Class methodsFor: 'printing'!
+definition
+	"The message that defines the receiver."
+	| kind vars cvars cat |
+	kind := self isVariable
+		ifFalse: [' subclass: #']
+		ifTrue: [
+			(format bitShift: -13) = 2
+				ifTrue: [' variableByteSubclass: #']
+				ifFalse: [(format bitShift: -13) = 1
+					ifTrue: [' variableWordSubclass: #']
+					ifFalse: [' variableSubclass: #']]].
+	vars := ''.
+	instanceVariables do: [:v | vars := vars , v , ' '].
+	cvars := ''.
+	classPool == nil ifFalse: [classPool keysDo: [:k | cvars := cvars , k , ' ']].
+	cat := ''.
+	SystemOrganization associationsDo: [:a | (a value includes: name asSymbol) ifTrue: [cat := a key]].
+	^(superclass == nil ifTrue: ['nil'] ifFalse: [superclass name]) , kind , name ,
+		(String with: Character lf) , '	instanceVariableNames: ''' , vars , '''' ,
+		(String with: Character lf) , '	classVariableNames: ''' , cvars , '''' ,
+		(String with: Character lf) , '	category: ''' , cat , ''''! !
+
+!Debugger class methodsFor: 'opening'!
+openOn: aContext message: aString
+	"Report the error in the Transcript, and open a debugger on the
+	methods that were running, aContext and its senders; give the mouse to
+	the windows, on top of them, until proceed (answer nil to whoever
+	raised the error) or abandon (go back to the windows, from the
+	outermost loop)."
+	| d |
+	Transcript show: 'Error: ' , aString; cr.
+	Depth == nil ifTrue: [Depth := 0].
+	Depth >= 4 ifTrue: [^ScheduledControllers recover].
+	Depth := Depth + 1.
+	d := self new setContext: aContext message: aString.
+	d open.
+	ScheduledControllers runUntil: [d isDone].
+	Depth := Depth - 1.
+	^nil!
+reset
+	Depth := 0! !
+
+!Debugger methodsFor: 'opening'!
+open
+	| v |
+	v := StandardSystemView label: 'Error: ' , message
+		frame: (ScheduledControllers fit: (40 @ 36 extent: 560 @ 420)).
+	v model: self.
+	v addSubView: (ListView on: self list: #frameList selected: #frameIndex
+		changeSelected: #frameIndex: menu: #frameMenu) in: (0 @ 0 corner: 100 @ 30).
+	v addSubView: (TextView on: self aspect: #text change: #acceptText:) in: (0 @ 30 corner: 100 @ 70).
+	v addSubView: (ListView on: self list: #fieldList selected: #fieldIndex
+		changeSelected: #fieldIndex: menu: #frameMenu) in: (0 @ 70 corner: 35 @ 100).
+	v addSubView: (TextView on: self aspect: #fieldText change: nil) in: (35 @ 70 corner: 100 @ 100).
+	ScheduledControllers openView: v! !
+
+!Debugger methodsFor: 'frames'!
+frameList
+	^contexts collect: [:c | c printString]!
+frameIndex
+	^frame!
+frameIndex: i
+	frame := i.
+	field := 0.
+	self changed: #frameIndex; changed: #text; changed: #fieldList; changed: #fieldIndex; changed: #fieldText!
+context
+	frame = 0 ifTrue: [^nil].
+	^contexts at: frame!
+text
+	| s |
+	self context == nil ifTrue: [^''].
+	s := self context methodSource.
+	s == nil ifTrue: [^'(no source)'].
+	^s!
+acceptText: aString
+	"Compile the method again; the frames that run it go on in the old one."
+	| found |
+	self context == nil ifTrue: [^self].
+	found := self context methodClassAndSelector.
+	(found == nil or: [(found at: 2) == #DoIt]) ifTrue: [^Transcript show: 'Not a method to compile'; cr].
+	(found at: 1) compile: aString.
+	Transcript show: (found at: 1) name , '>>' , (found at: 2) , ' compiled'; cr!
+frameMenu
+	^#(('proceed' #proceed) ('abandon' #abandon) ('inspect receiver' #inspectReceiver) ('inspect field' #inspectField))!
+doItReceiver
+	self context == nil ifTrue: [^nil].
+	^self context receiver! !
+
+!Debugger methodsFor: 'fields'!
+fieldList
+	| c names |
+	c := self context.
+	c == nil ifTrue: [^#()].
+	names := OrderedCollection with: 'self'.
+	c receiver class == SmallInteger ifFalse: [names addAll: c receiver class allInstVarNames].
+	names addAll: c tempNames.
+	^names asArray!
+fieldIndex
+	^field!
+fieldIndex: i
+	field := i.
+	self changed: #fieldIndex; changed: #fieldText!
+fieldValue
+	| c named |
+	c := self context.
+	(c == nil or: [field = 0]) ifTrue: [^nil].
+	field = 1 ifTrue: [^c receiver].
+	named := c receiver class == SmallInteger ifTrue: [0] ifFalse: [c receiver class allInstVarNames size].
+	field <= (named + 1) ifTrue: [^c receiver instVarAt: field - 1].
+	^c tempAt: field - 1 - named!
+fieldText
+	field = 0 ifTrue: [^''].
+	^self fieldValue printString! !
+
+!Debugger methodsFor: 'control'!
+isDone
+	^done == true!
+proceed
+	"Go on from where the error happened, as if the method that raised it
+	had answered nil."
+	done := true.
+	self close!
+abandon
+	"Give up what was being done, and go back to the windows."
+	done := true.
+	self close.
+	ScheduledControllers recover!
+inspectReceiver
+	self context == nil ifFalse: [self context receiver inspect]!
+inspectField
+	self fieldValue inspect!
+close
+	ScheduledControllers controllers do: [:c |
+		c model == self ifTrue: [^c close]]! !
+
+!Debugger methodsFor: 'private'!
+setContext: aContext message: aString
+	| c |
+	message := aString.
+	contexts := OrderedCollection new.
+	c := aContext.
+	[c == nil or: [contexts size >= 30]] whileFalse: [
+		contexts add: c.
+		c := c sender].
+	"the first frame worth looking at: past doesNotUnderstand: and error:"
+	frame := 1.
+	[frame < contexts size and: [#('Object>>error:' 'Object>>doesNotUnderstand:') includes: (self frameSelectorName: frame)]]
+		whileTrue: [frame := frame + 1].
+	field := 0.
+	done := false!
+frameSelectorName: i
+	| found |
+	found := (contexts at: i) methodClassAndSelector.
+	found == nil ifTrue: [^''].
+	^(found at: 1) name , '>>' , (found at: 2)! !
