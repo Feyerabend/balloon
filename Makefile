@@ -20,7 +20,7 @@ HEADERS = vm/machine.h vm/om.h vm/bitblt.h vm/interp.h vm/screen.h
 INTERP_SRC = vm/om.c vm/interp.c vm/image.c vm/snapshot.c vm/bitblt.c vm/screen.c
 
 # The image's Smalltalk, in the order it is read: the kernel, graphics (with
-# the font, made from fonts/5x9.txt by tools/mkfont.py), then MVC.
+# the font, made from fonts/abc80.txt by tools/mkfont.py), then MVC.
 KERNEL_ST = st/kernel/Object.st st/kernel/Behavior.st st/kernel/Magnitude.st \
             st/kernel/Collection.st st/kernel/Methods.st st/kernel/Processes.st st/kernel/Compiler.st st/kernel/System.st \
             st/graphics/Graphics.st build/Font.st st/mvc/MVC.st st/mvc/Tools.st
@@ -66,7 +66,7 @@ build/shot: tests/shot.c $(VM_SRC) $(HEADERS) build/kernel_image.h
 
 image: build/kernel.image
 
-build/Font.st: fonts/5x9.txt tools/mkfont.py
+build/Font.st: fonts/abc80.txt tools/mkfont.py
 	@mkdir -p build
 	$(PYTHON) -I tools/mkfont.py $< $@
 
@@ -114,7 +114,7 @@ test: build/shot build/omtest build/balloon build/balloon-asan build/kernel.imag
 	  if grep -q "snapshot: resumed" build/snap.out && grep -qx "resumed: 42 ('kept' 265252859812191058636308480000000 )" build/snap.out; \
 	  then echo "ok: resumed, with the class, the method and the global made before it"; \
 	  else cat build/snap.out; echo "FAIL: resume"; exit 1; fi
-	@cp build/test.snapshot build/bad.snapshot; printf 'X' | dd of=build/bad.snapshot bs=1 seek=40000 conv=notrunc 2>/dev/null; \
+	@$(PYTHON) -I -c "import sys; d = bytearray(open(sys.argv[1], 'rb').read()); d[40000] ^= 0xFF; open(sys.argv[2], 'wb').write(d)" build/test.snapshot build/bad.snapshot; \
 	  ./build/balloon --snapshot build/bad.snapshot build/snap.image > build/snap.out; \
 	  if grep -q "snapshot: damaged" build/snap.out && grep -qx "snapshot saved" build/snap.out; \
 	  then echo "ok: a damaged snapshot is refused, and the image starts afresh"; \

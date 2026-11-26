@@ -98,4 +98,4 @@ Needs clang with the WebAssembly target and `wasm-ld` (on macOS:
 | `st/`     | the Smalltalk sources, in layers: kernel, graphics and mvc (now), star (to come) |
 | `tests/`  | native checks, and Smalltalk expressions with their expected values |
 | `tools/`  | build tools: the bootstrap compiler `stc.py`, the font, the single-file page, PNG output |
-| `fonts/`  | the 5x9 font, from Lantern |
+| `fonts/`  | the font: the ABC80's character ROM (abc80.txt), and Lantern's 5x9 |

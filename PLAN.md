@@ -430,6 +430,13 @@ the inspector, and a Star document can be opened in a Smalltalk browser.
     debugger. Found on the way: a scroll bar put back what had been under
     it after its window closed; a list kept dragging the selection back
     into sight when scrolled.
+- **The ABC80's font.** The characters of the Luxor ABC80's ROM (1978,
+  teletext's 5x7, with descenders for g, j, p, q, y and the comma), from
+  the ABC80 emulators, made into fonts/abc80.txt by tools/abc80font.py
+  and proportional by tools/mkfont.py as before. The ABC80's ASCII is
+  Swedish: its @ [ \ ] ^ ` { | } ~ and $ are É Ä Ö Å Ü é ä ö å ü and ¤,
+  so those eleven are Lantern's. Found on the way: the test of a damaged
+  snapshot wrote an X where there was one already; it flips the byte now.
 - **S1 — the Star desktop.** Icons for documents, folders and the
   wastebasket; the generic keys Move, Copy, Delete, Props, Again, Undo
   (on function keys); property sheets. **The `star` edition.**

@@ -163,8 +163,9 @@ next start a fresh one.
 
 ## How it differs from Smalltalk-80
 
-- One font, Balloon's own (from Lantern's 5 by 9), proportional, with a
-  bold face; Smalltalk-80 had Xerox's fonts, in several sizes and faces.
+- One font: the characters of the Luxor ABC80 (teletext's, 5 by 7),
+  made proportional, with a bold face; Smalltalk-80 had Xerox's fonts, in
+  several sizes and faces.
 - No files: no file list, file in or file out, no sources and changes
   files. The sources are in the image.
 - No Fractions or Floats yet.
