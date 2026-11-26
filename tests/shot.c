@@ -265,6 +265,24 @@ static int write_screen(const char *path)
     if (!bar_at(44, 37)) { fprintf(stderr, "FAIL: no debugger\n"); write_ppm(path); return 0; }
     write_ppm("build/debugger.ppm");
     printf("ok: an error opens the debugger, on the methods that were running\n");
+    /* step, the third item: on to the next message sent, in a new debugger */
+    vm_event(EV_MOUSE_MOVE, 100, 80, 0);
+    frames(3);
+    vm_event(EV_MOUSE_DOWN, 1, 0, 0);
+    frames(3);
+    vm_event(EV_MOUSE_MOVE, 100, 80 + 2 * 13, 0);
+    frames(3);
+    if (getenv("SHOT_TRACE")) interp_trace = 1;
+    vm_event(EV_MOUSE_UP, 1, 0, 0);
+    frames(20);
+    interp_trace = 0;
+    if (!bar_at(44, 37) || interp_state() != RUN_RUNNING) {
+        fprintf(stderr, "FAIL: step did not stop in a debugger\n%s", console);
+        write_ppm(path);
+        return 0;
+    }
+    write_ppm("build/step.ppm");
+    printf("ok: step stops at the next message, in a debugger\n");
     /* the yellow button on its list of frames: proceed, the first item */
     vm_event(EV_MOUSE_MOVE, 100, 80, 0);
     frames(3);

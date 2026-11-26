@@ -24,7 +24,7 @@ Object subclass: #Parser
 	category: 'System-Compiler'!
 
 Object subclass: #ParseNode
-	instanceVariableNames: ''
+	instanceVariableNames: 'start stop'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'System-Compiler'!
@@ -78,7 +78,7 @@ ParseNode subclass: #MethodNode
 	category: 'System-Compiler'!
 
 Object subclass: #Compiler
-	instanceVariableNames: 'class code literals temps scopes depth maxDepth blockMax usesSuper selector'
+	instanceVariableNames: 'class code literals temps scopes depth maxDepth blockMax usesSuper selector sourceMap'
 	classVariableNames: 'SpecialSelectors Inlined FailBlock LastDoIt LastDoItSource'
 	poolDictionaries: ''
 	category: 'System-Compiler'!
@@ -285,6 +285,9 @@ parseDoIt: aString
 		selector: #DoIt arguments: OrderedCollection new temporaries: temps primitive: 0 statements: body! !
 
 !Parser methodsFor: 'private'!
+previousStop
+	"Where the last token taken ends."
+	^(tokens at: index - 1) stop!
 setTokens: aString
 	tokens := Scanner new scan: aString.
 	index := 1!
@@ -325,24 +328,27 @@ temporaries
 	self takeBar.
 	^names!
 statements
-	| stmts |
+	| stmts t e |
 	stmts := OrderedCollection new.
 	[self peek kind == #eof or: [self peek kind == #']']] whileFalse: [
 		self peek kind == #'^'
 			ifTrue: [
-				self take.
-				stmts add: (ReturnNode new value: self expression)]
+				t := self take.
+				e := self expression.
+				stmts add: ((ReturnNode new value: e) start: t start stop: e stop)]
 			ifFalse: [stmts add: self expression].
 		self peek kind == #'.'
 			ifTrue: [[self peek kind == #'.'] whileTrue: [self take]]
 			ifFalse: [^stmts]].
 	^stmts!
 expression
-	| name e parts |
+	| name e parts t |
 	(self peek kind == #ident and: [(self peek: 1) kind == #assign]) ifTrue: [
-		name := self take value.
+		t := self take.
+		name := t value.
 		self take.
-		^AssignmentNode new name: name value: self expression].
+		e := self expression.
+		^(AssignmentNode new name: name value: e) start: t start stop: e stop].
 	e := self keywordExpression.
 	self peek kind == #';' ifFalse: [^e].
 	e isMessage ifFalse: [^self error: 'a cascade needs a message'].
@@ -351,7 +357,7 @@ expression
 	[self peek kind == #';'] whileTrue: [
 		self take.
 		parts add: self cascadePart].
-	^CascadeNode new receiver: e receiver parts: parts!
+	^(CascadeNode new receiver: e receiver parts: parts) start: e start stop: self previousStop!
 cascadePart
 	| t selector args |
 	t := self peek.
@@ -376,36 +382,38 @@ keywordExpression
 	[self peek kind == #keyword] whileTrue: [
 		selector := selector , self take value.
 		args add: self binaryExpression].
-	^MessageNode new receiver: r selector: selector arguments: args!
+	^(MessageNode new receiver: r selector: selector arguments: args) start: r start stop: self previousStop!
 binaryExpression
 	| r op |
 	r := self unaryExpression.
 	[self peek kind == #binary] whileTrue: [
 		op := self take value.
-		r := MessageNode new receiver: r selector: op arguments: (OrderedCollection with: self unaryExpression)].
+		r := (MessageNode new receiver: r selector: op arguments: (OrderedCollection with: self unaryExpression))
+			start: r start stop: self previousStop].
 	^r!
 unaryExpression
 	| r |
 	r := self primary.
 	[self peek kind == #ident and: [(self peek: 1) kind ~~ #assign]] whileTrue: [
-		r := MessageNode new receiver: r selector: self take value arguments: OrderedCollection new].
+		r := (MessageNode new receiver: r selector: self take value arguments: OrderedCollection new)
+			start: r start stop: self previousStop].
 	^r!
 primary
 	| t e |
 	t := self peek.
 	t kind == #ident ifTrue: [
 		self take.
-		^VariableNode new name: t value].
+		^(VariableNode new name: t value) start: t start stop: t stop].
 	(#(#number #string #char #symbol) includes: t kind) ifTrue: [
 		self take.
-		^LiteralNode new kind: t kind value: t value].
+		^(LiteralNode new kind: t kind value: t value) start: t start stop: t stop].
 	((t kind == #binary and: [t value = '-'])
 		and: [(self peek: 1) kind == #number and: [(self peek: 1) start = t stop]]) ifTrue: [
 			self take.
-			^LiteralNode new kind: #number value: self take value negated].
+			^(LiteralNode new kind: #number value: self take value negated) start: t start stop: self previousStop].
 	t kind == #'#(' ifTrue: [
 		self take.
-		^LiteralNode new kind: #array value: self literalArray].
+		^(LiteralNode new kind: #array value: self literalArray) start: t start stop: self previousStop].
 	t kind == #'(' ifTrue: [
 		self take.
 		e := self expression.
@@ -443,8 +451,8 @@ literalArray
 												items add: (Array with: #symbol with: s)]]]]]].
 	^items asArray!
 block
-	| params temps body |
-	self expect: #'['.
+	| params temps body t |
+	t := self expect: #'['.
 	params := OrderedCollection new.
 	[self peek kind == #':'] whileTrue: [
 		self take.
@@ -456,7 +464,17 @@ block
 	temps := self atBar ifTrue: [self temporaries] ifFalse: [OrderedCollection new].
 	body := self statements.
 	self expect: #']'.
-	^BlockNode new parameters: params temporaries: temps statements: body! !
+	^(BlockNode new parameters: params temporaries: temps statements: body) start: t start stop: self previousStop! !
+
+!ParseNode methodsFor: 'source'!
+start: startIndex stop: stopIndex
+	start := startIndex.
+	stop := stopIndex!
+start
+	^start!
+stop
+	"The index after the node's last character."
+	^stop! !
 
 !ParseNode methodsFor: 'testing'!
 isMessage
@@ -543,6 +561,7 @@ emitValue: aCompiler
 		i < parts size ifTrue: [aCompiler emit: 136 delta: 1].
 		(part at: 2) do: [:arg | arg emitValue: aCompiler].
 		aCompiler send: (part at: 1) arguments: (part at: 2) size super: false.
+		aCompiler noteSource: self.
 		i < parts size ifTrue: [aCompiler emit: 135 delta: -1]]! !
 
 !BlockNode methodsFor: 'accessing'!
@@ -629,12 +648,17 @@ syntaxError: aString
 tempNamesOf: source in: aClass doIt: doIt
 	"The names of a method's temporaries, its arguments first, in the
 	order its contexts hold them."
+	^(self analyze: source in: aClass doIt: doIt) tempNames!
+analyze: source in: aClass doIt: doIt
+	"Compile source again, as the method was compiled, and answer the
+	compiler, which knows the names of its temporaries and where in the
+	source each send is."
 	| compiler |
 	compiler := self new.
 	compiler
 		compile: (doIt ifTrue: [Parser new parseDoIt: source] ifFalse: [Parser new parseMethod: source])
 		in: aClass doIt: doIt.
-	^compiler tempNames!
+	^compiler!
 recompileAll
 	"Compile every method in the image again from its source, check that
 	each is the method already there, byte for byte and literal for
@@ -683,7 +707,16 @@ error: aString
 
 !Compiler methodsFor: 'accessing'!
 tempNames
-	^temps asArray! !
+	^temps asArray!
+sourceRangeAt: pc
+	"Where in the source the send is that a context stopped at pc is in:
+	the first that ends at or after pc. Answer an Array, first and last
+	index, or nil."
+	| best |
+	sourceMap do: [:entry |
+		((entry at: 1) >= pc and: [best == nil or: [(entry at: 1) < (best at: 1)]]) ifTrue: [best := entry]].
+	best == nil ifTrue: [^nil].
+	^Array with: (best at: 2) with: (best at: 3) - 1! !
 
 !Compiler methodsFor: 'compiling'!
 compile: source in: aClass
@@ -700,6 +733,7 @@ compile: aMethodNode in: aClass doIt: doIt
 	maxDepth := 0.
 	blockMax := 0.
 	usesSuper := false.
+	sourceMap := OrderedCollection new.
 	scopes add: Dictionary new.
 	aMethodNode arguments do: [:a | self declare: a].
 	aMethodNode temporaries do: [:t | self declare: t].
@@ -860,7 +894,12 @@ emitMessage: aNode
 	toSuper := aNode receiver isVariableNamed: 'super'.
 	aNode receiver emitValue: self.
 	aNode arguments do: [:arg | arg emitValue: self].
-	self send: aNode selector arguments: aNode arguments size super: toSuper!
+	self send: aNode selector arguments: aNode arguments size super: toSuper.
+	self noteSource: aNode!
+noteSource: aNode
+	"The send just emitted came from aNode: remember the bytecode after it
+	and where aNode is in the source, for the debugger."
+	sourceMap add: (Array with: code size with: aNode start with: aNode stop)!
 inline: aNode
 	| sel args base j done top |
 	sel := aNode selector asSymbol.

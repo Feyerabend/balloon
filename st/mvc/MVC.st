@@ -26,7 +26,7 @@ View subclass: #StandardSystemView
 	category: 'Interface-Framework'!
 
 View subclass: #TextView
-	instanceVariableNames: 'aspect change'
+	instanceVariableNames: 'aspect change selection'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'Interface-Text'!
@@ -225,7 +225,12 @@ on: aModel aspect: getSelector change: setSelector
 	"A view of the text the model answers to getSelector; accepting it
 	sends setSelector with the text. The model's changed: getSelector
 	shows it again."
-	^self new setAspect: getSelector change: setSelector; model: aModel; yourself! !
+	^self new setAspect: getSelector change: setSelector; model: aModel; yourself!
+on: aModel aspect: getSelector change: setSelector selection: selectionSelector
+	"As on:aspect:change:, and the model answers to selectionSelector
+	what to select when the text is shown: an Array, first and last
+	index, or nil."
+	^(self on: aModel aspect: getSelector change: setSelector) setSelection: selectionSelector; yourself! !
 
 !TextView methodsFor: 'accessing'!
 defaultControllerClass
@@ -236,7 +241,10 @@ modelText
 	t == nil ifTrue: [^''].
 	^t!
 acceptText: aString
-	change == nil ifFalse: [model perform: change with: aString]! !
+	change == nil ifFalse: [model perform: change with: aString]!
+selectionInterval
+	selection == nil ifTrue: [^nil].
+	^model perform: selection! !
 
 !TextView methodsFor: 'displaying'!
 displayView
@@ -249,7 +257,9 @@ update: aParameter
 !TextView methodsFor: 'private'!
 setAspect: getSelector change: setSelector
 	aspect := getSelector.
-	change := setSelector! !
+	change := setSelector!
+setSelection: aSelector
+	selection := aSelector! !
 
 !ListView class methodsFor: 'instance creation'!
 on: aModel list: listSel selected: selectionSel changeSelected: changeSel menu: menuSel
@@ -368,7 +378,11 @@ controlLoop
 		self controlActivity.
 		System yield]!
 isControlActive
-	^self viewHasCursor!
+	"While the mouse is in the view, and its window is still open."
+	^self viewHasCursor and: [self windowIsOpen]!
+windowIsOpen
+	ScheduledControllers == nil ifTrue: [^true].
+	^ScheduledControllers controllers includes: view topView controller!
 isControlWanted
 	^self viewHasCursor!
 viewHasCursor
@@ -442,8 +456,13 @@ contentsChanged
 	self takeContents.
 	(view isVisible and: [view frame notNil]) ifTrue: [self displayText]!
 takeContents
+	| range |
 	text := view modelText.
 	start := stop := text size + 1.
+	range := view selectionInterval.
+	(range notNil and: [(range at: 1) >= 1 and: [(range at: 2) <= text size]]) ifTrue: [
+		start := range at: 1.
+		stop := (range at: 2) + 1].
 	starts := nil.
 	top := 1.
 	self scrollToSelection! !
@@ -457,7 +476,7 @@ controlActivity
 	key := Sensor keyboard.
 	key == nil ifFalse: [self typed: key]!
 isControlActive
-	^self viewHasCursor! !
+	^self viewHasCursor and: [self windowIsOpen]! !
 
 !TextController methodsFor: 'scrolling'!
 scroll: lines
@@ -486,9 +505,36 @@ lineStarts
 		c value = 10
 			ifTrue: [starts add: i + 1. col := 0]
 			ifFalse: [
-				col := col + 1.
-				col = max ifTrue: [starts add: i + 1. col := 0]]].
+				col := self column: col after: c.
+				col >= max ifTrue: [starts add: i + 1. col := 0]]].
 	^starts!
+tabWidth
+	"Columns from one tab stop to the next."
+	^4!
+column: col after: aCharacter
+	"The column after aCharacter, written at column col: a tab goes on to
+	the next tab stop."
+	aCharacter value = 9 ifTrue: [^col // self tabWidth + 1 * self tabWidth].
+	^col + 1!
+columnOf: index
+	"The column of the character at index, in its line."
+	| k col |
+	k := self lineOf: index.
+	col := 0.
+	(self lineStarts at: k) to: index - 1 do: [:i | col := self column: col after: (self text at: i)].
+	^col!
+expanded: aString
+	"aString, its tabs written as the spaces to the next tab stop."
+	| result col |
+	(aString includes: Character tab) ifFalse: [^aString].
+	result := ''.
+	col := 0.
+	aString do: [:c |
+		c value = 9
+			ifTrue: [
+				[result := result , ' '. col := col + 1. col \\ self tabWidth = 0] whileFalse]
+			ifFalse: [result := result , (String with: c). col := col + 1]].
+	^result!
 lineOf: index
 	| s |
 	s := self lineStarts.
@@ -505,15 +551,24 @@ lineEnd: k
 pointOf: index
 	| k |
 	k := self lineOf: index.
-	^self textOrigin + (((index - (self lineStarts at: k)) * self font characterWidth)
+	^self textOrigin + (((self columnOf: index) * self font characterWidth)
 		@ ((k - top) * self font height))!
 indexAt: aPoint
-	| k col p |
+	"The place for the caret nearest aPoint: on its line, before the
+	first character whose middle is right of it."
+	| k p col i last |
+	self lineStarts.
 	p := aPoint - self textOrigin.
 	k := (p y // self font height) + top max: 1.
 	k := k min: self lineStarts size.
-	col := (p x + (self font characterWidth // 2)) // self font characterWidth max: 0.
-	^(self lineStarts at: k) + col min: (self lineEnd: k)!
+	i := self lineStarts at: k.
+	last := self lineEnd: k.
+	col := 0.
+	[i < last and: [(self column: col after: (self text at: i)) + col * self font characterWidth // 2 <= p x]]
+		whileTrue: [
+			col := self column: col after: (self text at: i).
+			i := i + 1].
+	^i!
 scrollToSelection
 	| k |
 	k := self lineOf: start.
@@ -531,7 +586,7 @@ displayText
 	top to: (s size min: top + self visibleLines - 1) do: [:k |
 		last := k < s size ifTrue: [(s at: k + 1) - 1] ifFalse: [self text size].
 		(last >= (s at: k) and: [(self text at: last) value = 10]) ifTrue: [last := last - 1].
-		line := self text copyFrom: (s at: k) to: last.
+		line := self expanded: (self text copyFrom: (s at: k) to: last).
 		font displayString: line on: Display at: self textOrigin x @ y clippingBox: box rule: Form store.
 		y := y + font height].
 	self displaySelection!
@@ -549,9 +604,12 @@ displaySelection
 			k := self lineStarts at: line.
 			first := start max: k.
 			last := stop min: (self lineEnd: line) + 1.
-			last = first ifTrue: [last := first + 1].
 			p := self pointOf: first.
-			q := self textOrigin x + (last - k * self font characterWidth).
+			q := last = first
+				ifTrue: [p x + self font characterWidth]
+				ifFalse: [self textOrigin x + ((self columnOf: last - 1) + 1 * self font characterWidth)].
+			(last > first and: [(self text at: last - 1) value = 9]) ifTrue: [
+				q := self textOrigin x + ((self column: (self columnOf: last - 1) after: Character tab) * self font characterWidth)].
 			Display reverse: ((p corner: q @ (p y + self font height)) intersect: box)]]! !
 
 !TextController methodsFor: 'editing'!
@@ -578,7 +636,7 @@ typed: aCharacter
 	code := aCharacter value.
 	code = 8 ifTrue: [^self backspace].
 	code = 13 ifTrue: [^self replaceSelectionWith: (String with: Character lf)].
-	code = 9 ifTrue: [^self replaceSelectionWith: '    '].
+	code = 9 ifTrue: [^self replaceSelectionWith: (String with: Character tab)].
 	code = 27 ifTrue: [start := 1. stop := self text size + 1. ^self displayText].
 	code = 4 ifTrue: [^self doIt].
 	code = 16 ifTrue: [^self printIt].

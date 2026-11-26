@@ -314,6 +314,17 @@ isString
 	^true! !
 
 !String methodsFor: 'converting'!
+substrings
+	"The words of the receiver, separated by spaces, tabs and line ends."
+	| words word |
+	words := OrderedCollection new.
+	word := ''.
+	self do: [:c |
+		c isSeparator
+			ifTrue: [word isEmpty ifFalse: [words add: word. word := '']]
+			ifFalse: [word := word , (String with: c)]].
+	word isEmpty ifFalse: [words add: word].
+	^words asArray!
 asString
 	^self!
 asSymbol

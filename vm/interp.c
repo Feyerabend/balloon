@@ -39,6 +39,15 @@ static oop_t specials[SO_COUNT];
 static oop_t special_objects = SPECIAL_OBJECTS;
 int interp_trace;
 
+/* Stepping, for the debugger (primitive 138): when step_ctx is about to
+ * send its next message (or, with step_any, runs at all), the interpreter
+ * sends trap_selector to trap_receiver with that context, as if the
+ * context had sent it, and throws away what it answers. With into_pending
+ * the next send instead arms step_into, and the next method activated is
+ * the one stopped in. */
+static oop_t step_ctx = NIL_OOP, trap_receiver = NIL_OOP, trap_selector = NIL_OOP, discard_ctx = NIL_OOP;
+static int step_any, into_pending, step_into;
+
 /* ---- small helpers ------------------------------------------------------ */
 
 static uint32_t cstrlen(const char *s) { uint32_t n = 0; while (s[n]) n++; return n; }
@@ -171,6 +180,11 @@ static void activate(oop_t m, int argc)
     rcvr = FIELD(c, CTX_RECEIVER);
     ip = 0;
     sp = CTX_TEMPS + (int32_t)METHOD_TEMPS(h) - 1;
+    if (step_into) {
+        step_into = 0;
+        step_ctx = c;
+        step_any = 1;
+    }
 }
 
 static void send_selector(oop_t sel, int argc);
@@ -182,6 +196,8 @@ static void return_to(oop_t value, oop_t to)
     oop_t c = ctx;
     while (c != to && c != NIL_OOP) {
         oop_t next = FIELD(c, CTX_SENDER);
+        /* the context being stepped returns: stop at its sender's next send */
+        if (c == step_ctx) { step_ctx = to; step_any = 0; }
         SET(c, CTX_SENDER, NIL_OOP);
         SET(c, CTX_IP, NIL_OOP);
         c = next;
@@ -191,6 +207,10 @@ static void return_to(oop_t value, oop_t to)
         return;
     }
     new_active(to);
+    if (to == discard_ctx) {    /* back from a step's trap: as if nothing were sent */
+        discard_ctx = NIL_OOP;
+        return;
+    }
     push(value);
 }
 
@@ -569,6 +589,55 @@ static int prim_keyboard_next(void)
     return succeed(0, FIELD(specials[SO_CHARACTER_TABLE], ch & 255));
 }
 
+/* Begin the receiver, a MethodContext on the active chain, again: every
+ * context above it is abandoned; its arguments stay, its other temporaries
+ * and its stack are emptied, and it runs from its first bytecode. */
+static int prim_restart(void)
+{
+    oop_t x = peek(0);
+    if (!om_is_object(x) || class_of(x) != specials[SO_CLASS_METHOD_CONTEXT]) return 0;
+    oop_t c = ctx;
+    while (c != NIL_OOP && c != x) c = FIELD(c, CTX_SENDER);
+    if (c != x || FIELD(x, CTX_IP) == NIL_OOP) return 0;
+    c = ctx;
+    while (c != x) {
+        oop_t next = FIELD(c, CTX_SENDER);
+        SET(c, CTX_SENDER, NIL_OOP);
+        SET(c, CTX_IP, NIL_OOP);
+        c = next;
+    }
+    int32_t h = header_of(FIELD(x, CTX_METHOD));
+    uint32_t n = om_pointer_count(x);
+    for (uint32_t i = CTX_TEMPS + METHOD_ARGS(h); i < n; i++) SET(x, i, NIL_OOP);
+    SET(x, CTX_IP, INT(0));
+    SET(x, CTX_SP, INT(CTX_TEMPS + (int32_t)METHOD_TEMPS(h) - 1));
+    step_ctx = NIL_OOP;
+    discard_ctx = NIL_OOP;
+    new_active(x);
+    return 1;
+}
+
+static int is_send(uint8_t b)
+{
+    /* blockCopy: (200) only makes a block: not a message worth stopping at */
+    return (b >= 131 && b <= 134) || (b >= 176 && b != 200);
+}
+
+/* The stepped context is at a send: stop there, by sending the trap. */
+static void step_trap(void)
+{
+    oop_t c = ctx;
+    /* no room on its stack for the trap's receiver and argument: wait
+     * for the next send */
+    if (sp + 2 >= (int32_t)om_pointer_count(c)) return;
+    step_ctx = NIL_OOP;
+    store_registers();
+    push(trap_receiver);
+    push(c);
+    discard_ctx = c;
+    send_selector(trap_selector, 1);
+}
+
 static int primitive(int prim, int argc)
 {
     switch (prim) {
@@ -631,6 +700,17 @@ static int primitive(int prim, int argc)
         activate(m, 0);
         return 1;
     }
+    case 137:   /* aMethodContext restart */
+        return argc == 0 && prim_restart();
+    case 138:   /* Debugger armStep: aContext into: aBoolean selector: aSymbol */
+        if (argc != 3 || om_is_int(peek(2))) return 0;
+        trap_receiver = peek(3);
+        step_ctx = peek(2);
+        into_pending = peek(1) == TRUE_OOP;
+        trap_selector = peek(0);
+        step_any = 0;
+        step_into = 0;
+        return succeed(3, peek(3));
     case 135:   /* System progress: done of: total */
         if (argc != 2 || !om_is_int(peek(1)) || !om_is_int(peek(0))) return 0;
         progress_done = VALUE(peek(1));
@@ -754,6 +834,20 @@ static void store_extended(uint8_t b, oop_t v)
 
 static void step(void)
 {
+    if (step_ctx != NIL_OOP && ctx == step_ctx) {
+        uint8_t next = om_fetch_byte(method, (uint32_t)ip);
+        if (step_any || is_send(next)) {
+            if (into_pending && !step_any) {
+                into_pending = 0;
+                step_ctx = NIL_OOP;
+                step_into = 1;
+            } else if (sp + 2 < (int32_t)om_pointer_count(ctx)) {
+                step_any = 0;
+                step_trap();
+                return;
+            }
+        }
+    }
     uint8_t b = next_byte();
     bytecodes++;
     if (b < 16)  { push(FIELD(rcvr, b)); return; }
@@ -827,7 +921,11 @@ static void add_roots(void)
     om_push_root(&start_context);
     om_push_root(&special_objects);
     om_push_root(&display_form);
-    added = 7;
+    om_push_root(&step_ctx);
+    om_push_root(&trap_receiver);
+    om_push_root(&trap_selector);
+    om_push_root(&discard_ctx);
+    added = 11;
 }
 
 int interp_start(void)
@@ -838,6 +936,8 @@ int interp_start(void)
     bytecodes = 0;
     ctx = home = method = rcvr = start_context = NIL_OOP;
     display_form = NIL_OOP;
+    step_ctx = trap_receiver = trap_selector = discard_ctx = NIL_OOP;
+    step_any = into_pending = step_into = 0;
     add_roots();
 
     /* a context to send from: no method, no sender, a stack of two */

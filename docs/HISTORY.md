@@ -208,8 +208,11 @@ the debugger runs a control loop of its own on top of the methods that
 were running, which stay alive under it: proceed returns from the error,
 abandon goes back to the outermost loop by a non-local return. The tools
 are the book's, smaller: the System Browser's four panes, the Inspector,
-the Debugger's frames, source and variables; there is no notifier before
-the debugger, and the debugger does not step or restart. The label bars carry the Star's stripes. Text has one fixed-width
+the Debugger's frames, source and variables, and its proceed, restart,
+step and send; there is no notifier before the debugger. Stepping, with no
+process to suspend, is a trap in the interpreter: when the frame comes to
+its next message, the interpreter sends the Debugger class `stepped:` on
+top of it, and drops what that answers. The label bars carry the Star's stripes. Text has one fixed-width
 font, where Smalltalk-80 had Paragraphs of proportional fonts and styles.
 
 ### 5.10 Persistence, files and network

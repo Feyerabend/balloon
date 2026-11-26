@@ -8,7 +8,7 @@ Object subclass: #TestRunner
 
 Object subclass: #Probe
 	instanceVariableNames: 'contents'
-	classVariableNames: 'Counter'
+	classVariableNames: 'Counter Steps'
 	poolDictionaries: ''
 	category: 'Tests'!
 
@@ -69,6 +69,41 @@ escape
 deep: n
 	n = 0 ifTrue: [^0].
 	^1 + (self deep: n - 1)! !
+
+!Probe class methodsFor: 'stepping'!
+arm: aContext into: aBoolean selector: aSymbol
+	<primitive: 138>
+	^self primitiveFailed!
+stepDemo
+	| r |
+	Steps := OrderedCollection new.
+	self arm: thisContext into: false selector: #noteStep:.
+	r := 4 printString size.
+	^Steps asArray , (Array with: r)!
+stepIntoDemo
+	| r |
+	Steps := OrderedCollection new.
+	self arm: thisContext into: true selector: #noteStep:.
+	r := self seven.
+	^Steps asArray , (Array with: r)!
+seven
+	^7!
+noteStep: aContext
+	| range |
+	Steps add: aContext printString.
+	range := aContext sourceRange.
+	range == nil ifFalse: [Steps add: (aContext methodSource copyFrom: (range at: 1) to: (range at: 2))]! !
+
+!Probe methodsFor: 'restarting'!
+countRestarts
+	contents == nil ifTrue: [contents := 0].
+	contents := contents + 1.
+	contents < 3 ifTrue: [thisContext restart].
+	^contents!
+restartFromInside
+	contents == nil ifTrue: [contents := 0].
+	#(1 2) do: [:x | contents < 3 ifTrue: [contents := contents + 1. thisContext home restart]].
+	^contents! !
 
 !Probe methodsFor: 'examples'!
 here

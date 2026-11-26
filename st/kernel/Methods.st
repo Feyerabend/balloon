@@ -158,17 +158,37 @@ methodSource
 	^(found at: 1) sourceCodeAt: (found at: 2)!
 tempNames
 	"The names of the temporaries, as the compiler declared them."
+	| c |
+	c := self analysis.
+	c == nil ifTrue: [^#()].
+	^c tempNames!
+analysis
+	"The compiler, having compiled the method's source again."
 	| source found |
 	source := self methodSource.
-	source == nil ifTrue: [^#()].
-	method == Compiler lastDoIt ifTrue: [
-		^Compiler tempNamesOf: source in: receiver class doIt: true].
+	source == nil ifTrue: [^nil].
+	method == Compiler lastDoIt ifTrue: [^Compiler analyze: source in: receiver class doIt: true].
 	found := self methodClassAndSelector.
-	^Compiler tempNamesOf: source in: (found at: 1) doIt: false!
+	^Compiler analyze: source in: (found at: 1) doIt: false!
 tempAt: index
 	^self basicAt: index!
 tempAt: index put: anObject
 	^self basicAt: index put: anObject! !
+
+!ContextPart methodsFor: 'debugging'!
+pc
+	^instructionPointer!
+restart
+	"Begin the method again (a MethodContext on the running chain): the
+	contexts above it are given up."
+	<primitive: 137>
+	^self error: 'only a method that is running can be restarted'!
+sourceRange
+	"Where in its method's source the receiver stands: an Array, first
+	and last index, or nil."
+	| c |
+	(instructionPointer isNil or: [(c := self home analysis) == nil]) ifTrue: [^nil].
+	^c sourceRangeAt: instructionPointer! !
 
 !BlockContext methodsFor: 'debugging'!
 receiver

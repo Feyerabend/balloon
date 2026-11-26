@@ -273,6 +273,35 @@ Integer organization protocolOf: #factorial ==> #arithmetic
 | b | b := Browser new. b categoryIndex: (b categoryList indexOf: #'Graphics-Primitives'). b classIndex: 1. b protocolList ==> (#accessing #arithmetic #comparing #converting #printing #private )
 | b | b := Browser new. b categoryIndex: (b categoryList indexOf: #'Graphics-Primitives'). b classIndex: 1. b protocolIndex: 1. b selectorIndex: 1. b text = ('x' , (String with: Character lf) , '	^x') ==> true
 
+# Restarting and stepping, as the debugger does them
+Probe new countRestarts ==> 3
+Probe new restartFromInside ==> 3
+Probe stepDemo ==> ('Probe class>>stepDemo' '4 printString' 1 )
+Probe stepIntoDemo ==> ('Probe class>>seven' 7 )
+| c | c := Compiler analyze: 'foo ^3 + 4 printString' in: Object doIt: false. c sourceRangeAt: 3 ==> (10 22 )
+| c | c := Compiler analyze: 'foo ^3 + 4 printString' in: Object doIt: false. c sourceRangeAt: 4 ==> (6 22 )
+
+# Classes made at run time
+(Object subclass: #Gizmo instanceVariableNames: 'a b' classVariableNames: 'Count' category: 'Tests-Made') name ==> 'Gizmo'
+| g | g := Smalltalk at: #Gizmo. g compile: 'a ^a'. g compile: 'a: x a := x'. (g new a: 5; yourself) a ==> 5
+(Smalltalk at: #Gizmo) class class ==> Metaclass
+(Smalltalk at: #Gizmo) superclass ==> Object
+(Smalltalk at: #Gizmo) classPool keys ==> (#Count )
+| s | s := (Smalltalk at: #Gizmo) subclass: #Gadget instanceVariableNames: 'c' classVariableNames: '' category: 'Tests-Made'. s instSize ==> 3
+(Smalltalk at: #Gadget) new a ==> nil
+(Smalltalk at: #Gadget) class superclass == (Smalltalk at: #Gizmo) class ==> true
+((Object variableSubclass: #Vec instanceVariableNames: '' classVariableNames: '' category: 'Tests-Made') new: 3) size ==> 3
+(SystemOrganization at: #'Tests-Made') ==> (#Gizmo #Gadget #Vec )
+((Smalltalk at: #Gizmo) definition copyFrom: 1 to: 23) ==> 'Object subclass: #Gizmo'
+| b | b := Browser new. b categoryIndex: (b categoryList indexOf: #'Tests-Made'). b classIndex: 0. (b text copyFrom: 1 to: 29) ==> 'Object subclass: #NameOfClass'
+'one two  three' substrings ==> ('one' 'two' 'three' )
+
+# Tab stops in text
+| v c | v := TextView on: (StringHolder on: (String with: Character tab) , 'ab'). v frame: (0 @ 0 extent: 200 @ 50). c := v controller. c columnOf: 2 ==> 4
+| v c | v := TextView on: (StringHolder on: (String with: Character tab) , 'ab'). v frame: (0 @ 0 extent: 200 @ 50). c := v controller. c expanded: c text ==> '    ab'
+| v c | v := TextView on: (StringHolder on: (String with: Character tab) , 'ab'). v frame: (0 @ 0 extent: 200 @ 50). c := v controller. c indexAt: c textOrigin + (25 @ 0) ==> 2
+| v c | v := TextView on: (StringHolder on: 'ab' , (String with: Character tab) , 'c'). v frame: (0 @ 0 extent: 200 @ 50). c := v controller. c columnOf: 4 ==> 4
+
 # become:
 | a b | a := Array new: 1. b := 'x'. a become: b. a ==> 'x'
 | a b | a := Array new: 1. b := 'x' copy. a become: b. b ==> (nil )

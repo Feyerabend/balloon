@@ -158,7 +158,12 @@ selectedClass
 !Browser methodsFor: 'text'!
 text
 	selector == nil ifFalse: [^self selectedClass sourceCodeAt: selector].
-	className == nil ifTrue: [^''].
+	className == nil ifTrue: [
+		category == nil ifTrue: [^''].
+		^'Object subclass: #NameOfClass
+	instanceVariableNames: ''one two''
+	classVariableNames: ''''
+	category: ''' , category , ''''].
 	protocol == nil ifTrue: [^self selectedClass theNonMetaClass definition].
 	^'message selector and arguments
 	"comment"
@@ -169,13 +174,25 @@ acceptText: aString
 	protocol, and choose it."
 	| cls sel |
 	cls := self selectedClass.
-	cls == nil ifTrue: [^Transcript show: 'Choose a class first'; cr].
-	(protocol == nil and: [selector == nil]) ifTrue: [
-		^Transcript show: 'Choose a protocol, to add a method to it (new classes are not made here yet)'; cr].
+	(protocol == nil and: [selector == nil]) ifTrue: [^self acceptDefinition: aString].
 	sel := cls compile: aString classified: (protocol == nil ifTrue: [#'as yet unclassified'] ifFalse: [protocol]).
 	protocol := cls organization protocolOf: sel.
 	selector := sel.
 	Transcript show: cls name , '>>' , sel , ' compiled'; cr.
+	self changedAll! !
+
+!Browser methodsFor: 'classes'!
+acceptDefinition: aString
+	"Evaluate a class definition, and choose the class it makes."
+	| cls |
+	cls := Compiler evaluate: aString.
+	(cls isKindOf: Class) ifFalse: [^Transcript show: 'Not a class definition'; cr].
+	SystemOrganization associationsDo: [:a | (a value includes: cls name asSymbol) ifTrue: [category := a key]].
+	className := cls name asSymbol.
+	meta := false.
+	protocol := selector := nil.
+	Transcript show: cls name , ' defined'; cr.
+	self changed: #categoryList.
 	self changedAll! !
 
 !Browser methodsFor: 'menus'!
@@ -231,8 +248,14 @@ openOn: aContext message: aString
 	the windows, on top of them, until proceed (answer nil to whoever
 	raised the error) or abandon (go back to the windows, from the
 	outermost loop)."
-	| d |
 	Transcript show: 'Error: ' , aString; cr.
+	^self open: aContext label: 'Error: ' , aString!
+stepped: aContext
+	"A step has come to aContext's next message: open a debugger on it,
+	and go on when it proceeds, steps or sends."
+	^self open: aContext label: 'Step'!
+open: aContext label: aString
+	| d |
 	Depth == nil ifTrue: [Depth := 0].
 	Depth >= 4 ifTrue: [^ScheduledControllers recover].
 	Depth := Depth + 1.
@@ -242,17 +265,26 @@ openOn: aContext message: aString
 	Depth := Depth - 1.
 	^nil!
 reset
-	Depth := 0! !
+	Depth := 0!
+leaveOne
+	"A debugger's loop has been given up (restart): one fewer is open."
+	Depth := Depth - 1 max: 0!
+armStep: aContext into: aBoolean selector: aSymbol
+	"Stop when aContext is about to send its next message, or with
+	aBoolean, in the next method it sends one to, by sending aSymbol to
+	the receiver with the context then."
+	<primitive: 138>
+	^self primitiveFailed! !
 
 !Debugger methodsFor: 'opening'!
 open
 	| v |
-	v := StandardSystemView label: 'Error: ' , message
+	v := StandardSystemView label: message
 		frame: (ScheduledControllers fit: (40 @ 36 extent: 560 @ 420)).
 	v model: self.
 	v addSubView: (ListView on: self list: #frameList selected: #frameIndex
 		changeSelected: #frameIndex: menu: #frameMenu) in: (0 @ 0 corner: 100 @ 30).
-	v addSubView: (TextView on: self aspect: #text change: #acceptText:) in: (0 @ 30 corner: 100 @ 70).
+	v addSubView: (TextView on: self aspect: #text change: #acceptText: selection: #sourceRange) in: (0 @ 30 corner: 100 @ 70).
 	v addSubView: (ListView on: self list: #fieldList selected: #fieldIndex
 		changeSelected: #fieldIndex: menu: #frameMenu) in: (0 @ 70 corner: 35 @ 100).
 	v addSubView: (TextView on: self aspect: #fieldText change: nil) in: (35 @ 70 corner: 100 @ 100).
@@ -276,6 +308,10 @@ text
 	s := self context methodSource.
 	s == nil ifTrue: [^'(no source)'].
 	^s!
+sourceRange
+	"Where the chosen frame stands in its source, to be selected."
+	self context == nil ifTrue: [^nil].
+	^self context sourceRange!
 acceptText: aString
 	"Compile the method again; the frames that run it go on in the old one."
 	| found |
@@ -285,7 +321,8 @@ acceptText: aString
 	(found at: 1) compile: aString.
 	Transcript show: (found at: 1) name , '>>' , (found at: 2) , ' compiled'; cr!
 frameMenu
-	^#(('proceed' #proceed) ('abandon' #abandon) ('inspect receiver' #inspectReceiver) ('inspect field' #inspectField))!
+	^#(('proceed' #proceed) ('abandon' #abandon) ('step' #step) ('send' #send) ('restart' #restart)
+		('inspect receiver' #inspectReceiver) ('inspect field' #inspectField))!
 doItReceiver
 	self context == nil ifTrue: [^nil].
 	^self context receiver! !
@@ -329,6 +366,29 @@ abandon
 	done := true.
 	self close.
 	ScheduledControllers recover!
+step
+	"Go on until the chosen frame is about to send its next message (or,
+	if it returns first, its sender is), and stop there."
+	self context == nil ifTrue: [^self].
+	Debugger armStep: self context into: false selector: #stepped:.
+	self proceed!
+send
+	"Go on into the next message the chosen frame sends, and stop at the
+	beginning of its method."
+	self context == nil ifTrue: [^self].
+	Debugger armStep: self context into: true selector: #stepped:.
+	self proceed!
+restart
+	"Begin the chosen frame's method again, from its first statement;
+	the frames above it are given up."
+	| c |
+	c := self context.
+	c == nil ifTrue: [^self].
+	c := c home.
+	done := true.
+	self close.
+	Debugger leaveOne.
+	c restart!
 inspectReceiver
 	self context == nil ifFalse: [self context receiver inspect]!
 inspectField

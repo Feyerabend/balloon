@@ -164,6 +164,84 @@ theNonMetaClass
 isMeta
 	^false! !
 
+!Class methodsFor: 'subclass creation'!
+subclass: aSymbol instanceVariableNames: ivars classVariableNames: cvars category: category
+	^self define: aSymbol kind: #pointers instanceVariableNames: ivars classVariableNames: cvars category: category!
+subclass: aSymbol instanceVariableNames: ivars classVariableNames: cvars poolDictionaries: pools category: category
+	^self define: aSymbol kind: #pointers instanceVariableNames: ivars classVariableNames: cvars category: category!
+variableSubclass: aSymbol instanceVariableNames: ivars classVariableNames: cvars category: category
+	^self define: aSymbol kind: #variable instanceVariableNames: ivars classVariableNames: cvars category: category!
+variableSubclass: aSymbol instanceVariableNames: ivars classVariableNames: cvars poolDictionaries: pools category: category
+	^self define: aSymbol kind: #variable instanceVariableNames: ivars classVariableNames: cvars category: category!
+variableByteSubclass: aSymbol instanceVariableNames: ivars classVariableNames: cvars category: category
+	^self define: aSymbol kind: #bytes instanceVariableNames: ivars classVariableNames: cvars category: category!
+variableByteSubclass: aSymbol instanceVariableNames: ivars classVariableNames: cvars poolDictionaries: pools category: category
+	^self define: aSymbol kind: #bytes instanceVariableNames: ivars classVariableNames: cvars category: category!
+variableWordSubclass: aSymbol instanceVariableNames: ivars classVariableNames: cvars category: category
+	^self define: aSymbol kind: #words instanceVariableNames: ivars classVariableNames: cvars category: category!
+variableWordSubclass: aSymbol instanceVariableNames: ivars classVariableNames: cvars poolDictionaries: pools category: category
+	^self define: aSymbol kind: #words instanceVariableNames: ivars classVariableNames: cvars category: category! !
+
+!Class methodsFor: 'private'!
+define: aSymbol kind: kind instanceVariableNames: ivarString classVariableNames: cvarString category: category
+	"Make a subclass of the receiver, or change the class of that name if
+	its instances keep their shape: its category and class variables."
+	| name names fixed spec old meta cls pool |
+	name := aSymbol asSymbol.
+	names := (ivarString substrings collect: [:each | each asString]) asArray.
+	fixed := self instSize + names size.
+	spec := kind == #pointers
+		ifTrue: [self isVariable ifTrue: [format - self instSize + fixed] ifFalse: [fixed]]
+		ifFalse: [
+			kind == #variable
+				ifTrue: [fixed + 4096]
+				ifFalse: [
+					fixed > 0 ifTrue: [^self error: 'byte and word classes cannot have named fields'].
+					kind == #bytes ifTrue: [4096 + (2 * 8192)] ifFalse: [4096 + 8192]]].
+	old := Smalltalk at: name ifAbsent: [nil].
+	(old notNil and: [(old isKindOf: Class) not]) ifTrue: [^self error: name , ' is a global, not a class'].
+	old == nil
+		ifTrue: [
+			meta := Metaclass new.
+			meta setSuperclass: self class format: self class format instanceVariables: #().
+			cls := meta new.
+			meta setThisClass: cls.
+			cls setSuperclass: self format: spec instanceVariables: names.
+			cls setName: name asString.
+			Smalltalk at: name put: cls]
+		ifFalse: [
+			(old superclass == self and: [old format = spec and: [old instanceVariableNames = names]])
+				ifFalse: [^self error: 'changing the shape of ' , name , ' is not done here yet: its instances would have to change too'].
+			cls := old].
+	pool := cls classPool.
+	cvarString substrings do: [:v |
+		pool == nil ifTrue: [pool := Dictionary new].
+		(pool includesKey: v asSymbol) ifFalse: [pool at: v asSymbol put: nil]].
+	cls setClassPool: pool.
+	SystemOrganization associationsDo: [:a |
+		(a value includes: name) ifTrue: [SystemOrganization at: a key put: (a value reject: [:n | n == name])]].
+	SystemOrganization at: category asSymbol
+		put: (SystemOrganization at: category asSymbol ifAbsent: [#()]) , (Array with: name).
+	self flushCache.
+	^cls!
+setName: aString
+	name := aString!
+setClassPool: aDictionary
+	classPool := aDictionary! !
+
+!ClassDescription methodsFor: 'private'!
+setSuperclass: aClass format: anInteger instanceVariables: anArray
+	superclass := aClass.
+	format := anInteger.
+	instanceVariables := anArray.
+	methodDict := MethodDictionary new: 8!
+instanceVariableNames
+	^instanceVariables! !
+
+!Metaclass methodsFor: 'private'!
+setThisClass: aClass
+	thisClass := aClass! !
+
 !Metaclass methodsFor: 'variables'!
 classVariableAssociationAt: aString
 	^thisClass classVariableAssociationAt: aString!

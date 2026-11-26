@@ -280,8 +280,39 @@ the inspector, and a Star document can be opened in a Smalltalk browser.
     debugger open, proceeds, raises another and abandons, and opens the
     System Browser from the background's menu and clicks down to a
     method (`docs/debugger.png`, `docs/browser.png`).
-  - **Not yet:** defining classes in the browser; the debugger cannot
-    restart or step, and shows no position in the source; processes.
+  - Then (2026-11-26):
+    - **Classes made at run time.** `subclass:instanceVariableNames:
+      classVariableNames:category:` and its variable, byte and word
+      kinds (with or without `poolDictionaries:`) make a Metaclass and
+      its Class, put them in `Smalltalk` and `SystemOrganization`, and
+      change the category and class variables of a class that exists, but
+      not its shape. The Browser shows a definition to fill in when a
+      category is chosen and no class, and accepting it makes the class.
+    - **The debugger shows where each frame stands**: parse nodes keep
+      where they are in the source, the compiler keeps, for every send,
+      the bytecode after it and the source of the message, and the
+      debugger compiles the frame's method again, looks up its
+      instruction pointer and selects that message. (The bytecodes are
+      the same as before: the check against `stc.py` still holds.)
+    - **restart** (primitive 137): the frames above the chosen one are
+      given up, and its method begins again, its arguments kept.
+    - **step** and **send** (primitive 138): the interpreter is told to
+      stop when the chosen frame is about to send its next message (step;
+      if it returns first, its sender's next), or at the beginning of the
+      next method activated from there (send). It stops by sending
+      `stepped:` to the Debugger class, on top of that frame, as if the
+      frame had sent it, and throws away the answer; a debugger opens
+      there, labelled Step.
+    - **Tabs** go to the next tab stop, every fourth column, in text;
+      the caret, the selection and the mouse follow the columns.
+    - Found on the way: a closed window's panes went on taking the mouse
+      while it stayed where they had been, so that a debugger's loop did
+      not give back control until the mouse moved.
+    - **Tests:** 268 expressions (restart from the method and from a
+      block in it, a step and a send with where they stopped, classes and
+      subclasses made at run time, tab columns); the screen test steps
+      from the first debugger into a second (`docs/step.png`).
+  - **Not yet:** changing the shape of a class with instances; processes.
 - **M6 — snapshots.** Save and resume the image (IndexedDB in the browser,
   a file natively), with a fingerprint and checksum as in Lantern.
 - **S1 — the Star desktop.** Icons for documents, folders and the
