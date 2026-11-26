@@ -294,7 +294,13 @@ top
 	^top!
 scroll: lines
 	top := (self top + lines min: self list size - self visibleLines + 1) max: 1.
-	self display!
+	self show!
+show
+	"Draw the receiver: at once if its window is in front, else behind
+	the windows in front of it."
+	(self isVisible or: [ScheduledControllers == nil])
+		ifTrue: [self display]
+		ifFalse: [ScheduledControllers redisplay: self]!
 indexAt: aPoint
 	| i |
 	i := aPoint y - frame top - 2 // self lineHeight + self top.
@@ -381,11 +387,13 @@ controlLoop
 		self controlActivity.
 		System yield]!
 isControlActive
-	"While the mouse is in the view, and its window is still open."
+	"While the mouse is in the view, and its window is open and in front:
+	a window that another has come in front of (one opened by a doIt in
+	it, say) gives up the mouse at once."
 	^self viewHasCursor and: [self windowIsOpen]!
 windowIsOpen
 	ScheduledControllers == nil ifTrue: [^true].
-	^ScheduledControllers controllers includes: view topView controller!
+	^ScheduledControllers isFront: view topView!
 isControlWanted
 	^self viewHasCursor!
 viewHasCursor
@@ -397,7 +405,7 @@ controlActivity
 controlInitialize
 	open := true!
 isControlActive
-	^open == true and: [self viewHasCursor]!
+	^open == true and: [self viewHasCursor and: [self windowIsOpen]]!
 controlActivity
 	| sub |
 	Sensor blueButtonPressed ifTrue: [^self blueButtonActivity].
@@ -489,7 +497,13 @@ isControlActive
 !TextController methodsFor: 'scrolling'!
 scroll: lines
 	top := (top + lines min: self lineStarts size - self visibleLines + 1) max: 1.
-	self displayText! !
+	self show!
+show
+	"Draw the text: at once if its window is in front, else behind the
+	windows in front of it."
+	(view isVisible or: [ScheduledControllers == nil])
+		ifTrue: [self displayText]
+		ifFalse: [ScheduledControllers redisplay: view]! !
 
 !TextController methodsFor: 'layout'!
 font
@@ -625,27 +639,27 @@ selectWithMouse
 	| anchor i |
 	anchor := self indexAt: Sensor mousePoint.
 	start := stop := anchor.
-	self displayText.
+	self show.
 	[Sensor redButtonPressed] whileTrue: [
 		i := self indexAt: Sensor mousePoint.
 		((i min: anchor) = start and: [(i max: anchor) = stop]) ifFalse: [
 			start := i min: anchor.
 			stop := i max: anchor.
-			self displayText].
+			self show].
 		System yield]!
 replaceSelectionWith: aString
 	text := (self text copyFrom: 1 to: start - 1) , aString , (self text copyFrom: stop to: self text size).
 	start := stop := start + aString size.
 	starts := nil.
 	self scrollToSelection.
-	self displayText!
+	self show!
 typed: aCharacter
 	| code |
 	code := aCharacter value.
 	code = 8 ifTrue: [^self backspace].
 	code = 13 ifTrue: [^self replaceSelectionWith: (String with: Character lf)].
 	code = 9 ifTrue: [^self replaceSelectionWith: (String with: Character tab)].
-	code = 27 ifTrue: [start := 1. stop := self text size + 1. ^self displayText].
+	code = 27 ifTrue: [start := 1. stop := self text size + 1. ^self show].
 	code = 4 ifTrue: [^self doIt].
 	code = 16 ifTrue: [^self printIt].
 	code = 3 ifTrue: [^self copySelection].
@@ -703,7 +717,7 @@ printIt
 	start := stop.
 	self replaceSelectionWith: ' ' , result printString.
 	start := stop - result printString size.
-	self displayText!
+	self show!
 cut
 	self copySelection.
 	self replaceSelectionWith: ''!
@@ -948,10 +962,13 @@ openWorkspace
 fit: aRectangle
 	"aRectangle, laid out for a screen of 640 by 480, shrunk to fit a
 	smaller one."
-	| scale |
+	| scale r |
 	scale := Display extent min: 640 @ 480.
-	scale = (640 @ 480) ifTrue: [^aRectangle].
-	^(aRectangle origin * scale // (640 @ 480)) corner: (aRectangle corner * scale // (640 @ 480))!
+	r := scale = (640 @ 480)
+		ifTrue: [aRectangle]
+		ifFalse: [(aRectangle origin * scale // (640 @ 480)) corner: (aRectangle corner * scale // (640 @ 480))].
+	"and moved, if need be, to be wholly on the screen"
+	^r translateBy: ((Display extent - r corner) min: 0 @ 0) - (r origin min: 0 @ 0)!
 workspaceText
 	| s |
 	s := ''.

@@ -354,7 +354,11 @@ the inspector, and a Star document can be opened in a Smalltalk browser.
   (it was left stale); a pane's border is the window's own inner line,
   not a second line beside it; a Workspace opens at the top of its text.
   `tests/shot.c` drags a window with the press, the moves and the release
-  all between two frames.
+  all between two frames. And: a window's controllers take the mouse only
+  while it is in front, so that a window opened by a doIt (an Inspector)
+  is not drawn over by the Workspace it came from, whose text, edited
+  while behind, is drawn behind; new windows are moved to be wholly on
+  the screen. The screen test opens an Inspector so.
 - **S1 — the Star desktop.** Icons for documents, folders and the
   wastebasket; the generic keys Move, Copy, Delete, Props, Again, Undo
   (on function keys); property sheets. **The `star` edition.**

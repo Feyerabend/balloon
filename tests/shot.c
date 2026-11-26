@@ -369,6 +369,27 @@ static int write_screen(const char *path)
     }
     printf("ok: abandon closes the debugger and goes back to the windows\n");
 
+    /* a doIt that opens a window, with the mouse left in the Workspace:
+     * the Inspector comes in front, wholly on the screen, and the
+     * Workspace, behind it now, draws nothing over it */
+    vm_event(EV_MOUSE_MOVE, 400, 440, 0);
+    frames(3);
+    key(13);
+    type("#(3 4) inspect");
+    key(4);
+    key(13);
+    type("3 + 4");
+    frames(10);
+    /* fitted at the mouse, 300 by 160, and moved onto the screen: its
+     * label bar is at the top of (340, 320) */
+    if (!bar_at(344, 321) || interp_state() != RUN_RUNNING) {
+        fprintf(stderr, "FAIL: the Inspector is not in front, whole\n%s", console);
+        write_ppm(path);
+        return 0;
+    }
+    write_ppm("build/inspector.ppm");
+    printf("ok: a doIt opens an Inspector in front, and the Workspace behind it leaves it be\n");
+
     /* the gray background's menu: open browser, its first item */
     vm_event(EV_MOUSE_MOVE, 626, 8, 0);
     frames(3);
