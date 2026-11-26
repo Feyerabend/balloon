@@ -111,6 +111,14 @@ void vm_event(uint32_t type, int32_t a, int32_t b, uint32_t mods)
     }
 }
 
+/* The time of day, in seconds since local midnight: set by the host
+ * before each frame (Time secondsOfDay, primitive 156). */
+VM_EXPORT("vm_set_time")
+void vm_set_time(int32_t seconds_of_day)
+{
+    local_seconds = seconds_of_day;
+}
+
 VM_EXPORT("vm_frame")
 int vm_frame(double now_ms)
 {

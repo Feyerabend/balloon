@@ -236,7 +236,12 @@ which answers true there and false here.
 *Different:* Balloon saves to the browser's storage (IndexedDB), as
 Lantern does, and on its own a moment after the user stops; there is no
 sources file and no changes file (sources live in the image), and no
-network.
+network. Files are a flat directory of named Strings in IndexedDB, apart
+from the image, read and written whole by primitives 150–155; files come
+in by being dropped on the page and go out as downloads. FileStream is a
+ReadWriteStream on a file's contents, written back on close; fileIn and
+fileOut use the Blue Book's chunk format, as the Orange Book's File List
+and Browser do.
 
 ---
 

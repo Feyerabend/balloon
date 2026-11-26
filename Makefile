@@ -22,7 +22,7 @@ INTERP_SRC = vm/om.c vm/interp.c vm/image.c vm/snapshot.c vm/bitblt.c vm/screen.
 # The image's Smalltalk, in the order it is read: the kernel, graphics (with
 # the font, made from fonts/abc80.txt by tools/mkfont.py), then MVC.
 KERNEL_ST = st/kernel/Object.st st/kernel/Behavior.st st/kernel/Magnitude.st st/kernel/Numbers.st \
-            st/kernel/Collection.st st/kernel/Methods.st st/kernel/Processes.st st/kernel/Compiler.st st/kernel/System.st \
+            st/kernel/Collection.st st/kernel/Streams.st st/kernel/Files.st st/kernel/Methods.st st/kernel/Processes.st st/kernel/Compiler.st st/kernel/System.st \
             st/graphics/Graphics.st build/Font.st st/mvc/MVC.st st/mvc/Tools.st
 
 CFLAGS        = -std=c11 -Wall -Wextra -Werror -Ivm -Ibuild -D_DEFAULT_SOURCE
@@ -102,8 +102,8 @@ test: build/shot build/omtest build/balloon build/balloon-asan build/kernel.imag
 	./build/balloon-asan build/test.image
 	@echo "== same, collecting every 50 allocations and verifying the memory each time"
 	./build/balloon --gc-every 50 --gc-verify build/test.image
-	@echo "== same, in a heap of 200,000 words: collecting when full"
-	./build/balloon --stats --heap 200000 build/test.image
+	@echo "== same, in a heap of 250,000 words: collecting when full"
+	./build/balloon --stats --heap 250000 build/test.image
 	@echo "== snapshots: save, resume, and refuse damaged ones"
 	@$(PYTHON) -I tools/stc.py -o build/snap.image --start SnapshotTest:run $(KERNEL_ST) tests/st/Snapshot.st > /dev/null
 	@rm -f build/test.snapshot build/bad.snapshot
@@ -126,6 +126,13 @@ test: build/shot build/omtest build/balloon build/balloon-asan build/kernel.imag
 	@./build/balloon --snapshot build/test.snapshot build/kernel.image > build/snap.out; \
 	  if grep -q "snapshot: of another image" build/snap.out; then echo "ok: a snapshot of another image is refused"; \
 	  else cat build/snap.out; echo "FAIL: another image's snapshot"; exit 1; fi
+	@echo "== files: Disk, FileStreams, file in and file out, in a directory"
+	@$(PYTHON) -I tools/stc.py -o build/files.image --start FilesTest:run $(KERNEL_ST) tests/st/Files.st > /dev/null
+	@rm -rf build/files; mkdir -p build/files
+	@./build/balloon --files build/files build/files.image > build/files.out; \
+	  grep "^ok: \|^FAIL" build/files.out; \
+	  if grep -qx "files: all ok" build/files.out && test -f build/files/FiledIn.st; then echo "ok: the files"; \
+	  else cat build/files.out; echo "FAIL: files"; exit 1; fi
 	@echo "== errors stop the machine with a message"
 	@check() { printf '%s ==> x\n' "$$1" > build/error.txt; \
 	  $(PYTHON) -I tools/stc.py -o build/error.image --eval build/error.txt $(KERNEL_ST) tests/st/TestRunner.st > /dev/null || exit 1; \

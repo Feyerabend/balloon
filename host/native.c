@@ -1,18 +1,20 @@
 /* native.c — run an image from the command line, without a screen.
  *
  *   ./build/balloon [--stats] [--trace] [--gc-every N] [--gc-verify] [--heap WORDS]
- *                   [--snapshot FILE] IMAGE
+ *                   [--snapshot FILE] [--files DIR] IMAGE
  *
  * Sends the image's start message and runs until it returns; Transcript
  * output goes to stdout. With --snapshot, Smalltalk snapshot saves the
  * machine in FILE, and if FILE holds a snapshot of IMAGE it is resumed
- * instead of starting IMAGE afresh. The exit status is 0 if the start method returned
+ * instead of starting IMAGE afresh. With --files, the machine's files
+ * (FileDirectory, Disk) are the files of DIR; without, it has none. The exit status is 0 if the start method returned
  * or the image quit, and 1 if it halted on an error.
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <dirent.h>
 #include "interp.h"
 #include "screen.h"
 
@@ -43,6 +45,65 @@ int host_snapshot(const void *header, uint32_t header_size, const void *table, u
 void host_forget(void)
 {
     if (snapshot_path) remove(snapshot_path);
+}
+
+/* --files DIR: the machine's files, those of DIR whose names are plain
+ * (no slash, not starting with a dot) */
+static const char *files_dir;
+
+static int file_path(char *path, size_t cap, const uint8_t *name, uint32_t n)
+{
+    if (!files_dir || n == 0 || n > 200 || name[0] == '.') return 0;
+    for (uint32_t i = 0; i < n; i++) if (name[i] == '/' || name[i] == 0) return 0;
+    int k = snprintf(path, cap, "%s/%.*s", files_dir, (int)n, (const char *)name);
+    return k > 0 && (size_t)k < cap;
+}
+
+int32_t host_file(int32_t op, const uint8_t *name, uint32_t name_len, uint8_t *buf, uint32_t len)
+{
+    char path[1024], to[1024];
+    if (op == FILE_NAMES) {
+        DIR *d = files_dir ? opendir(files_dir) : 0;
+        if (!d) return 0;
+        uint32_t total = 0;
+        struct dirent *e;
+        while ((e = readdir(d))) {
+            if (e->d_name[0] == '.') continue;
+            uint32_t n = (uint32_t)strlen(e->d_name);
+            if (buf && total + n + 1 <= len) { memcpy(buf + total, e->d_name, n); buf[total + n] = '\n'; }
+            total += n + 1;
+        }
+        closedir(d);
+        return (int32_t)total;
+    }
+    if (!file_path(path, sizeof path, name, name_len)) return op == FILE_SIZE ? -1 : 0;
+    switch (op) {
+    case FILE_SIZE: {
+        FILE *f = fopen(path, "rb");
+        if (!f) return -1;
+        fseek(f, 0, SEEK_END);
+        long n = ftell(f);
+        fclose(f);
+        return (int32_t)n;
+    }
+    case FILE_READ: {
+        FILE *f = fopen(path, "rb");
+        if (!f) return 0;
+        size_t n = fread(buf, 1, len, f);
+        fclose(f);
+        return (int32_t)n;
+    }
+    case FILE_WRITE: {
+        FILE *f = fopen(path, "wb");
+        if (!f) return 0;
+        int ok = fwrite(buf, 1, len, f) == len;
+        return (fclose(f) == 0) & ok;
+    }
+    case FILE_DELETE: return remove(path) == 0;
+    case FILE_RENAME: return file_path(to, sizeof to, buf, len) && rename(path, to) == 0;
+    case FILE_EXPORT: return 1;     /* the files are out already, in DIR */
+    }
+    return 0;
 }
 
 /* Resume the snapshot at snapshot_path, if there is one that will do. */
@@ -94,8 +155,9 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--trace")) interp_trace = 1;
         else if (!strcmp(argv[i], "--snapshot") && i + 1 < argc) snapshot_path = argv[++i];
         else if (!strcmp(argv[i], "--heap") && i + 1 < argc) heap = (uint32_t)atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--files") && i + 1 < argc) files_dir = argv[++i];
         else if (argv[i][0] != '-' && !path) path = argv[i];
-        else { fprintf(stderr, "usage: %s [--stats] [--trace] [--gc-every N] [--gc-verify] [--heap WORDS] [--snapshot FILE] IMAGE\n", argv[0]); return 2; }
+        else { fprintf(stderr, "usage: %s [--stats] [--trace] [--gc-every N] [--gc-verify] [--heap WORDS] [--snapshot FILE] [--files DIR] IMAGE\n", argv[0]); return 2; }
     }
     if (!path) { fprintf(stderr, "usage: %s IMAGE\n", argv[0]); return 2; }
 
@@ -116,6 +178,9 @@ int main(int argc, char **argv)
     while (state == RUN_RUNNING) {
         clock_gettime(CLOCK_MONOTONIC, &t_now);
         clock_ms = (uint32_t)(((t_now.tv_sec - t_start.tv_sec) * 1000 + (t_now.tv_nsec - t_start.tv_nsec) / 1000000) & 0x3FFFFFFF);
+        time_t wall = time(0);
+        struct tm *tm = localtime(&wall);
+        local_seconds = tm->tm_hour * 3600 + tm->tm_min * 60 + tm->tm_sec;
         state = interp_run(1u << 20);
     }
     double secs = (double)(clock() - t0) / CLOCKS_PER_SEC;

@@ -31,6 +31,66 @@ int host_snapshot(const void *h, uint32_t hn, const void *t, uint32_t tn, const 
 }
 void host_forget(void) {}
 
+/* files, in memory: a few, for the File List */
+#define MAX_FILES 8
+static struct { char name[64]; uint32_t name_len; uint8_t *data; uint32_t size; } files[MAX_FILES];
+static int nfiles;
+
+static int find_file(const uint8_t *name, uint32_t n)
+{
+    for (int i = 0; i < nfiles; i++)
+        if (files[i].name_len == n && !memcmp(files[i].name, name, n)) return i;
+    return -1;
+}
+
+int32_t host_file(int32_t op, const uint8_t *name, uint32_t n, uint8_t *buf, uint32_t len)
+{
+    int i = op == FILE_NAMES ? -1 : find_file(name, n);
+    switch (op) {
+    case FILE_NAMES: {
+        uint32_t total = 0;
+        for (int k = 0; k < nfiles; k++) {
+            if (buf && total + files[k].name_len + 1 <= len) {
+                memcpy(buf + total, files[k].name, files[k].name_len);
+                buf[total + files[k].name_len] = '\n';
+            }
+            total += files[k].name_len + 1;
+        }
+        return (int32_t)total;
+    }
+    case FILE_SIZE: return i < 0 ? -1 : (int32_t)files[i].size;
+    case FILE_READ:
+        if (i < 0) return 0;
+        memcpy(buf, files[i].data, len < files[i].size ? len : files[i].size);
+        return (int32_t)(len < files[i].size ? len : files[i].size);
+    case FILE_WRITE:
+        if (i < 0) {
+            if (nfiles == MAX_FILES || n >= sizeof files[0].name) return 0;
+            i = nfiles++;
+            memcpy(files[i].name, name, n);
+            files[i].name_len = n;
+            files[i].data = 0;
+        }
+        free(files[i].data);
+        files[i].data = malloc(len ? len : 1);
+        memcpy(files[i].data, buf, len);
+        files[i].size = len;
+        return 1;
+    case FILE_DELETE:
+        if (i < 0) return 0;
+        free(files[i].data);
+        files[i] = files[--nfiles];
+        return 1;
+    case FILE_RENAME:
+        if (i < 0 || len >= sizeof files[0].name || find_file(buf, len) >= 0) return 0;
+        memcpy(files[i].name, buf, len);
+        files[i].name_len = len;
+        return 1;
+    case FILE_EXPORT: return i >= 0;
+    }
+    return 0;
+}
+
 void host_write(const char *s, uint32_t n)
 {
     if (console_len + n < sizeof console - 1) {
@@ -477,6 +537,7 @@ static int write_screen(const char *path)
 int main(int argc, char **argv)
 {
     srand(1981);
+    vm_set_time(10 * 3600 + 8 * 60 + 30);   /* 10:08:30, for a clock that looks the same every time */
     int ok = check_bitblt();
     ok &= write_screen(argc > 1 ? argv[1] : "build/shot.ppm");
     return ok ? 0 : 1;

@@ -30,11 +30,33 @@
   #what { font: 12px/1.4 Menlo, Monaco, monospace; color: #222; min-height: 1.4em; }
 
   #status {
-    position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%);
+    position: fixed; left: 50%; bottom: 52px; transform: translateX(-50%);
     background: #000; color: #fff; font: 12px/1.4 Menlo, Monaco, monospace;
     padding: 4px 10px; opacity: 0; transition: opacity 0.4s; pointer-events: none;
   }
   #status.shown { opacity: 0.85; }
+
+  /* The page's own controls, outside the machine: how large its pixels
+     are, and full screen. In the bottom right corner, shown when the
+     mouse comes near, in the machine's black and white. */
+  #panel {
+    position: fixed; right: 12px; bottom: 12px;
+    display: flex; align-items: center; gap: 2px;
+    background: #000; color: #fff; border: 1px solid #fff; padding: 3px;
+    font: 12px/1 Menlo, Monaco, monospace;
+    opacity: 0; transition: opacity 0.3s; pointer-events: none;
+    cursor: default; user-select: none;
+  }
+  #panel.shown { opacity: 0.92; pointer-events: auto; }
+  #panel button {
+    font: inherit; color: #fff; background: #000; border: 1px solid transparent;
+    padding: 4px 7px; cursor: pointer;
+  }
+  #panel button:hover { border-color: #fff; }
+  #panel button.on { background: #fff; color: #000; }
+  #panel .label { padding: 0 6px 0 4px; color: #bbb; }
+  #panel .size { padding: 0 6px; color: #bbb; min-width: 8ch; text-align: right; }
+  #panel .sep { width: 1px; align-self: stretch; background: #555; margin: 0 4px; }
 </style>
 </head>
 <body>
@@ -63,6 +85,16 @@
 </div>
 
 <div id="status"></div>
+<div id="panel" aria-label="screen">
+  <span class="label">pixels</span>
+  <button data-scale="1" title="one pixel of the page a pixel of the machine">1×</button>
+  <button data-scale="2" title="Cmd 0">2×</button>
+  <button data-scale="3">3×</button>
+  <button data-scale="4">4×</button>
+  <span class="size"></span>
+  <span class="sep"></span>
+  <button id="full" title="the whole screen">full screen</button>
+</div>
 <script src="host.js"></script>
 </body>
 </html>

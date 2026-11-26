@@ -14,8 +14,12 @@ come compiling the system; then the Transcript and the System Workspace
 open on a gray screen. What you do is saved a moment after you stop, and
 comes back the next time; `balloon.html?fresh` starts afresh.
 
-The screen is the window, in pixels of 2 by 2. Cmd (or Ctrl) with `+` and
-`-` makes the pixels larger or smaller; Cmd `0` goes back to 2.
+The screen is the window, in pixels of 2 by 2. Bring the mouse to the
+bottom right corner of the page for its controls: **pixels 1× to 4×**
+(1× gives the most screen, 2× is the start's) and **full screen**, with
+the size of the machine's screen between them. Cmd (or Ctrl) with `+`
+and `-` makes the pixels larger or smaller too, a device pixel at a
+time; Cmd `0` goes back to 2×. The size is remembered.
 
 ## The mouse
 
@@ -40,8 +44,12 @@ its bottom right), **collapse** (only the label stays; the blue menu then
 has **expand**), **under** (behind the others), **close**.
 
 **On the gray**, the yellow or blue button gives: open browser, open
-workspace, open transcript, system workspace, restore display, save,
-forget saved image.
+workspace, open transcript, open file list, open clock, system
+workspace, restore display, save, forget saved image.
+
+**The clock**, at the top right, shows the time where you are. A
+process in the background draws it again every second, behind the
+windows in front of it; close it, and the process ends.
 
 **Scroll bars** appear to the left of a text or a list when the mouse goes
 into it and there is more than shows: click above the gray marker to go
@@ -83,6 +91,7 @@ do it, or print it:
 #(3 1 2) asSortedArray
 'hello' asUppercase reversed
 Transcript show: 'Hello from Balloon'; cr
+Time now
 (3 @ 4) inspect
 ```
 
@@ -174,13 +183,35 @@ visit goes on from it. `Smalltalk snapshot` saves at once;
 `Smalltalk forgetSnapshot` (or forget saved image, on the gray) makes the
 next start a fresh one.
 
+## Files
+
+Balloon's files are kept in the browser too, apart from the saved image:
+forget saved image leaves them. **Drop a file on the page** and it is
+one of them; **open file list**, on the gray, shows them, with the text
+of the one chosen below (edit it and accept to write it). The list's
+yellow menu: **file in** (evaluate it, in the chunks of Smalltalk-80's
+file-in format), **export** (download it), rename, remove, new file,
+update.
+
+The Browser's yellow menu **file out** writes a class (on the classes) or
+a category (on the categories) to a file of its name and `.st`, which
+another Balloon can file in. The sources in `st/` are in the same format.
+
+```smalltalk
+Disk fileNames
+Disk at: 'note.txt' put: 'Hello'
+Disk contentsOf: 'note.txt'
+(FileStream fileNamed: 'log.txt') nextPutAll: 'one line'; cr; close
+Disk fileIn: 'Counter.st'
+```
+
 ## How it differs from Smalltalk-80
 
 - One font: the characters of the Luxor ABC80 (teletext's, 5 by 7),
   made proportional, with a bold face; Smalltalk-80 had Xerox's fonts, in
   several sizes and faces.
-- No files: no file list, file in or file out, no sources and changes
-  files. The sources are in the image.
+- Files are one flat directory, read and written whole. There are no
+  sources and changes files: the sources are in the image.
 - New windows open where Balloon places them; Smalltalk-80 had you draw
   each one's frame.
 - [docs/HISTORY.md](HISTORY.md) sets out the rest, part by part.

@@ -127,6 +127,24 @@ __attribute__((import_module("env"), import_name("host_forget")))
 #endif
 void host_forget(void);
 
+/* The host's files: a flat directory of named Strings of bytes, kept by
+ * the host (in the browser, in IndexedDB; natively, in a directory given by
+ * --files). Whole files at a time, by one entry point:
+ *   FILE_NAMES   the names, each ended by a line feed, into buf (up to
+ *                len): answers the length of them all
+ *   FILE_SIZE    answers the size of the file name, or -1 if there is none
+ *   FILE_READ    its bytes into buf (len of them): answers how many
+ *   FILE_WRITE   buf, len bytes, as the file name (made or replaced): 1 or 0
+ *   FILE_DELETE  1 or 0
+ *   FILE_RENAME  to the name in buf (len bytes): 1 or 0
+ *   FILE_EXPORT  give the file to the person, out of the machine (in the
+ *                browser, as a download): 1 or 0 */
+enum { FILE_NAMES, FILE_SIZE, FILE_READ, FILE_WRITE, FILE_DELETE, FILE_RENAME, FILE_EXPORT };
+#ifdef __wasm__
+__attribute__((import_module("env"), import_name("host_file")))
+#endif
+int32_t host_file(int32_t op, const uint8_t *name, uint32_t name_len, uint8_t *buf, uint32_t len);
+
 /* The host's console: Transcript output, and the interpreter's own
  * complaints. host/native.c writes it to stdout; the browser to the console. */
 #ifdef __wasm__

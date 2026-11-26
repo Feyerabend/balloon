@@ -40,23 +40,26 @@ function hostWrite(ptr, n) {
 // the page's address has ?fresh. The machine checks that the snapshot is
 // of the image it carries, and whole; if not, it starts afresh.
 
-const DB_NAME = "balloon", DB_STORE = "snapshots", DB_KEY = "image";
-let vmExports = null;
+const DB_NAME = "balloon", DB_STORE = "snapshots", DB_KEY = "image", FILE_STORE = "files";
 
 function openDB() {
   return new Promise((resolve, reject) => {
-    const r = indexedDB.open(DB_NAME, 1);
-    r.onupgradeneeded = () => r.result.createObjectStore(DB_STORE);
+    const r = indexedDB.open(DB_NAME, 2);
+    r.onupgradeneeded = () => {
+      const db = r.result;
+      if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE);
+      if (!db.objectStoreNames.contains(FILE_STORE)) db.createObjectStore(FILE_STORE);
+    };
     r.onsuccess = () => resolve(r.result);
     r.onerror = () => reject(r.error);
   });
 }
 
-async function withStore(mode, f) {
+async function withStore(mode, f, store = DB_STORE) {
   try {
     const db = await openDB();
     return await new Promise(resolve => {
-      const req = f(db.transaction(DB_STORE, mode).objectStore(DB_STORE));
+      const req = f(db.transaction(store, mode).objectStore(store));
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => resolve(null);
     });
@@ -77,7 +80,95 @@ function hostForget() {
   withStore("readwrite", s => s.delete(DB_KEY));
 }
 
-const imports = { env: { host_write: hostWrite, host_snapshot: hostSnapshot, host_forget: hostForget } };
+// ---- files ----------------------------------------------------------------------
+//
+// The machine's files (FileDirectory, Disk) are a flat directory of named
+// bytes, kept in IndexedDB beside the snapshot, and apart from it: forget
+// saved image leaves them. They are read into `files` before the machine
+// starts, since its primitives cannot wait; each change is written back at
+// once. Files dropped on the page are added; export gives one back as a
+// download. Names and contents are Latin-1, as the machine's Strings.
+
+const FILE = { NAMES: 0, SIZE: 1, READ: 2, WRITE: 3, DELETE: 4, RENAME: 5, EXPORT: 6 };
+const files = new Map();
+
+const latin1 = bytes => { let s = ""; for (const b of bytes) s += String.fromCharCode(b); return s; };
+const unlatin1 = s => Uint8Array.from(s, c => { const k = c.charCodeAt(0); return k < 256 ? k : 63; });
+
+async function loadFiles() {
+  const keys = await withStore("readonly", s => s.getAllKeys(), FILE_STORE) || [];
+  const values = await withStore("readonly", s => s.getAll(), FILE_STORE) || [];
+  keys.forEach((k, i) => files.set(String(k), new Uint8Array(values[i])));
+}
+
+function keepFile(name) {
+  const data = files.get(name);
+  withStore("readwrite", s => data ? s.put(data.buffer.slice(0), name) : s.delete(name), FILE_STORE);
+}
+
+function hostFile(op, np, nn, bp, bl) {
+  const name = op === FILE.NAMES ? "" : latin1(new Uint8Array(memory.buffer, np, nn));
+  const data = files.get(name);
+  switch (op) {
+  case FILE.NAMES: {
+    const all = unlatin1([...files.keys()].sort().map(n => n + "\n").join(""));
+    if (bp && all.length <= bl) new Uint8Array(memory.buffer, bp, all.length).set(all);
+    return all.length;
+  }
+  case FILE.SIZE: return data ? data.length : -1;
+  case FILE.READ:
+    if (!data) return 0;
+    new Uint8Array(memory.buffer, bp, Math.min(bl, data.length)).set(data.subarray(0, bl));
+    return Math.min(bl, data.length);
+  case FILE.WRITE:
+    if (!name) return 0;
+    files.set(name, new Uint8Array(memory.buffer, bp, bl).slice());
+    keepFile(name);
+    return 1;
+  case FILE.DELETE:
+    if (!data) return 0;
+    files.delete(name);
+    keepFile(name);
+    return 1;
+  case FILE.RENAME: {
+    const to = latin1(new Uint8Array(memory.buffer, bp, bl));
+    if (!data || !to || files.has(to)) return 0;
+    files.delete(name);
+    files.set(to, data);
+    keepFile(name);
+    keepFile(to);
+    return 1;
+  }
+  case FILE.EXPORT: {
+    if (!data) return 0;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([data], { type: "application/octet-stream" }));
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    return 1;
+  }
+  }
+  return 0;
+}
+
+// Files dropped on the page become the machine's files, by their names.
+function acceptDrops() {
+  addEventListener("dragover", e => e.preventDefault());
+  addEventListener("drop", async e => {
+    e.preventDefault();
+    const names = [];
+    for (const f of e.dataTransfer.files) {
+      const name = latin1(unlatin1(f.name));
+      files.set(name, new Uint8Array(await f.arrayBuffer()));
+      keepFile(name);
+      names.push(name);
+    }
+    if (names.length) showStatus(`added to the files: ${names.join(", ")}`);
+  });
+}
+
+const imports = { env: { host_write: hostWrite, host_snapshot: hostSnapshot, host_forget: hostForget, host_file: hostFile } };
 
 // Copy a saved snapshot into the machine and resume it; false if there is
 // none, or it will not do.
@@ -125,6 +216,12 @@ function wantedSize() {
   return [Math.floor(innerWidth * dpr() / zoom), Math.floor(innerHeight * dpr() / zoom)];
 }
 
+// the time of day, where the person is, for Time and the clock
+function secondsOfDay() {
+  const d = new Date();
+  return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+}
+
 let statusTimer = 0;
 function showStatus(text) {
   const s = document.getElementById("status");
@@ -136,6 +233,8 @@ function showStatus(text) {
 
 async function main() {
   const canvas = document.getElementById("screen");
+  const panel = document.getElementById("panel");
+  const full = document.getElementById("full");
   const start = document.getElementById("start");
   const bar = document.querySelector("#bar div");
   const what = document.getElementById("what");
@@ -146,6 +245,8 @@ async function main() {
   const [w0, h0] = wantedSize();
   const fresh = new URLSearchParams(location.search).has("fresh");
   const saved = fresh ? null : await withStore("readonly", s => s.get(DB_KEY));
+  await loadFiles();
+  acceptDrops();
   let resumed = false;
   if (saved) {
     what.textContent = "resuming the saved image";
@@ -175,6 +276,7 @@ async function main() {
     canvas.style.width = (W * zoom / dpr()) + "px";
     canvas.style.height = (H * zoom / dpr()) + "px";
     present();
+    updatePanel();
   }
 
   function setZoom(z) {
@@ -268,7 +370,8 @@ async function main() {
         start.classList.add("gone");
         setTimeout(() => {
           start.remove();
-          showStatus(`${resumed ? "the saved image  -  " : ""}screen ${W} x ${H}  -  zoom with Cmd +  Cmd -  Cmd 0`);
+          showStatus(`${resumed ? "the saved image  -  " : ""}screen ${W} x ${H}  -  pixels and full screen: bottom right, or Cmd +  Cmd -  Cmd 0`);
+          showPanel(3500);
         }, 1000);
       }, 250);
       canvas.focus();
@@ -279,11 +382,53 @@ async function main() {
     }
   }
 
+  // ---- the panel: the page's controls, not the machine's -------------------------
+  //
+  // Pixels 1x to 4x are page (CSS) pixels to a pixel of the machine: 1x is
+  // the most screen, 2x the default; Cmd + and Cmd - go between them, a
+  // device pixel at a time. Full screen is the browser's. The panel shows
+  // when the mouse comes near the bottom right corner, and for a while at
+  // the start.
+
+  function updatePanel() {
+    for (const b of panel.querySelectorAll("button[data-scale]"))
+      b.classList.toggle("on", Math.max(1, Math.round(+b.dataset.scale * dpr())) === zoom);
+    panel.querySelector(".size").textContent = `${W} x ${H}`;
+    full.textContent = document.fullscreenElement ? "window" : "full screen";
+  }
+
+  let panelTimer = 0;
+  function showPanel(ms) {
+    panel.classList.add("shown");
+    clearTimeout(panelTimer);
+    if (ms) panelTimer = setTimeout(() => {
+      if (!panel.matches(":hover")) panel.classList.remove("shown");
+    }, ms);
+  }
+  addEventListener("mousemove", e => {
+    const near = innerWidth - e.clientX < 220 && innerHeight - e.clientY < 70;
+    if (near) showPanel(0);
+    else if (panel.classList.contains("shown")) showPanel(600);
+  });
+  panel.addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.scale) setZoom(Math.max(1, Math.round(+b.dataset.scale * dpr())));
+    else if (b === full) {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen?.().catch(() => showStatus("full screen is not allowed here"));
+    }
+    canvas.focus();
+  });
+  document.addEventListener("fullscreenchange", () => { layout(); canvas.focus(); });
+  updatePanel();
+
   // for poking at the machine from the browser's console
   window.balloon = { vm, present, frames: 0, presents: 0, setZoom };
 
   function frame(now) {
     window.balloon.frames++;
+    vm.vm_set_time(secondsOfDay());
     if (vm.vm_frame(now)) { present(); window.balloon.presents++; }
     startProgress();
     requestAnimationFrame(frame);

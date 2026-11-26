@@ -51,6 +51,12 @@ LargePositiveInteger variableByteSubclass: #LargeNegativeInteger
 	poolDictionaries: ''
 	category: 'Numeric-Numbers'!
 
+Magnitude subclass: #Time
+	instanceVariableNames: 'seconds'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Numeric-Magnitudes'!
+
 Object subclass: #Point
 	instanceVariableNames: 'x y'
 	classVariableNames: ''
@@ -681,3 +687,43 @@ printString
 setX: xValue y: yValue
 	x := xValue.
 	y := yValue! !
+
+!Time class methodsFor: 'instance creation'!
+now
+	"The time of day, where the person at the computer is."
+	^self fromSeconds: self secondsOfDay!
+fromSeconds: anInteger
+	^self new setSeconds: anInteger \\ 86400!
+secondsOfDay
+	"Seconds since midnight, local time, from the host."
+	<primitive: 156>
+	^0! !
+
+!Time methodsFor: 'accessing'!
+hours
+	^seconds // 3600!
+minutes
+	^seconds \\ 3600 // 60!
+seconds
+	^seconds \\ 60!
+asSeconds
+	^seconds! !
+
+!Time methodsFor: 'comparing'!
+< aTime
+	^seconds < aTime asSeconds!
+= aTime
+	^(aTime isKindOf: Time) and: [seconds = aTime asSeconds]!
+hash
+	^seconds! !
+
+!Time methodsFor: 'printing'!
+printString
+	^(self twoDigits: self hours) , ':' , (self twoDigits: self minutes) , ':' , (self twoDigits: self seconds)! !
+
+!Time methodsFor: 'private'!
+setSeconds: anInteger
+	seconds := anInteger!
+twoDigits: anInteger
+	anInteger < 10 ifTrue: [^'0' , anInteger printString].
+	^anInteger printString! !

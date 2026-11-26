@@ -83,6 +83,7 @@ void     om_store_word(oop_t p, uint32_t i, uint16_t v);
 uint8_t  om_fetch_byte(oop_t p, uint32_t i);
 void     om_store_byte(oop_t p, uint32_t i, uint8_t v);
 uint16_t *om_words(oop_t p);              /* the body of a WORDS object, e.g. for BitBlt */
+uint8_t  *om_bytes(oop_t p);              /* the bytes of a BYTES object, e.g. a String */
 
 /* Swap the identities of two objects: every reference to a now refers to
  * b's contents, and the other way round. */

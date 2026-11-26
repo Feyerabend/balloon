@@ -20,6 +20,18 @@ Object subclass: #MessageSet
 	poolDictionaries: ''
 	category: 'Interface-Browser'!
 
+Object subclass: #FileList
+	instanceVariableNames: 'names index'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Interface-File Model'!
+
+View subclass: #ClockView
+	instanceVariableNames: 'shown'
+	classVariableNames: 'Sines'
+	poolDictionaries: ''
+	category: 'Interface-Clock'!
+
 Object subclass: #Prompter
 	instanceVariableNames: 'answer done'
 	classVariableNames: ''
@@ -114,7 +126,7 @@ open
 		frame: (ScheduledControllers fit: (12 @ 12 extent: 616 @ 440)).
 	v model: b.
 	v addSubView: (ListView on: b list: #categoryList selected: #categoryIndex
-		changeSelected: #categoryIndex: menu: nil) in: (0 @ 0 corner: 25 @ 40).
+		changeSelected: #categoryIndex: menu: #categoryMenu) in: (0 @ 0 corner: 25 @ 40).
 	v addSubView: (ListView on: b list: #classList selected: #classIndex
 		changeSelected: #classIndex: menu: #classMenu) in: (25 @ 0 corner: 50 @ 40).
 	v addSubView: (ListView on: b list: #protocolList selected: #protocolIndex
@@ -211,8 +223,15 @@ acceptDefinition: aString
 	self changedAll! !
 
 !Browser methodsFor: 'menus'!
+categoryMenu
+	^#(('file out' #fileOutCategory))!
+fileOutCategory
+	category == nil ifFalse: [Smalltalk fileOutCategory: category]!
 classMenu
-	^#(('instance' #showInstance) ('class' #showClass) ('inspect class' #inspectClass) ('references' #browseReferences))!
+	^#(('instance' #showInstance) ('class' #showClass) ('inspect class' #inspectClass) ('references' #browseReferences)
+		('file out' #fileOutClass))!
+fileOutClass
+	className == nil ifFalse: [(Smalltalk at: className) fileOut]!
 browseReferences
 	className == nil ifTrue: [^self].
 	MessageSet open: 'references to ' , className
@@ -543,6 +562,162 @@ setLabel: aString methods: pairs
 	label := aString.
 	methods := pairs.
 	index := 0! !
+
+!FileList class methodsFor: 'opening'!
+open
+	"The files on Disk, and the contents of the one chosen; accept writes
+	it. The list's menu files in, exports, renames, removes, and makes a
+	new file. Files dropped on the page in the browser come into the list
+	at the next update."
+	| f v |
+	f := self new update.
+	v := StandardSystemView label: 'File List'
+		frame: (ScheduledControllers fit: (40 @ 40 extent: 480 @ 360)).
+	v model: f.
+	v addSubView: (ListView on: f list: #list selected: #index changeSelected: #index: menu: #menu)
+		in: (0 @ 0 corner: 100 @ 30).
+	v addSubView: (TextView on: f aspect: #text change: #acceptText:) in: (0 @ 30 corner: 100 @ 100).
+	ScheduledControllers openView: v.
+	^f! !
+
+!FileList methodsFor: 'accessing'!
+list
+	^names!
+index
+	^index!
+index: i
+	index := i.
+	self changed: #index; changed: #text!
+selected
+	index = 0 ifTrue: [^nil].
+	^names at: index!
+text
+	self selected == nil ifTrue: [^''].
+	^Disk contentsOf: self selected!
+acceptText: aString
+	self selected == nil ifTrue: [^Transcript show: 'Choose a file, or make a new one, first'; cr].
+	Disk at: self selected put: aString.
+	Transcript show: self selected , ' written'; cr! !
+
+!FileList methodsFor: 'menu'!
+menu
+	^#(('file in' #fileIn) ('export' #export) ('rename' #rename) ('remove' #remove)
+		('new file' #newFile) ('update' #update))!
+fileIn
+	self selected == nil ifTrue: [^self].
+	Transcript show: 'filing in ' , self selected; cr.
+	Disk fileIn: self selected.
+	Transcript show: self selected , ' filed in'; cr!
+export
+	self selected == nil ifFalse: [Disk export: self selected]!
+rename
+	| name |
+	self selected == nil ifTrue: [^self].
+	name := Prompter request: 'New name for ' , self selected initialAnswer: self selected.
+	(name isEmpty or: [name = self selected]) ifTrue: [^self].
+	Disk rename: self selected to: name.
+	self update; select: name!
+remove
+	self selected == nil ifTrue: [^self].
+	(PopUpMenu confirm: 'Remove the file ' , self selected , '?') ifFalse: [^self].
+	Disk removeKey: self selected.
+	self update!
+newFile
+	| name |
+	name := Prompter request: 'Name of the new file' initialAnswer: 'new.st'.
+	name isEmpty ifTrue: [^self].
+	(Disk includesKey: name) ifFalse: [Disk at: name put: ''].
+	self update; select: name!
+update
+	"The list again, as the files are now."
+	| was |
+	was := names == nil ifTrue: [nil] ifFalse: [self selected].
+	names := Disk fileNames.
+	index := 0.
+	was == nil ifFalse: [index := names indexOf: was].
+	self changed: #list; changed: #index; changed: #text! !
+
+!FileList methodsFor: 'private'!
+select: aString
+	self index: (names indexOf: aString)! !
+
+!ClockView class methodsFor: 'opening'!
+open
+	"An analog clock in a window of its own, at the top right, kept going
+	by a process in the background that draws it again every second."
+	^self openAt: ((Display width - 148 max: 0) @ 22 extent: 136 @ 150)!
+openAt: aRectangle
+	| v clock |
+	v := StandardSystemView label: 'Clock' frame: aRectangle.
+	clock := self new.
+	v addSubView: clock.
+	ScheduledControllers openView: v.
+	clock startTicking.
+	^clock! !
+
+!ClockView methodsFor: 'ticking'!
+startTicking
+	"Draw again when the second changes, while the window is open."
+	[[self isOpen] whileTrue: [
+		(Delay forMilliseconds: 100) wait.
+		Time secondsOfDay = shown ifFalse: [self show]]]
+		forkAt: Processor userBackgroundPriority!
+isOpen
+	^(ScheduledControllers controllers detect: [:c | c view == self topView] ifNone: [nil]) notNil!
+show
+	"Draw the receiver: at once if its window is in front, else behind
+	those in front of it; not if it is collapsed."
+	(Display == nil or: [frame == nil or: [self topView isCollapsed]]) ifTrue: [^self].
+	self isVisible
+		ifTrue: [self display]
+		ifFalse: [ScheduledControllers redisplay: self]! !
+
+!ClockView methodsFor: 'displaying'!
+displayView
+	"A dial of sixty marks, longer at the hours and longest at the
+	quarters, and the hour, minute and second hands."
+	| r center radius now pen minute |
+	r := self insideFrame insetBy: 2.
+	center := r center.
+	radius := (r width min: r height) // 2 - 2.
+	radius < 12 ifTrue: [^self].
+	now := Time now.
+	shown := now asSeconds.
+	pen := Pen on: Display.
+	pen clipRect: self insideFrame.
+	0 to: 59 do: [:k |
+		k \\ 5 = 0
+			ifTrue: [
+				self line: pen nib: (k \\ 15 = 0 ifTrue: [3] ifFalse: [2]) from: (self at: k radius: radius - (k \\ 15 = 0 ifTrue: [8] ifFalse: [6]) center: center)
+					to: (self at: k radius: radius center: center)]
+			ifFalse: [Display fillBlack: ((self at: k radius: radius center: center) extent: 1 @ 1)]].
+	minute := now minutes.
+	self line: pen nib: 3 from: center to: (self at: now hours \\ 12 * 5 + (minute // 12) radius: radius * 5 // 10 center: center).
+	self line: pen nib: 2 from: center to: (self at: minute radius: radius * 8 // 10 center: center).
+	self line: pen nib: 1 from: center to: (self at: now seconds radius: radius * 9 // 10 center: center).
+	Display fillBlack: (center - (2 @ 2) extent: 5 @ 5)! !
+
+!ClockView methodsFor: 'private'!
+line: aPen nib: size from: start to: stop
+	"A line with a square nib of size, centred on the points."
+	| half |
+	half := size - 1 // 2.
+	aPen defaultNib: size.
+	aPen drawFrom: start - half to: stop - half!
+at: minute radius: r center: center
+	"The point at r from center, towards minute of sixty: 0 up, 15 to
+	the right."
+	^center + ((r * (self sine: minute) + 500 // 1000) @ (0 - (r * (self sine: minute + 15) + 500 // 1000)))!
+sine: minute
+	"The sine of minute times 6 degrees, in thousandths."
+	| k |
+	Sines == nil ifTrue: [
+		Sines := #(0 105 208 309 407 500 588 669 743 809 866 914 951 978 995 1000)].
+	k := minute \\ 60.
+	k <= 15 ifTrue: [^Sines at: k + 1].
+	k <= 30 ifTrue: [^Sines at: 30 - k + 1].
+	k <= 45 ifTrue: [^0 - (Sines at: k - 30 + 1)].
+	^0 - (Sines at: 60 - k + 1)! !
 
 !Prompter class methodsFor: 'asking'!
 request: aString initialAnswer: answerString

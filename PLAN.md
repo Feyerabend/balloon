@@ -449,6 +449,32 @@ the inspector, and a Star document can be opened in a Smalltalk browser.
   integer root of the mantissa. `raisedTo:` squares, so `bitShift:` on
   LargeIntegers is one multiplication. **Tests:** 60 expressions more,
   and `1 / 0`, `1.5 / 0` stop with division by zero.
+- **Files.** A flat directory of named Strings, kept by the host: in
+  the browser in IndexedDB (a store beside the snapshot's, apart from
+  it), natively in the directory given by `--files`. One entry point,
+  `host_file`, and primitives 150–155: names, read, write, delete,
+  rename, export. Streams (ReadStream, WriteStream, ReadWriteStream) and
+  the chunk format; `Disk` (a FileDirectory), FileStream, `fileIn`,
+  `methodsFor:` and ClassCategoryReader, `fileOut` of a class or a
+  category; a **File List** (open file list, on the gray); files dropped
+  on the page are added, export downloads one. **Tests:** a files test
+  on a directory (written, listed, renamed, removed, a FileStream, chunks
+  with their marks doubled, a class filed in from text, out, and in
+  again), and 7 expressions on Streams. The test in a small heap needs
+  250,000 words now.
+- **A clock.** An analog clock in a window of its own, opened at the
+  start at the top right and from the gray's menu: sixty marks, the
+  hours longer, three hands; a process at userBackgroundPriority draws
+  it again when the second changes, while its window is open, behind
+  the windows in front as the Transcript is drawn. **Time** (hours,
+  minutes, seconds; `Time now`), from primitive 156, the local time of
+  day that the host sets before each frame (`vm_set_time`); the screen
+  test fixes it at 10:08:30. As Lantern's clock, with the time of day
+  instead of the time since the start.
+- **The page's controls.** Outside the machine, in the bottom right
+  corner when the mouse comes near: pixels 1× to 4× (page pixels to a
+  pixel of the machine) and full screen, with the screen's size; the
+  status line moves above it.
 - **S1 — the Star desktop.** Icons for documents, folders and the
   wastebasket; the generic keys Move, Copy, Delete, Props, Again, Undo
   (on function keys); property sheets. **The `star` edition.**

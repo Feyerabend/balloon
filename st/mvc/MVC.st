@@ -1054,15 +1054,17 @@ isControlActive
 controlActivity
 	| choice |
 	Sensor redButtonPressed ifTrue: [^Sensor waitNoButton].
-	choice := (PopUpMenu labels: #('open browser' 'open workspace' 'open transcript' 'system workspace' 'restore display'
-		'save' 'forget saved image')) startUp.
+	choice := (PopUpMenu labels: #('open browser' 'open workspace' 'open transcript' 'open file list' 'open clock'
+		'system workspace' 'restore display' 'save' 'forget saved image')) startUp.
 	choice = 1 ifTrue: [^Browser open].
 	choice = 2 ifTrue: [^ScheduledControllers openWorkspace].
 	choice = 3 ifTrue: [^ScheduledControllers openTranscript].
-	choice = 4 ifTrue: [^ScheduledControllers openSystemWorkspace].
-	choice = 5 ifTrue: [^ScheduledControllers restore].
-	choice = 6 ifTrue: [^ScheduledControllers save].
-	choice = 7 ifTrue: [^ScheduledControllers forget]! !
+	choice = 4 ifTrue: [^FileList open].
+	choice = 5 ifTrue: [^ClockView open].
+	choice = 6 ifTrue: [^ScheduledControllers openSystemWorkspace].
+	choice = 7 ifTrue: [^ScheduledControllers restore].
+	choice = 8 ifTrue: [^ScheduledControllers save].
+	choice = 9 ifTrue: [^ScheduledControllers forget]! !
 
 !PopUpMenu class methodsFor: 'instance creation'!
 labels: anArray
@@ -1167,6 +1169,7 @@ start
 	uiProcess := Processor activeProcess.
 	pending := OrderedCollection new.
 	Cursor normal show.
+	ClockView open.
 	self openTranscript.
 	self openSystemWorkspace.
 	self restore.

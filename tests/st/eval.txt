@@ -420,3 +420,18 @@ Float pi ==> 3.141592653589793
 3.0 sqrt ==> 1.7320508075688772
 1.0e-300 sqrt ==> 1.0e-150
 (10 raisedTo: 40) integerSqrt ==> 100000000000000000000
+
+# Streams
+(ReadStream on: #(1 2 3)) next; next ==> 2
+(ReadStream on: 'hello world') upTo: Character space ==> 'hello'
+| s | s := ReadStream on: 'abc'. s upToEnd. s atEnd ==> true
+| w | w := WriteStream on: (String new: 2). w nextPutAll: 'one'; nextPut: $,; print: 42. w contents ==> 'one,42'
+| w | w := WriteStream on: (Array new: 0). 1 to: 5 do: [:i | w nextPut: i * i]. w contents ==> (1 4 9 16 25 )
+(ReadStream on: 'abcdef') next: 3 ==> 'abc'
+'hello' readStream skip: 2; peek ==> $l
+
+# Time
+(Time fromSeconds: 3661) printString ==> '01:01:01'
+(Time fromSeconds: 45296) hours ==> 12
+(Time fromSeconds: 90000) asSeconds ==> 3600
+(Time fromSeconds: 60) < (Time fromSeconds: 61) ==> true

@@ -298,6 +298,7 @@ void om_store_word(oop_t p, uint32_t i, uint16_t v)
 }
 
 static uint8_t *bytes(oop_t p) { return (uint8_t *)(body(p) + om_pointer_count(p)); }
+uint8_t *om_bytes(oop_t p) { return bytes(p); }
 
 uint8_t om_fetch_byte(oop_t p, uint32_t i)
 {

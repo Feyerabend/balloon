@@ -559,6 +559,55 @@ static int prim_perform_with_arguments(void)
     return 1;
 }
 
+/* Files (primitives 150 to 155), through host_file: names are Strings. */
+static int is_string(oop_t o) { return !om_is_int(o) && om_format(o) == FMT_BYTES; }
+
+static int prim_file(int prim, int argc)
+{
+    oop_t name = argc >= 1 ? peek(argc - 1) : NIL_OOP;
+    if (prim == 150) {           /* FileDirectory primNames */
+        if (argc != 0) return 0;
+        int32_t n = host_file(FILE_NAMES, 0, 0, 0, 0);
+        if (n < 0) return 0;
+        oop_t s = om_alloc(specials[SO_CLASS_STRING], FMT_BYTES, (uint32_t)n);
+        if (!s) return 0;
+        if (n && host_file(FILE_NAMES, 0, 0, om_bytes(s), (uint32_t)n) != n) return 0;
+        return succeed(0, s);
+    }
+    if (argc < 1 || !is_string(name)) return 0;
+    switch (prim) {
+    case 151: {                  /* primRead: name — a String, or failure if there is no such file */
+        if (argc != 1) return 0;
+        int32_t n = host_file(FILE_SIZE, om_bytes(name), om_byte_count(name), 0, 0);
+        if (n < 0) return 0;
+        oop_t s = om_alloc(specials[SO_CLASS_STRING], FMT_BYTES, (uint32_t)n);
+        if (!s) return 0;
+        name = peek(0);          /* the collector may have moved it */
+        if (n && host_file(FILE_READ, om_bytes(name), om_byte_count(name), om_bytes(s), (uint32_t)n) != n) return 0;
+        return succeed(1, s);
+    }
+    case 152: {                  /* primWrite: name contents: aString */
+        oop_t data = peek(0);
+        if (argc != 2 || !is_string(data)) return 0;
+        if (!host_file(FILE_WRITE, om_bytes(name), om_byte_count(name), om_bytes(data), om_byte_count(data))) return 0;
+        return succeed(2, TRUE_OOP);
+    }
+    case 153:                    /* primDelete: name */
+        if (argc != 1 || !host_file(FILE_DELETE, om_bytes(name), om_byte_count(name), 0, 0)) return 0;
+        return succeed(1, TRUE_OOP);
+    case 154: {                  /* primRename: name to: newName */
+        oop_t to = peek(0);
+        if (argc != 2 || !is_string(to)) return 0;
+        if (!host_file(FILE_RENAME, om_bytes(name), om_byte_count(name), om_bytes(to), om_byte_count(to))) return 0;
+        return succeed(2, TRUE_OOP);
+    }
+    case 155:                    /* primExport: name */
+        if (argc != 1 || !host_file(FILE_EXPORT, om_bytes(name), om_byte_count(name), 0, 0)) return 0;
+        return succeed(1, TRUE_OOP);
+    }
+    return 0;
+}
+
 static int prim_host_write(void)
 {
     oop_t s = peek(0);
@@ -967,10 +1016,12 @@ static int primitive(int prim, int argc)
     case 113: state = RUN_QUIT; return 1;
     case 114: state = RUN_HALTED; return 1;
     case 128: return argc == 1 && prim_host_write();
+    case 150: case 151: case 152: case 153: case 154: case 155: return prim_file(prim, argc);
     case 130: return argc == 0 && screen_w && prim_point(screen_w, screen_h, 0);
     case 131: return argc == 0 && succeed(0, INT(sensor_buttons));
     case 132: return argc == 0 && prim_keyboard_next();
     case 133: return argc == 0 && succeed(0, INT((int32_t)clock_ms));
+    case 156: return argc == 0 && succeed(0, INT(local_seconds));   /* Time secondsOfDay */
     case 134: yield_requested = 1; return succeed(argc, peek(argc));
     case 136: {  /* executeMethod: a CompiledMethod of no arguments, with the receiver as self */
         oop_t m = peek(0);
