@@ -26,6 +26,7 @@ run: aClass
 	compiler and from its source by Compiler evaluate:, and compare the
 	printString of each value with the one expected."
 	| recompiled cases failures |
+	System startProcesses.
 	recompiled := Compiler recompileAll.
 	(recompiled at: 2) = 0 ifFalse: [
 		Transcript show: 'FAIL: '; print: (recompiled at: 2); show: ' methods differ'; cr.

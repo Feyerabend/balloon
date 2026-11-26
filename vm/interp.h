@@ -55,6 +55,11 @@ enum { ASSOC_KEY = 0, ASSOC_VALUE = 1 };
 enum { MESSAGE_SELECTOR = 0, MESSAGE_ARGUMENTS = 1 };
 enum { CHAR_VALUE = 0 };
 enum { POINT_X = 0, POINT_Y = 1 };
+/* Processes (Blue Book chapter 29): Link, Process, LinkedList, Semaphore,
+ * ProcessorScheduler. SO_PROCESSOR is the Association of Processor. */
+enum { LINK_NEXT = 0, PROC_CONTEXT = 1, PROC_PRIORITY = 2, PROC_LIST = 3 };
+enum { LIST_FIRST = 0, LIST_LAST = 1, SEM_EXCESS = 2 };
+enum { SCHED_LISTS = 0, SCHED_ACTIVE = 1 };
 enum { FORM_BITS = 0, FORM_WIDTH = 1, FORM_HEIGHT = 2 };
 /* BitBlt's fields, in the book's order */
 enum { BB_DEST = 0, BB_SOURCE, BB_HALFTONE, BB_RULE, BB_DEST_X, BB_DEST_Y, BB_WIDTH, BB_HEIGHT,
@@ -69,7 +74,7 @@ enum {
     SO_CLASS_BLOCK_CONTEXT, SO_CLASS_CHARACTER, SO_CLASS_MESSAGE, SO_CLASS_COMPILED_METHOD,
     SO_CLASS_SYMBOL, SO_SEL_DOES_NOT_UNDERSTAND, SO_SEL_CANNOT_RETURN, SO_SEL_MUST_BE_BOOLEAN,
     SO_SPECIAL_SELECTORS, SO_CHARACTER_TABLE, SO_START_RECEIVER, SO_START_SELECTOR,
-    SO_SMALLTALK, SO_CLASS_POINT, SO_COUNT
+    SO_SMALLTALK, SO_CLASS_POINT, SO_PROCESSOR, SO_COUNT
 };
 
 /* ---- running --------------------------------------------------------------- */

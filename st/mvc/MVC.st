@@ -74,7 +74,7 @@ Object subclass: #PopUpMenu
 	category: 'Interface-Menus'!
 
 Object subclass: #ControlManager
-	instanceVariableNames: 'controllers active screenController recovery unsaved lastActivity'
+	instanceVariableNames: 'controllers active screenController recovery unsaved lastActivity uiProcess pending'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'Interface-Framework'!
@@ -385,7 +385,10 @@ controlTerminate
 controlLoop
 	[self isControlActive] whileTrue: [
 		self controlActivity.
-		System yield]!
+		System yield.
+		"a process that has stopped, on an error, gets its debugger now:
+		it comes in front, and this loop ends"
+		ScheduledControllers == nil ifFalse: [ScheduledControllers openPendingDebuggers]]!
 isControlActive
 	"While the mouse is in the view, and its window is open and in front:
 	a window that another has come in front of (one opened by a doIt in
@@ -810,6 +813,8 @@ open
 start
 	controllers := OrderedCollection new.
 	screenController := ScreenController new.
+	uiProcess := Processor activeProcess.
+	pending := OrderedCollection new.
 	Cursor normal show.
 	self openTranscript.
 	self openWorkspace.
@@ -824,6 +829,7 @@ cycle
 	the screen's menu."
 	| c |
 	self checkScreen.
+	self openPendingDebuggers.
 	(active notNil and: [active isControlWanted]) ifTrue: [self noteActivity. ^active startUp].
 	Sensor anyButtonPressed ifFalse: [self saveIfIdle. ^System yield].
 	self noteActivity.
@@ -927,6 +933,27 @@ resumeOnScreen
 	Cursor current show.
 	self keepOnScreen.
 	self restore! !
+
+!ControlManager methodsFor: 'processes'!
+uiProcess
+	^uiProcess!
+isUIProcess: aProcess
+	^uiProcess == aProcess!
+debug: aProcess context: aContext label: aString
+	"An error, or a step, in a process that is not the one that runs the
+	windows: stop it, and have the windows open a debugger on it."
+	pending add: (Array with: aProcess with: aContext with: aString).
+	aProcess suspend.
+	^nil!
+openPendingDebuggers
+	| d |
+	pending == nil ifTrue: [pending := OrderedCollection new].
+	[pending isEmpty] whileFalse: [
+		d := pending removeFirst.
+		Debugger new
+			setContext: (d at: 2) message: (d at: 3);
+			setProcess: (d at: 1);
+			open]! !
 
 !ControlManager methodsFor: 'errors'!
 protect: aBlock

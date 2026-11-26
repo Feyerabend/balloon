@@ -79,6 +79,7 @@ startUp
 	compiler's own too, and the image runs on its methods from then on.
 	Then, if the host has a screen, the Smalltalk-80 environment opens on it."
 	| result |
+	self startProcesses.
 	result := Compiler recompileAll.
 	Transcript show: 'Balloon: compiled '; print: (result at: 1); show: ' methods in Smalltalk, ';
 		show: ((result at: 2) = 0
@@ -91,9 +92,22 @@ startUp
 
 !System class methodsFor: 'host'!
 yield
-	"Let the host have the rest of this frame: the machine goes on at the
-	next. Where there is no screen, it goes on at once."
+	"Wait for the next frame (the next slice the host runs); meanwhile
+	the processes of lower priority run, and when none is ready the host
+	has the rest of this frame."
+	FrameSemaphore == nil ifTrue: [^self hostYield].
+	FrameSemaphore wait!
+hostYield
+	"Give the host the rest of this frame, whatever else is ready."
 	<primitive: 134>!
+startProcesses
+	"Make the Semaphore the machine signals at every slice, for System
+	yield; again after a snapshot is resumed, as the machine forgets it."
+	FrameSemaphore == nil ifTrue: [FrameSemaphore := Semaphore new].
+	self frameSemaphore: FrameSemaphore!
+frameSemaphore: aSemaphore
+	<primitive: 141>
+	^self primitiveFailed!
 millisecondClock
 	<primitive: 133>
 	^0!

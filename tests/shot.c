@@ -157,10 +157,13 @@ static int check_bitblt(void)
 /* ---- the screen ------------------------------------------------------ */
 
 /* Run frames until the Transcript has said `text`, or give up. */
+/* the host's clock: a frame is 16 ms, and the clock never goes back */
+static double now_ms;
+
 static int frames_until(const char *text, int max)
 {
     for (int frames = 1; frames <= max; frames++) {
-        vm_frame(frames * 16.0);
+        vm_frame(now_ms += 16.0);
         if (strstr(console, text)) return frames;
         if (interp_state() != RUN_RUNNING) return 0;
     }
@@ -169,7 +172,7 @@ static int frames_until(const char *text, int max)
 
 static void frames(int n)
 {
-    for (int i = 0; i < n; i++) vm_frame(i * 16.0);
+    for (int i = 0; i < n; i++) vm_frame(now_ms += 16.0);
 }
 
 static void key(int code)
@@ -368,6 +371,43 @@ static int write_screen(const char *path)
         return 0;
     }
     printf("ok: abandon closes the debugger and goes back to the windows\n");
+
+    /* a process in the background, ticking with a Delay, while the
+     * windows go on taking keys */
+    vm_event(EV_MOUSE_MOVE, 400, 440, 0);
+    frames(3);
+    key(13);
+    type("[3 timesRepeat: [Transcript show: 'tick'; cr. (Delay forMilliseconds: 10) wait]] forkAt: 3");
+    key(4);
+    key(13);
+    type("3 + 4");
+    if (!expect("tick\ntick\ntick")) return 0;
+    printf("ok: a process in the background ticks while the windows take keys\n");
+
+    /* an error in a background process: it stops, the windows open a
+     * debugger on it, and proceed lets it run to its end */
+    key(13);
+    type("[3 zork. Transcript show: 'after zork'; cr] fork");
+    key(4);
+    if (!expect("Error: 3 does not understand #zork")) return 0;
+    frames(10);
+    if (!bar_at(44, 37) || interp_state() != RUN_RUNNING) {
+        fprintf(stderr, "FAIL: no debugger on the background process\n%s", console);
+        write_ppm(path);
+        return 0;
+    }
+    write_ppm("build/process.ppm");
+    vm_event(EV_MOUSE_MOVE, 100, 80, 0);
+    frames(3);
+    vm_event(EV_MOUSE_DOWN, 1, 0, 0);
+    frames(3);
+    vm_event(EV_MOUSE_UP, 1, 0, 0);
+    if (!expect("after zork")) return 0;
+    frames(5);
+    if (bar_at(44, 37)) { fprintf(stderr, "FAIL: the debugger stayed\n"); return 0; }
+    printf("ok: an error in a background process opens a debugger; proceed lets it finish\n");
+    vm_event(EV_MOUSE_MOVE, 400, 440, 0);
+    frames(3);
 
     /* a doIt that opens a window, with the mouse left in the Workspace:
      * the Inspector comes in front, wholly on the screen, and the

@@ -15,7 +15,7 @@ Object subclass: #Browser
 	category: 'Interface-Browser'!
 
 Object subclass: #Debugger
-	instanceVariableNames: 'message contexts frame field done'
+	instanceVariableNames: 'message contexts frame field done process'
 	classVariableNames: 'Depth'
 	poolDictionaries: ''
 	category: 'Interface-Debugger'!
@@ -255,7 +255,12 @@ stepped: aContext
 	and go on when it proceeds, steps or sends."
 	^self open: aContext label: 'Step'!
 open: aContext label: aString
+	"In the process that runs the windows, a debugger with a loop of its
+	own, on top of the methods that were running; in any other process,
+	the process stops and the windows open a debugger on it."
 	| d |
+	(ScheduledControllers isUIProcess: Processor activeProcess) ifFalse: [
+		^ScheduledControllers debug: Processor activeProcess context: aContext label: aString].
 	Depth == nil ifTrue: [Depth := 0].
 	Depth >= 4 ifTrue: [^ScheduledControllers recover].
 	Depth := Depth + 1.
@@ -360,11 +365,14 @@ proceed
 	"Go on from where the error happened, as if the method that raised it
 	had answered nil."
 	done := true.
-	self close!
+	self close.
+	process == nil ifFalse: [process resume]!
 abandon
-	"Give up what was being done, and go back to the windows."
+	"Give up what was being done: the process, if it is another, ends;
+	else go back to the windows."
 	done := true.
 	self close.
+	process == nil ifFalse: [^process terminate].
 	ScheduledControllers recover!
 step
 	"Go on until the chosen frame is about to send its next message (or,
@@ -387,6 +395,11 @@ restart
 	c := c home.
 	done := true.
 	self close.
+	process == nil ifFalse: [
+		"another process: it begins the method again when it runs"
+		c reset.
+		process suspendedContext: c.
+		^process resume].
 	Debugger leaveOne.
 	c restart!
 inspectReceiver
@@ -398,6 +411,9 @@ close
 		c model == self ifTrue: [^c close]]! !
 
 !Debugger methodsFor: 'private'!
+setProcess: aProcess
+	"The debugger is on aProcess, stopped, not on the one running the windows."
+	process := aProcess!
 setContext: aContext message: aString
 	| c |
 	message := aString.

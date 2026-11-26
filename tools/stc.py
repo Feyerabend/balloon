@@ -1090,6 +1090,15 @@ class Builder:
             self.globals[name] = self.association(self.symbol(name), value)
         self.globals["CharacterTable"] = self.association(self.symbol("CharacterTable"), self.array(self.chars))
         self.globals["SystemOrganization"] = self.association(self.symbol("SystemOrganization"), self.nil)
+        # Processor: a ProcessorScheduler with a list of ready processes for
+        # each of eight priorities, and the process that runs the start
+        processor = self.nil
+        if "ProcessorScheduler" in self.classes:
+            lists = self.array([img.new(FMT_POINTERS, self.classes["LinkedList"].obj, [self.nil, self.nil])
+                                for _ in range(8)])
+            main = img.new(FMT_POINTERS, self.classes["Process"].obj, [self.nil, self.nil, 4, self.nil])
+            processor = img.new(FMT_POINTERS, self.classes["ProcessorScheduler"].obj, [lists, main])
+        self.globals["Processor"] = self.association(self.symbol("Processor"), processor)
         smalltalk_assoc = self.association(self.symbol("Smalltalk"), self.nil)
         self.globals["Smalltalk"] = smalltalk_assoc
         for a in self.globals.values():
@@ -1123,7 +1132,7 @@ class Builder:
             c["Symbol"].obj, self.symbol("doesNotUnderstand:"), self.symbol("cannotReturn:"),
             self.symbol("mustBeBoolean"), self.array([self.symbol(s) for s in SPECIAL_SELECTORS]),
             self.globals["CharacterTable"].fields[1], c[cname].obj, self.symbol(sel),
-            smalltalk_assoc, c["Point"].obj,
+            smalltalk_assoc, c["Point"].obj, self.globals["Processor"],
         ]
         # every method's source and protocol, in its class's organization
         # (a ClassOrganizer, see ClassDescription>>organization)

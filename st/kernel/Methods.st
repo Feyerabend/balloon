@@ -183,6 +183,11 @@ restart
 	contexts above it are given up."
 	<primitive: 137>
 	^self error: 'only a method that is running can be restarted'!
+reset
+	"Set the method to begin again, its arguments kept, when the process
+	it is in runs again (a process that is suspended)."
+	<primitive: 140>
+	^self primitiveFailed!
 sourceRange
 	"Where in its method's source the receiver stands: an Array, first
 	and last index, or nil."

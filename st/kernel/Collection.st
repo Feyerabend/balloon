@@ -449,6 +449,14 @@ addAll: aCollection
 	^aCollection! !
 
 !OrderedCollection methodsFor: 'removing'!
+removeFirst
+	| first |
+	tally = 0 ifTrue: [^self error: 'this collection is empty'].
+	first := array at: 1.
+	1 to: tally - 1 do: [:i | array at: i put: (array at: i + 1)].
+	array at: tally put: nil.
+	tally := tally - 1.
+	^first!
 removeLast
 	| last |
 	tally = 0 ifTrue: [^self error: 'this collection is empty'].
@@ -674,6 +682,7 @@ primitiveSnapshot
 	^nil!
 resumed
 	"The machine has started again from a snapshot."
+	System startProcesses.
 	Transcript show: 'Balloon: the saved image is back'; cr.
 	ScheduledControllers == nil ifFalse: [ScheduledControllers resumeOnScreen]!
 forgetSnapshot

@@ -202,11 +202,19 @@ from window to window, and the three buttons' roles: red to select, yellow
 for a menu of what to do with the selection, blue for a menu of what to do
 with the window.
 
+*Processes:* as in the Blue Book, and as in the Star, whose Mesa had
+processes and monitors in the language: Process, Semaphore and the
+ProcessorScheduler, primitives 85 to 88, priority before all. What differs
+is the clock: the machine is driven by the host's frames, so `System
+yield` waits on a Semaphore signalled at every frame, and Delay counts
+the milliseconds a frame at a time.
+
 *Different:* Smalltalk-80 runs the debugger in a process of its own while
-the one that failed waits, suspended. Balloon has no processes yet, so
-the debugger runs a control loop of its own on top of the methods that
-were running, which stay alive under it: proceed returns from the error,
-abandon goes back to the outermost loop by a non-local return. The tools
+the one that failed waits, suspended. Balloon does so for an error in any
+process but the one that runs the windows; for that one, the debugger
+runs a control loop of its own on top of the methods that were running,
+which stay alive under it: proceed returns from the error, abandon goes
+back to the outermost loop by a non-local return. The tools
 are the book's, smaller: the System Browser's four panes, the Inspector,
 the Debugger's frames, source and variables, and its proceed, restart,
 step and send; there is no notifier before the debugger. Stepping, with no

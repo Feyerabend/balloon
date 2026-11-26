@@ -109,8 +109,15 @@ int main(int argc, char **argv)
 
     clock_t t0 = clock();
     int state = resumed ? RUN_RUNNING : interp_start() ? RUN_RUNNING : interp_state();
-    /* no screen here (screen_w is 0): System yield only ends a slice */
-    while (state == RUN_RUNNING) state = interp_run(1u << 20);
+    /* no screen here (screen_w is 0): a slice is a million bytecodes, or
+     * less if every process waits for the next; the clock is real time */
+    struct timespec t_start, t_now;
+    clock_gettime(CLOCK_MONOTONIC, &t_start);
+    while (state == RUN_RUNNING) {
+        clock_gettime(CLOCK_MONOTONIC, &t_now);
+        clock_ms = (uint32_t)(((t_now.tv_sec - t_start.tv_sec) * 1000 + (t_now.tv_nsec - t_start.tv_nsec) / 1000000) & 0x3FFFFFFF);
+        state = interp_run(1u << 20);
+    }
     double secs = (double)(clock() - t0) / CLOCKS_PER_SEC;
 
     if (stats) {

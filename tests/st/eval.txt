@@ -306,6 +306,24 @@ Probe stepIntoDemo ==> ('Probe class>>seven' 7 )
 | v c | v := TextView on: (StringHolder on: (String with: Character tab) , 'ab'). v frame: (0 @ 0 extent: 200 @ 50). c := v controller. c indexAt: c textOrigin + (25 @ 0) ==> 2
 | v c | v := TextView on: (StringHolder on: 'ab' , (String with: Character tab) , 'c'). v frame: (0 @ 0 extent: 200 @ 50). c := v controller. c columnOf: 4 ==> 4
 
+# Processes, semaphores, priorities
+| s r | s := Semaphore new. r := OrderedCollection new. [r add: 1. s signal] fork. s wait. r add: 2. r asArray ==> (1 2 )
+| r | r := OrderedCollection new. [r add: #high] forkAt: Processor activePriority + 1. r add: #main. r asArray ==> (#high #main )
+| r | r := OrderedCollection new. [r add: #low] forkAt: Processor activePriority - 1. r add: #main. r asArray ==> (#main )
+| r | r := OrderedCollection new. [r add: #low] forkAt: Processor activePriority - 1. r add: #main. System yield. r asArray ==> (#main #low )
+| r | r := OrderedCollection new. [r add: #other] fork. r add: #main. Processor yield. r add: #after. r asArray ==> (#main #other #after )
+| s | s := Semaphore new. s signal; signal. s wait. s wait. s excessSignals ==> 0
+(Semaphore forMutualExclusion) critical: [3 + 4] ==> 7
+| q r | q := SharedQueue new. [1 to: 3 do: [:i | q nextPut: i * i]] fork. r := Array new: 3. 1 to: 3 do: [:i | r at: i put: q next]. r ==> (1 4 9 )
+| q r | q := SharedQueue new. r := Array new: 3. [1 to: 3 do: [:i | r at: i put: q next]] fork. 1 to: 3 do: [:i | q nextPut: i * 10]. Processor yield. r ==> (10 20 30 )
+| t | t := System millisecondClock. (Delay forMilliseconds: 30) wait. System millisecondClock - t >= 30 ==> true
+| p r | r := 0. p := [[true] whileTrue: [r := r + 1. Processor yield]] fork. Processor yield. Processor yield. p terminate. Processor yield. r ==> 2
+| p | p := [3] newProcess. p isTerminated ==> false
+| p | p := [3] fork. Processor yield. p isTerminated ==> true
+Processor activeProcess priority ==> 4
+Processor activeProcess isActive ==> true
+| s p | s := Semaphore new. p := [s wait] fork. Processor yield. p isWaiting ==> true
+
 # become:
 | a b | a := Array new: 1. b := 'x'. a become: b. a ==> 'x'
 | a b | a := Array new: 1. b := 'x' copy. a become: b. b ==> (nil )

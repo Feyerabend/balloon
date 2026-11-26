@@ -32,13 +32,17 @@ and blue buttons, a Transcript and a Workspace, and the tools: the System
 Browser (classes can be defined in it), the Inspector, and the Debugger,
 which opens on the methods that were running when an error happened,
 shows where each one stands, and proceeds, steps, sends, restarts or
-abandons. `Smalltalk snapshot` saves it all, and it is resumed at the next
-visit. Below: the Blue Book's bytecode interpreter, BitBlt, LargeIntegers,
+abandons. Processes as in the Blue Book run in the background while the
+windows wait for the next frame; an error in one stops it and opens a
+debugger on it. `Smalltalk snapshot` saves it all, and it is resumed at
+the next visit. Below: the Blue Book's bytecode interpreter, BitBlt, LargeIntegers,
 and the object memory with the book's object table. Next: the Star.
 
 ![The Debugger, after 3 foo: the frames, the source of the one chosen with the message it is in selected, its variables](docs/debugger.png)
 
 ![A step: the debugger has stopped at the next message, System yield, in controlLoop](docs/step.png)
+
+![An error in a background process: it has stopped, and the debugger shows its stack, down to where it was forked](docs/process.png)
 
 ![The System Browser: categories, classes, protocols, methods, and the source of the one chosen](docs/browser.png)
 

@@ -359,6 +359,41 @@ the inspector, and a Star document can be opened in a Smalltalk browser.
   is not drawn over by the Workspace it came from, whose text, edited
   while behind, is drawn behind; new windows are moved to be wholly on
   the screen. The screen test opens an Inspector so.
+- **M7 — done (2026-11-26).** Processes, as in the Blue Book:
+  - `st/kernel/Processes.st`: Link, LinkedList, Process, Semaphore,
+    ProcessorScheduler (eight priorities, as Smalltalk-80 named them),
+    and the global `Processor`, made with the first image, whose active
+    process runs the start. `fork`, `forkAt:`, `newProcess`, `resume`,
+    `suspend`, `terminate`, `Processor yield` (the book's way: a new
+    process signals a Semaphore this one waits on), `Semaphore
+    critical:`, `Delay` and `SharedQueue`.
+  - In the VM (`vm/interp.c`): primitives 85 signal, 86 wait, 87 resume
+    and 88 suspend, with the book's rule that a process of higher
+    priority, made ready, runs at once; 142 ends the active process.
+  - `System yield` waits on a Semaphore the machine signals at the start
+    of every slice (every frame, in the browser; primitive 141 registers
+    it): the windows wait for the next frame there, and meanwhile the
+    processes of lower priority run. When every process waits, the
+    machine waits for the next slice; when no slice could wake one, it
+    says so (`every process is waiting, and nothing will wake one`).
+    Natively the clock is real time, for `Delay`.
+  - The debugger: an error in a process other than the one that runs the
+    windows stops that process and has the windows open a debugger on it
+    (`docs/process.png`), as in Smalltalk-80: proceed resumes it, abandon
+    ends it, step and send resume it with the trap set, restart sets its
+    method to begin again (primitive 140). An error in the windows' own
+    process keeps the debugger's loop of its own, as before.
+  - **Tests:** 16 more expressions (286): ordering of fork and wait,
+    priorities that preempt and that wait, `Processor yield`, excess
+    signals, `critical:`, a SharedQueue each way, a Delay, terminate, the
+    state of processes; the deadlock reported. The screen test runs a
+    process that ticks in the Transcript while the windows take keys, and
+    an error in a background process whose debugger proceeds it to its
+    end. In the browser too: ticks in the Transcript behind, while typing
+    in the Workspace.
+  - **Not yet:** input as a Semaphore signalled by the machine (the
+    Sensor still takes the mouse a frame at a time); a doIt's source, in
+    the debugger, is the last doIt's.
 - **S1 — the Star desktop.** Icons for documents, folders and the
   wastebasket; the generic keys Move, Copy, Delete, Props, Again, Undo
   (on function keys); property sheets. **The `star` edition.**

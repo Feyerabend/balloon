@@ -48,6 +48,12 @@ int interp_trace;
 static oop_t step_ctx = NIL_OOP, trap_receiver = NIL_OOP, trap_selector = NIL_OOP, discard_ctx = NIL_OOP;
 static int step_any, into_pending, step_into;
 
+/* Processes: the Semaphore signalled at the start of every slice the
+ * host runs (System yield waits on it), and whether every process is
+ * waiting, so that there is nothing to run until something is signalled. */
+static oop_t frame_semaphore = NIL_OOP;
+static int idle;
+
 /* ---- small helpers ------------------------------------------------------ */
 
 static uint32_t cstrlen(const char *s) { uint32_t n = 0; while (s[n]) n++; return n; }
@@ -589,6 +595,17 @@ static int prim_keyboard_next(void)
     return succeed(0, FIELD(specials[SO_CHARACTER_TABLE], ch & 255));
 }
 
+/* A MethodContext set to begin its method again: its arguments kept,
+ * its other temporaries and its stack emptied. */
+static void reset_context(oop_t x)
+{
+    int32_t h = header_of(FIELD(x, CTX_METHOD));
+    uint32_t n = om_pointer_count(x);
+    for (uint32_t i = CTX_TEMPS + METHOD_ARGS(h); i < n; i++) SET(x, i, NIL_OOP);
+    SET(x, CTX_IP, INT(0));
+    SET(x, CTX_SP, INT(CTX_TEMPS + (int32_t)METHOD_TEMPS(h) - 1));
+}
+
 /* Begin the receiver, a MethodContext on the active chain, again: every
  * context above it is abandoned; its arguments stay, its other temporaries
  * and its stack are emptied, and it runs from its first bytecode. */
@@ -606,11 +623,7 @@ static int prim_restart(void)
         SET(c, CTX_IP, NIL_OOP);
         c = next;
     }
-    int32_t h = header_of(FIELD(x, CTX_METHOD));
-    uint32_t n = om_pointer_count(x);
-    for (uint32_t i = CTX_TEMPS + METHOD_ARGS(h); i < n; i++) SET(x, i, NIL_OOP);
-    SET(x, CTX_IP, INT(0));
-    SET(x, CTX_SP, INT(CTX_TEMPS + (int32_t)METHOD_TEMPS(h) - 1));
+    reset_context(x);
     step_ctx = NIL_OOP;
     discard_ctx = NIL_OOP;
     new_active(x);
@@ -653,6 +666,170 @@ static int prim_snapshot(void)
     return 1;
 }
 
+/* ---- processes (Blue Book chapter 29) ----------------------------------------------- */
+
+static oop_t scheduler(void) { return FIELD(specials[SO_PROCESSOR], ASSOC_VALUE); }
+static int has_processes(void) { return om_is_object(scheduler()) && scheduler() != NIL_OOP; }
+static oop_t active_process(void) { return FIELD(scheduler(), SCHED_ACTIVE); }
+static int32_t priority_of(oop_t p) { return VALUE(FIELD(p, PROC_PRIORITY)); }
+
+static int list_empty(oop_t list) { return FIELD(list, LIST_FIRST) == NIL_OOP; }
+
+static void add_last(oop_t list, oop_t p)
+{
+    if (list_empty(list)) SET(list, LIST_FIRST, p);
+    else SET(FIELD(list, LIST_LAST), LINK_NEXT, p);
+    SET(list, LIST_LAST, p);
+    SET(p, PROC_LIST, list);
+}
+
+static oop_t remove_first(oop_t list)
+{
+    oop_t p = FIELD(list, LIST_FIRST);
+    oop_t next = FIELD(p, LINK_NEXT);
+    SET(list, LIST_FIRST, next);
+    if (next == NIL_OOP) SET(list, LIST_LAST, NIL_OOP);
+    SET(p, LINK_NEXT, NIL_OOP);
+    SET(p, PROC_LIST, NIL_OOP);
+    return p;
+}
+
+static void remove_link(oop_t list, oop_t p)
+{
+    if (FIELD(list, LIST_FIRST) == p) { remove_first(list); return; }
+    for (oop_t q = FIELD(list, LIST_FIRST); q != NIL_OOP; q = FIELD(q, LINK_NEXT)) {
+        if (FIELD(q, LINK_NEXT) == p) {
+            SET(q, LINK_NEXT, FIELD(p, LINK_NEXT));
+            if (FIELD(list, LIST_LAST) == p) SET(list, LIST_LAST, q);
+            SET(p, LINK_NEXT, NIL_OOP);
+            SET(p, PROC_LIST, NIL_OOP);
+            return;
+        }
+    }
+}
+
+static oop_t run_list(int32_t priority)
+{
+    oop_t lists = FIELD(scheduler(), SCHED_LISTS);
+    uint32_t n = om_pointer_count(lists);
+    if (priority < 1) priority = 1;
+    if ((uint32_t)priority > n) priority = (int32_t)n;
+    return FIELD(lists, (uint32_t)priority - 1);
+}
+
+/* The active process stops: its context is kept in it. */
+static void save_active(void)
+{
+    store_registers();
+    SET(active_process(), PROC_CONTEXT, ctx);
+}
+
+static void switch_to(oop_t p)
+{
+    SET(scheduler(), SCHED_ACTIVE, p);
+    oop_t c = FIELD(p, PROC_CONTEXT);
+    SET(p, PROC_CONTEXT, NIL_OOP);
+    idle = 0;
+    new_active(c);
+}
+
+/* The process of highest priority ready to run, taken off its list, or nil. */
+static oop_t wake_highest(void)
+{
+    oop_t lists = FIELD(scheduler(), SCHED_LISTS);
+    for (uint32_t i = om_pointer_count(lists); i > 0; i--) {
+        oop_t l = FIELD(lists, i - 1);
+        if (!list_empty(l)) return remove_first(l);
+    }
+    return NIL_OOP;
+}
+
+/* The active process has stopped (saved, and put where it waits, if
+ * anywhere): run the next, or with none, wait for the next slice. */
+static void run_next(void)
+{
+    oop_t p = wake_highest();
+    if (p != NIL_OOP) { switch_to(p); return; }
+    idle = 1;
+    yield_requested = 1;
+}
+
+/* p, suspended, may run: now, if more urgent than the active process. */
+static void resume_process(oop_t p)
+{
+    if (idle) { switch_to(p); return; }
+    if (priority_of(p) > priority_of(active_process())) {
+        save_active();
+        add_last(run_list(priority_of(active_process())), active_process());
+        switch_to(p);
+    } else {
+        add_last(run_list(priority_of(p)), p);
+    }
+}
+
+static void signal_semaphore(oop_t s)
+{
+    if (list_empty(s)) SET(s, SEM_EXCESS, INT(VALUE(FIELD(s, SEM_EXCESS)) + 1));
+    else resume_process(remove_first(s));
+}
+
+static int prim_signal(void)
+{
+    oop_t s = peek(0);
+    if (!has_processes() || om_is_int(s) || om_pointer_count(s) < 3) return 0;
+    succeed(0, s);
+    signal_semaphore(s);
+    return 1;
+}
+
+static int prim_wait(void)
+{
+    oop_t s = peek(0);
+    if (!has_processes() || om_is_int(s) || om_pointer_count(s) < 3) return 0;
+    int32_t excess = VALUE(FIELD(s, SEM_EXCESS));
+    succeed(0, s);
+    if (excess > 0) { SET(s, SEM_EXCESS, INT(excess - 1)); return 1; }
+    save_active();
+    add_last(s, active_process());
+    run_next();
+    return 1;
+}
+
+static int prim_resume(void)
+{
+    oop_t p = peek(0);
+    if (!has_processes() || om_is_int(p) || om_pointer_count(p) < 4) return 0;
+    /* only a suspended process: not active, not waiting anywhere, with a context */
+    if (p == active_process() || FIELD(p, PROC_LIST) != NIL_OOP || FIELD(p, PROC_CONTEXT) == NIL_OOP) return 0;
+    succeed(0, p);
+    resume_process(p);
+    return 1;
+}
+
+static int prim_suspend(void)
+{
+    oop_t p = peek(0);
+    if (!has_processes() || om_is_int(p) || om_pointer_count(p) < 4) return 0;
+    if (p == active_process()) {
+        succeed(0, NIL_OOP);
+        save_active();
+        run_next();
+        return 1;
+    }
+    oop_t list = FIELD(p, PROC_LIST);
+    if (list == NIL_OOP) return 0;
+    remove_link(list, p);
+    return succeed(0, p);
+}
+
+/* At the start of every slice: every process waiting on the frame
+ * Semaphore goes on (System yield). */
+static void signal_frame(void)
+{
+    if (frame_semaphore == NIL_OOP || !has_processes()) return;
+    while (!list_empty(frame_semaphore)) resume_process(remove_first(frame_semaphore));
+}
+
 static int primitive(int prim, int argc)
 {
     switch (prim) {
@@ -693,6 +870,10 @@ static int primitive(int prim, int argc)
     case 82: return argc == 1 && prim_value_with_arguments();
     case 83: return argc >= 1 && prim_perform(argc);
     case 84: return argc == 2 && prim_perform_with_arguments();
+    case 85: return argc == 0 && prim_signal();
+    case 86: return argc == 0 && prim_wait();
+    case 87: return argc == 0 && prim_resume();
+    case 88: return argc == 0 && prim_suspend();
     case 89: flush_cache(); return succeed(argc, peek(argc));
     case 90: return argc == 0 && screen_w && prim_point(sensor_x, sensor_y, 0);
     case 96: return argc == 0 && prim_copy_bits();
@@ -728,6 +909,23 @@ static int primitive(int prim, int argc)
         step_into = 0;
         return succeed(3, peek(3));
     case 139: host_forget(); return succeed(argc, peek(argc));   /* forget the saved snapshot */
+    case 140: {  /* aMethodContext reset: to begin again, in a suspended process */
+        oop_t x = peek(0);
+        if (argc != 0 || !om_is_object(x) || class_of(x) != specials[SO_CLASS_METHOD_CONTEXT]) return 0;
+        reset_context(x);
+        return succeed(0, x);
+    }
+    case 142:   /* the active process ends: as suspend, but its context is let go */
+        if (argc != 0 || !has_processes() || peek(0) != active_process()) return 0;
+        succeed(0, NIL_OOP);
+        store_registers();
+        SET(active_process(), PROC_CONTEXT, NIL_OOP);
+        run_next();
+        return 1;
+    case 141:   /* System frameSemaphore: aSemaphore, signalled at every slice */
+        if (argc != 1) return 0;
+        frame_semaphore = peek(0);
+        return succeed(1, peek(1));
     case 135:   /* System progress: done of: total */
         if (argc != 2 || !om_is_int(peek(1)) || !om_is_int(peek(0))) return 0;
         progress_done = VALUE(peek(1));
@@ -942,7 +1140,8 @@ static void add_roots(void)
     om_push_root(&trap_receiver);
     om_push_root(&trap_selector);
     om_push_root(&discard_ctx);
-    added = 11;
+    om_push_root(&frame_semaphore);
+    added = 12;
 }
 
 static void reset_registers(void)
@@ -955,6 +1154,8 @@ static void reset_registers(void)
     display_form = NIL_OOP;
     step_ctx = trap_receiver = trap_selector = discard_ctx = NIL_OOP;
     step_any = into_pending = step_into = 0;
+    frame_semaphore = NIL_OOP;
+    idle = 0;
     add_roots();
 }
 
@@ -994,7 +1195,13 @@ int interp_start(void)
 int interp_run(uint32_t budget)
 {
     yield_requested = 0;
-    while (state == RUN_RUNNING && budget-- && !yield_requested) {
+    signal_frame();
+    if (idle && state == RUN_RUNNING) {
+        /* every process waits, and the slice woke none: nothing ever will */
+        fatal("every process is waiting, and nothing will wake one");
+        return state;
+    }
+    while (state == RUN_RUNNING && budget-- && !yield_requested && !idle) {
         step();
         /* back in the start context: the start method has returned */
         if (state == RUN_RUNNING && ctx == start_context) state = RUN_FINISHED;
