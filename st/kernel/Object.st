@@ -132,6 +132,31 @@ perform: aSymbol withArguments: anArray
 	<primitive: 84>
 	^self error: 'perform: with the wrong number of arguments'! !
 
+!Object methodsFor: 'dependents'!
+dependents
+	"The objects that depend on the receiver, kept in DependentsFields, as
+	in the Blue Book, so that every object can have them."
+	DependentsFields == nil ifTrue: [^#()].
+	^DependentsFields at: self ifAbsent: [#()]!
+addDependent: anObject
+	DependentsFields == nil ifTrue: [DependentsFields := Dictionary new].
+	DependentsFields at: self put: ((self dependents copyWith: anObject) asArray)!
+removeDependent: anObject
+	| rest |
+	rest := self dependents reject: [:each | each == anObject].
+	rest isEmpty
+		ifTrue: [DependentsFields == nil ifFalse: [DependentsFields removeKey: self]]
+		ifFalse: [DependentsFields at: self put: rest]!
+changed
+	self changed: self!
+changed: aParameter
+	self dependents do: [:each | each update: aParameter]!
+update: aParameter
+	"An object the receiver depends on has changed."
+	^self!
+release
+	DependentsFields == nil ifFalse: [DependentsFields removeKey: self]! !
+
 !Object methodsFor: 'printing'!
 printString
 	| name |
@@ -144,10 +169,24 @@ printNl
 
 !Object methodsFor: 'errors'!
 error: aString
-	"Report the error and stop the machine. (The debugger comes in M5.)"
+	"Report the error in the Transcript. With windows open, abandon what
+	was being done and go back to them; without, stop the machine. (The
+	debugger comes in M5b.)"
+	| c n |
 	Transcript show: 'Error: ' , aString; cr.
-	^self halt!
+	"where it happened: the methods that were running, innermost first"
+	c := thisContext sender.
+	n := 0.
+	[c == nil or: [n = 6]] whileFalse: [
+		Transcript show: '  in ' , c printString; cr.
+		c := c sender.
+		n := n + 1].
+	ScheduledControllers == nil ifFalse: [ScheduledControllers recover].
+	^self primitiveHalt!
 halt
+	^self error: 'halt'!
+primitiveHalt
+	"Stop the machine."
 	<primitive: 114>!
 doesNotUnderstand: aMessage
 	^self error: self printString , ' does not understand #' , aMessage selector!

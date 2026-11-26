@@ -22,18 +22,20 @@ images, fonts or artwork.
 
 ## Status
 
-M4: Smalltalk draws. A first image, built from `st/` by a bootstrap
-compiler in Python, holds a compiler written in Smalltalk; at boot it
-compiles all of the image's methods again, itself included, and checks
-that every one is the same as the bootstrap compiler's, byte for byte.
-Then it makes a Display, a 1-bit Form, and opens a desktop on it: windows
-drawn with BitBlt and a font of its own, which the mouse brings forward
-and drags by their title bars. Integers go past SmallInteger into
-LargeIntegers. Below: the Blue Book's bytecode interpreter, and the object
-memory with the book's object table, 32-bit pointers, a mark-compact
-collector and `become:`. Next is MVC: the Smalltalk-80 environment.
+M5a: Smalltalk-80's windows. A first image, built from `st/` by a
+bootstrap compiler in Python, holds a compiler written in Smalltalk; at
+boot it compiles all of the image's methods again, itself included, and
+checks that every one is the same as the bootstrap compiler's. Then it
+makes a Display and opens the environment on it, Model-View-Controller as
+in Smalltalk-80: a Transcript and a Workspace in windows with label bars,
+the red button to select and drag, the yellow button's menu to do it or
+print it, the blue button's to move, put under or close a window. An error
+is reported in the Transcript with where it happened, and the windows go
+on. Below: the Blue Book's bytecode interpreter, BitBlt, LargeIntegers,
+and the object memory with the book's object table. Next: the System
+Browser, the Inspector and the Debugger.
 
-![The desktop, drawn by Smalltalk: the Transcript, a BitBlt drawing and the font, in windows](docs/desktop.png)
+![The Transcript and a Workspace, in which expressions have been typed, done and printed](docs/desktop.png)
 
 ## Try it
 
@@ -45,8 +47,19 @@ make stress     # the object memory, collecting at every allocation
 make serve      # http://localhost:8743/
 ```
 
-Or open `build/web/balloon.html`: the whole machine in one file. Its
-Transcript is in the browser's console.
+Or open `build/web/balloon.html`: the whole machine in one file.
+
+The screen is the window, in pixels of 2 by 2 by default, as in Lantern:
+Cmd (or Ctrl) with + and - makes them larger or smaller, and the screen
+smaller or larger with them; Cmd 0 goes back to 2. Smalltalk makes a new
+Display whenever the size changes. While it starts, compiling itself, a
+start screen shows how far it has come, and fades when the Display is
+ready.
+
+The mouse has Smalltalk's three buttons: red is the left, yellow the
+middle (or Option and the left), blue the right (or Control and the left).
+In a Workspace, Ctrl-D does the line or the selection and Ctrl-P prints its
+value. The Transcript also goes to the browser's console.
 
 Needs clang with the WebAssembly target and `wasm-ld` (on macOS:
 `brew install llvm lld`), and Python 3 for the build tools.
@@ -57,7 +70,7 @@ Needs clang with the WebAssembly target and `wasm-ld` (on macOS:
 |-----------|-------|
 | `vm/`     | the virtual machine, in C: object memory, interpreter, image loader, BitBlt, the screen and input |
 | `host/`   | the browser page and `host.js` |
-| `st/`     | the Smalltalk sources, in layers: kernel and graphics (now), mvc and star (to come) |
+| `st/`     | the Smalltalk sources, in layers: kernel, graphics and mvc (now), star (to come) |
 | `tests/`  | native checks, and Smalltalk expressions with their expected values |
 | `tools/`  | build tools: the bootstrap compiler `stc.py`, the font, the single-file page, PNG output |
 | `fonts/`  | the 5x9 font, from Lantern |

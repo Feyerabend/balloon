@@ -14,6 +14,8 @@ Object subclass: #System
 
 Smalltalk at: #Transcript put: HostTranscript new!
 Smalltalk at: #SymbolTable put: nil!
+Smalltalk at: #DependentsFields put: nil!
+Smalltalk at: #ScheduledControllers put: nil!
 
 !HostTranscript methodsFor: 'output'!
 show: aString
@@ -21,7 +23,8 @@ show: aString
 	and keep it, a line at a time, for a window to show."
 	aString isString ifFalse: [^self show: aString printString].
 	self record: aString.
-	self write: aString!
+	self write: aString.
+	self changed: #contents!
 cr
 	self show: (String with: Character lf)!
 space
@@ -40,7 +43,16 @@ lines
 	^lines asArray copyWith: self currentLine!
 currentLine
 	current == nil ifTrue: [^''].
-	^current! !
+	^current!
+contents
+	"All the lines kept, as one String."
+	| s all |
+	s := ''.
+	all := self lines.
+	all doWithIndex: [:line :i |
+		s := s , line.
+		i < all size ifTrue: [s := s , (String with: Character lf)]].
+	^s! !
 
 !HostTranscript methodsFor: 'private'!
 write: aString
@@ -65,7 +77,7 @@ printString
 startUp
 	"The compiler written in Smalltalk compiles every method again, the
 	compiler's own too, and the image runs on its methods from then on.
-	Then, if the host has a screen, the desktop opens on it."
+	Then, if the host has a screen, the Smalltalk-80 environment opens on it."
 	| result |
 	result := Compiler recompileAll.
 	Transcript show: 'Balloon: compiled '; print: (result at: 1); show: ' methods in Smalltalk, ';
@@ -75,7 +87,7 @@ startUp
 	(result at: 2) = 0 ifFalse: [^self error: 'the compilers differ'].
 	Transcript show: 'Balloon: 3 + 4 = '; show: (Compiler evaluate: '3 + 4') printString; cr.
 	Transcript show: 'Balloon: 30 factorial ='; cr; show: '  '; show: (Compiler evaluate: '30 factorial') printString; cr.
-	Desktop open! !
+	ControlManager open! !
 
 !System class methodsFor: 'host'!
 yield
@@ -85,5 +97,10 @@ yield
 millisecondClock
 	<primitive: 133>
 	^0!
+progress: done of: total
+	"Tell the host how far a long piece of work has come (it shows it
+	while the machine starts)."
+	<primitive: 135>
+	^self!
 quit
 	<primitive: 113>! !

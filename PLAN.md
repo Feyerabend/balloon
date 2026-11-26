@@ -203,10 +203,52 @@ the inspector, and a Star document can be opened in a Smalltalk browser.
     (`docs/desktop.png`).
   - **Not yet:** the keyboard is read (`Sensor keyboard`) but nothing
     edits text yet; menus, scrolling and MVC are M5.
-- **M5 — the Smalltalk-80 environment.** MVC: ScheduledControllers,
-  StandardSystemView, the yellow- and blue-button menus, Workspace,
-  Transcript, the System Browser, the Inspector, the Debugger.
-  **The `smalltalk` edition.**
+- **M5a — done (2026-11-26).** MVC, windows, menus, a Workspace:
+  - `st/mvc/MVC.st`: StringHolder; View, StandardSystemView (a window
+    with a label bar: white on black, with the Star's stripes) and
+    TextView; Controller, StandardSystemController, TextController and
+    ScreenController; PopUpMenu; ControlManager, the global
+    `ScheduledControllers`.
+  - The red button selects and drags a window by its label; the yellow
+    button's menu in text: do it, print it, cut, copy, paste, accept,
+    cancel; the blue button's menu on a window: move, under, close; on the
+    gray background: open workspace, open transcript, restore display.
+    Option-click is the yellow button and Control-click the blue, for
+    trackpads; Ctrl-D does it and Ctrl-P prints it.
+  - The text editor: a caret and a selection, typing, backspace, line
+    feeds, wrapping at the view's width, scrolling to the caret.
+  - The Transcript is a window on `Transcript`, a model whose dependents
+    are told when it changes (`changed:`/`update:`, kept in
+    `DependentsFields`, as in the book).
+  - **Errors no longer stop the machine** when there are windows: the
+    Transcript says what happened and where (the six innermost methods,
+    `Class(Superclass)>>selector`), and the ControlManager abandons what
+    was being done, by a non-local return from the block it ran it in.
+    Without windows (natively) an error still stops the machine.
+  - `st/graphics/Desktop.st`, the stand-in of M4, is gone.
+  - **Tests:** 11 more expressions (229, each through both compilers);
+    `tests/shot.c` now drags the Transcript, clicks into the Workspace,
+    types an expression and does it with Ctrl-D, makes an error and sees
+    the windows go on, uses the yellow button's menu, and prints a value
+    into the text.
+  - Found on the way: the text editor's lazily taken text, whose taking
+    computed the lines in the middle of computing them.
+- **The page (2026-11-26).** The screen is the window divided by a zoom
+  of whole device pixels, 2 CSS pixels by default, as in Lantern;
+  Cmd/Ctrl + - 0 change it, and it is remembered. The VM is told the new
+  size (`vm_resize`), and the ControlManager, seeing `DisplayScreen
+  screenExtent` differ from the Display's, makes a new Display and keeps
+  every window's label on it; the opening windows shrink to fit a screen
+  smaller than 640 by 480. A start screen (a balloon of our own drawing,
+  black on white) covers the canvas while the compiler compiles the
+  image: `System progress:of:` (primitive 135) tells the page how far it
+  has come, and the start screen fades when Smalltalk makes its Display.
+  Meanwhile the cursor is `Cursor wait`, the hourglass, as in Smalltalk-80
+  during long work; `Cursor showWhile:` and `Cursor current` came with it.
+- **M5b — the tools.** The System Browser (categories, classes, protocols,
+  methods; accept to compile), the Inspector, and the Debugger in place
+  of the error report: the stack of contexts, each one's method and
+  variables, proceed and abandon. **The `smalltalk` edition.**
 - **M6 — snapshots.** Save and resume the image (IndexedDB in the browser,
   a file natively), with a fingerprint and checksum as in Lantern.
 - **S1 — the Star desktop.** Icons for documents, folders and the

@@ -6,8 +6,10 @@
  *    random rectangles, clipping, and overlapping copies within one Form,
  *    against a bit-at-a-time model of the Blue Book's definition.
  * 2. The screen: boots the machine with a screen, waits for Smalltalk to
- *    open its desktop, drags the Transcript window by its title bar, and
- *    writes the Display (with the cursor) as a PPM for tools/ppm2png.py.
+ *    open its windows, drags the Transcript by its label, types into the
+ *    Workspace and does it, makes an error and goes on, uses the yellow
+ *    button's menu, and writes the Display (with the cursor) as a PPM for
+ *    tools/ppm2png.py.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -162,6 +164,26 @@ static void frames(int n)
     for (int i = 0; i < n; i++) vm_frame(i * 16.0);
 }
 
+static void key(int code)
+{
+    vm_event(EV_KEY_DOWN, code, 0, 0);
+    frames(2);
+}
+
+static void type(const char *s)
+{
+    while (*s) key((unsigned char)*s++);
+}
+
+/* Run frames until the Transcript has said `text`; say what it said if not. */
+static int expect(const char *text)
+{
+    if (strstr(console, text)) return 1;
+    if (frames_until(text, 400)) return 1;
+    fprintf(stderr, "FAIL: the Transcript did not say \"%s\"; it said:\n%s", text, console);
+    return 0;
+}
+
 static int write_ppm(const char *path)
 {
     const uint32_t *px = vm_present();
@@ -208,8 +230,51 @@ static int write_screen(const char *path)
         return 0;
     }
     if (interp_state() != RUN_RUNNING) { fprintf(stderr, "FAIL: the desktop stopped\n%s", console); return 0; }
+    printf("ok: the Transcript window dragged by its label\n");
+
+    /* the Workspace: click below its text, to put the caret at the end */
+    vm_event(EV_MOUSE_MOVE, 400, 440, 0);
+    frames(2);
+    vm_event(EV_MOUSE_DOWN, 0, 0, 0);
+    frames(2);
+    vm_event(EV_MOUSE_UP, 0, 0, 0);
+    frames(2);
+
+    /* type an expression and do it with Ctrl-D */
+    type("Transcript show: 'six times seven is ', (6 * 7) printString; cr");
+    key(4);
+    if (!expect("six times seven is 42")) return 0;
+    printf("ok: typed into the Workspace and did it\n");
+
+    /* an error comes back to the windows, which go on */
+    key(13);
+    type("3 foo");
+    key(4);
+    if (!expect("Error: 3 does not understand #foo")) return 0;
+    if (interp_state() != RUN_RUNNING) { fprintf(stderr, "FAIL: the error stopped the machine\n"); return 0; }
+    printf("ok: an error reported in the Transcript, and the windows go on\n");
+
+    /* the yellow button's menu, let go on its first item: do it */
+    key(13);
+    type("Transcript show: 'done from the menu'; cr");
+    vm_event(EV_MOUSE_MOVE, 400, 300, 0);
+    frames(2);
+    vm_event(EV_MOUSE_DOWN, 1, 0, 0);
+    frames(3);
+    vm_event(EV_MOUSE_UP, 1, 0, 0);
+    if (!expect("done from the menu")) return 0;
+    printf("ok: the yellow button's menu did it\n");
+
+    /* print it: the value goes into the text, selected */
+    key(13);
+    type("12 factorial");
+    key(16);
+    frames(10);
+
+    if (interp_state() != RUN_RUNNING) { fprintf(stderr, "FAIL: the machine stopped\n%s", console); return 0; }
+    if (getenv("SHOT_CONSOLE")) fputs(console, stdout);
     if (!write_ppm(path)) return 0;
-    printf("ok: the Transcript window dragged by its title bar; the Display in %s\n", path);
+    printf("ok: the Display in %s\n", path);
     return 1;
 }
 

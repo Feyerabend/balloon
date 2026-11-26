@@ -7,6 +7,7 @@ oop_t display_form = NIL_OOP;
 int screen_dirty = 1;
 uint32_t clock_ms;
 int yield_requested;
+int progress_done, progress_total;
 
 /* The cursor until Smalltalk sets one: an arrow. */
 uint16_t cursor_bits[16] = {
@@ -24,6 +25,7 @@ void screen_reset(void)
     key_head = key_count = 0;
     mouse_buttons = 0;
     yield_requested = 0;
+    progress_done = progress_total = 0;
 }
 
 void key_push(uint32_t ch)

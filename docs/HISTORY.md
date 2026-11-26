@@ -192,7 +192,23 @@ The Star as Smalltalk is the one deliberate counterfactual. It lets both
 editions share the compiler, the inspector and the debugger, and lets a
 Star document be opened in a browser of classes.
 
-### 5.9 Persistence, files and network
+### 5.9 The user interface
+
+*Same:* Model-View-Controller as Smalltalk-80 has it: models with
+dependents (`changed:` and `update:`, kept for every object in
+`DependentsFields`), views in windows with label bars, controllers that
+take the mouse while it is in their view, a ControlManager that hands it
+from window to window, and the three buttons' roles: red to select, yellow
+for a menu of what to do with the selection, blue for a menu of what to do
+with the window.
+
+*Different:* until there is a debugger (M5b), an error is reported in the
+Transcript with the methods it happened in, and the ControlManager
+abandons the activity with a non-local return, where Smalltalk-80 opens a
+notifier. The label bars carry the Star's stripes. Text has one fixed-width
+font, where Smalltalk-80 had Paragraphs of proportional fonts and styles.
+
+### 5.10 Persistence, files and network
 
 The original saved the image to the Alto's disk, and the Star kept
 documents on the workstation and on file servers over Ethernet. Balloon saves

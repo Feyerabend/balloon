@@ -239,8 +239,21 @@ Display ==> nil
 DisplayScreen screenExtent ==> nil
 Sensor buttons ==> 0
 Sensor keyboard ==> nil
-Desktop open ==> nil
+ControlManager open ==> nil
 Transcript lines size > 0 ==> true
+
+# Dependents, and what MVC needs of the kernel
+| h | h := StringHolder new. h addDependent: 3; addDependent: 4. h dependents ==> (3 4 )
+| h | h := StringHolder new. h addDependent: 3; addDependent: 4; removeDependent: 3. h dependents ==> (4 )
+(StringHolder on: 'abc') contents ==> 'abc'
+| d | d := Dictionary new. 1 to: 20 do: [:i | d at: i put: i]. 1 to: 20 by: 2 do: [:i | d removeKey: i]. d size ==> 10
+| d | d := Dictionary new. 1 to: 20 do: [:i | d at: i put: i]. 1 to: 20 by: 2 do: [:i | d removeKey: i]. (d at: 4 ifAbsent: [0]) + (d at: 5 ifAbsent: [0]) ==> 4
+| o | o := OrderedCollection new. o add: 2; add: 3; addFirst: 1. o asArray ==> (1 2 3 )
+(PopUpMenu labels: #('a' 'bb')) itemHeight ==> 13
+(StandardSystemView label: 'x' frame: (0 @ 0 extent: 100 @ 50)) contentsFrame ==> 0@15 corner: 100@50
+Transcript contents size > 0 ==> true
+Probe new here ==> 'Probe>>here'
+SubProbe new here ==> 'SubProbe(Probe)>>here'
 
 # become:
 | a b | a := Array new: 1. b := 'x'. a become: b. a ==> 'x'

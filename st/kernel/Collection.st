@@ -406,6 +406,11 @@ addLast: anObject
 	tally = array size ifTrue: [self grow].
 	tally := tally + 1.
 	^array at: tally put: anObject!
+addFirst: anObject
+	tally = array size ifTrue: [self grow].
+	tally to: 1 by: -1 do: [:i | array at: i + 1 put: (array at: i)].
+	tally := tally + 1.
+	^array at: 1 put: anObject!
 addAll: aCollection
 	aCollection do: [:each | self addLast: each].
 	^aCollection! !
@@ -515,6 +520,24 @@ keys
 	i := 0.
 	self associationsDo: [:a | i := i + 1. result at: i put: a key].
 	^result! !
+
+!Dictionary methodsFor: 'removing'!
+removeKey: key
+	"Remove the key's Association, if there is one, and put the ones
+	after it, up to the next empty slot, where findIndex: will look."
+	| index assoc size |
+	index := self findIndex: key.
+	(self basicAt: index) == nil ifTrue: [^nil].
+	self basicAt: index put: nil.
+	tally := tally - 1.
+	size := self basicSize.
+	index := index \\ size + 1.
+	[(assoc := self basicAt: index) == nil] whileFalse: [
+		self basicAt: index put: nil.
+		tally := tally - 1.
+		self add: assoc.
+		index := index \\ size + 1].
+	^key! !
 
 !Dictionary methodsFor: 'testing'!
 includesKey: key

@@ -19,6 +19,7 @@ extern uint16_t cursor_bits[16];
 extern int screen_dirty;            /* the Display changed since the last present */
 extern uint32_t clock_ms;           /* the host's clock, at the start of this frame */
 extern int yield_requested;         /* Smalltalk asked to wait for the next frame */
+extern int progress_done, progress_total;   /* how far the start has come, for the host to show */
 
 void screen_reset(void);
 void key_push(uint32_t ch);

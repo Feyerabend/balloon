@@ -71,6 +71,8 @@ deep: n
 	^1 + (self deep: n - 1)! !
 
 !Probe methodsFor: 'examples'!
+here
+	^thisContext printString!
 name
 	^'one'!
 contents

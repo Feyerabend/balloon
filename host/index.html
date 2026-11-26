@@ -5,20 +5,64 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Balloon</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #202020; }
+  html, body { margin: 0; height: 100%; background: #202020; overflow: hidden; }
   body { display: flex; align-items: center; justify-content: center; }
-  canvas {
-    image-rendering: pixelated;
-    cursor: none;
-    outline: none;
-    max-width: 100vw; max-height: 100vh;
-    box-shadow: 0 0 24px rgba(0, 0, 0, 0.6);
-  }
+  canvas { display: block; cursor: none; outline: none; }
   #error { color: #eee; font: 14px/1.4 sans-serif; padding: 16px; }
+
+  /* The start screen: white and black, as the machine's own screen, while
+     Smalltalk compiles itself; it fades when Smalltalk shows its Display. */
+  #start {
+    position: fixed; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: #fff; color: #000;
+    font: 15px/1.5 Georgia, "Times New Roman", serif;
+    transition: opacity 0.9s ease-in;
+    user-select: none;
+  }
+  #start.gone { opacity: 0; pointer-events: none; }
+  #start svg { width: 132px; height: 176px; }
+  #start h1 { font-weight: normal; font-size: 40px; letter-spacing: 0.06em; margin: 14px 0 2px; }
+  #start .line { margin: 0; }
+  #start .small { font-size: 13px; color: #444; }
+  #bar { width: 240px; height: 8px; border: 1px solid #000; margin: 22px 0 8px; padding: 1px; }
+  #bar div { height: 100%; width: 0; background: #000; }
+  #what { font: 12px/1.4 Menlo, Monaco, monospace; color: #222; min-height: 1.4em; }
+
+  #status {
+    position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%);
+    background: #000; color: #fff; font: 12px/1.4 Menlo, Monaco, monospace;
+    padding: 4px 10px; opacity: 0; transition: opacity 0.4s; pointer-events: none;
+  }
+  #status.shown { opacity: 0.85; }
 </style>
 </head>
 <body>
 <canvas id="screen" tabindex="0"></canvas>
+
+<div id="start">
+  <!-- a balloon, rising: drawn for Balloon, in the machine's black and white -->
+  <svg viewBox="0 0 132 176" aria-hidden="true">
+    <g fill="none" stroke="#000" stroke-width="2">
+      <path d="M66 6 C 30 6 10 32 10 60 C 10 88 34 104 48 122 L 84 122 C 98 104 122 88 122 60 C 122 32 102 6 66 6 Z" fill="#fff"/>
+      <path d="M66 6 C 50 20 44 44 46 70 C 47 92 52 108 56 122"/>
+      <path d="M66 6 C 82 20 88 44 86 70 C 85 92 80 108 76 122"/>
+      <path d="M66 6 L 66 122"/>
+      <path d="M12 52 C 40 60 92 60 120 52" stroke-width="1.5"/>
+      <path d="M22 90 C 46 98 86 98 110 90" stroke-width="1.5"/>
+      <path d="M48 122 L 54 146 M84 122 L 78 146 M60 122 L 58 146 M72 122 L 74 146" stroke-width="1.5"/>
+      <rect x="52" y="146" width="28" height="18" fill="#fff"/>
+      <path d="M52 152 L 80 152" stroke-width="1.5"/>
+    </g>
+  </svg>
+  <h1>Balloon</h1>
+  <p class="line">Smalltalk-80, after the Blue Book</p>
+  <p class="line small">in the spirit of the Alto and the Star</p>
+  <div id="bar"><div></div></div>
+  <div id="what">loading the image</div>
+</div>
+
+<div id="status"></div>
 <script src="host.js"></script>
 </body>
 </html>

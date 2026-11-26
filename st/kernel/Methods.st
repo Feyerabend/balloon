@@ -130,6 +130,17 @@ printString
 
 !MethodContext methodsFor: 'printing'!
 printString
+	"Class>>selector, with the class the method was found in."
+	| c |
+	c := receiver class.
+	[c == nil] whileFalse: [
+		c methodDictionary keysAndValuesDo: [:selector :m |
+			"(a method replaced while it ran is still the same, if not identical)"
+			(m == method or: [m sameAs: method]) ifTrue: [
+				^c == receiver class
+					ifTrue: [c name , '>>' , selector]
+					ifFalse: [receiver class name , '(' , c name , ')>>' , selector]]].
+		c := c superclass].
 	^'a MethodContext'! !
 
 !Message methodsFor: 'accessing'!

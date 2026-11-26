@@ -602,10 +602,15 @@ recompileAll
 	"Compile every method in the image again from its source, check that
 	each is the method already there, byte for byte and literal for
 	literal, and install it. Answer an Array: how many were compiled, and
-	how many differed."
-	| count differ compiler method |
+	how many differed. The host is told how far it has come, and the
+	cursor is the hourglass meanwhile, once there is a Display."
+	| count differ compiler method total |
+	total := 0.
+	Smalltalk do: [:each |
+		(each isKindOf: Class) ifTrue: [total := total + each sources size + each class sources size]].
 	count := 0.
 	differ := 0.
+	(Smalltalk at: #Cursor ifAbsent: [nil]) == nil ifFalse: [Cursor wait show].
 	Smalltalk do: [:each |
 		(each isKindOf: Class) ifTrue: [
 			(Array with: each with: each class) do: [:cls |
@@ -617,7 +622,9 @@ recompileAll
 						Transcript show: 'differs from the bootstrap compiler''s: '; show: cls name;
 							show: '>>'; show: a key; cr].
 					cls addSelector: a key withMethod: method.
-					count := count + 1]]]].
+					count := count + 1.
+					System progress: count of: total]]]].
+	(Smalltalk at: #Cursor ifAbsent: [nil]) == nil ifFalse: [Cursor normal show].
 	^Array with: count with: differ! !
 
 !Compiler class methodsFor: 'private'!

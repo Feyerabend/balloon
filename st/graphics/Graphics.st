@@ -23,7 +23,7 @@ Object subclass: #Form
 
 Form subclass: #Cursor
 	instanceVariableNames: ''
-	classVariableNames: 'Normal Hand Wait'
+	classVariableNames: 'Normal Hand Wait Current'
 	poolDictionaries: ''
 	category: 'Graphics-Display Objects'!
 
@@ -308,13 +308,27 @@ wait
 			16r03C0 16r0660 16r0C30 16r1998 16r33CC 16r67E6 16rFFFF 16rFFFF)].
 	^Wait! !
 
+!Cursor class methodsFor: 'accessing'!
+current
+	Current == nil ifTrue: [^self normal].
+	^Current! !
+
 !Cursor methodsFor: 'displaying'!
 beCursor
 	"Make the receiver, 16 by 16, the shape of the mouse's cursor."
 	<primitive: 101>
 	^self primitiveFailed!
 show
-	self beCursor! !
+	Current := self.
+	self beCursor!
+showWhile: aBlock
+	"Show the receiver while aBlock runs, then the cursor there was."
+	| old result |
+	old := Cursor current.
+	self show.
+	result := aBlock value.
+	old show.
+	^result! !
 
 !DisplayScreen class methodsFor: 'instance creation'!
 screenExtent
@@ -475,12 +489,15 @@ displayString: aString on: aForm at: aPoint
 	"Answer the point after the last character."
 	^self displayString: aString on: aForm at: aPoint rule: Form store!
 displayString: aString on: aForm at: aPoint rule: rule
-	"Copy each character's glyph from the font's strip; characters it has
-	no glyph for show as a question mark."
+	^self displayString: aString on: aForm at: aPoint clippingBox: aForm boundingBox rule: rule!
+displayString: aString on: aForm at: aPoint clippingBox: aRectangle rule: rule
+	"Copy each character's glyph from the font's strip, inside aRectangle;
+	characters it has no glyph for show as a question mark."
 	| bb code x |
 	bb := (BitBlt toForm: aForm)
 		sourceForm: glyphs;
 		combinationRule: rule;
+		clipRect: aRectangle;
 		width: characterWidth height: height.
 	x := aPoint x.
 	aString do: [:c |

@@ -21,8 +21,8 @@ static uint32_t present_buf[SCREEN_MAX_W * SCREEN_MAX_H];
 VM_EXPORT("vm_init")
 int vm_init(int width, int height)
 {
-    if (width < 64)  width = 64;
-    if (height < 64) height = 64;
+    if (width < 320)  width = 320;
+    if (height < 240) height = 240;
     if (width > SCREEN_MAX_W)  width = SCREEN_MAX_W;
     if (height > SCREEN_MAX_H) height = SCREEN_MAX_H;
     screen_w = width;
@@ -32,6 +32,30 @@ int vm_init(int width, int height)
     interp_start();
     return 1;
 }
+
+/* The host's window changed size: the screen is now this large. Smalltalk
+ * sees it (DisplayScreen screenExtent) and makes a new Display to fit. */
+VM_EXPORT("vm_resize")
+void vm_resize(int width, int height)
+{
+    if (width < 320)  width = 320;
+    if (height < 240) height = 240;
+    if (width > SCREEN_MAX_W)  width = SCREEN_MAX_W;
+    if (height > SCREEN_MAX_H) height = SCREEN_MAX_H;
+    screen_w = width;
+    screen_h = height;
+    screen_dirty = 1;
+}
+
+/* How far the start has come, in thousandths, while Smalltalk compiles
+ * itself; and whether it has made its Display yet. */
+VM_EXPORT("vm_progress")
+int vm_progress(void)
+{
+    return progress_total > 0 ? (int)((int64_t)progress_done * 1000 / progress_total) : 0;
+}
+
+VM_EXPORT("vm_display_ready") int vm_display_ready(void) { return display_form != NIL_OOP; }
 
 VM_EXPORT("vm_width")  int vm_width(void)  { return screen_w; }
 VM_EXPORT("vm_height") int vm_height(void) { return screen_h; }

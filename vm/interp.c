@@ -624,6 +624,11 @@ static int primitive(int prim, int argc)
     case 132: return argc == 0 && prim_keyboard_next();
     case 133: return argc == 0 && succeed(0, INT((int32_t)clock_ms));
     case 134: yield_requested = 1; return succeed(argc, peek(argc));
+    case 135:   /* System progress: done of: total */
+        if (argc != 2 || !om_is_int(peek(1)) || !om_is_int(peek(0))) return 0;
+        progress_done = VALUE(peek(1));
+        progress_total = VALUE(peek(0));
+        return succeed(2, peek(2));
     default:  return 0;
     }
 }
