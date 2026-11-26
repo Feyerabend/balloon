@@ -1,0 +1,222 @@
+# Balloon, Smalltalk-80 and the Star
+
+A historical and technical reference: what Smalltalk-80 and the Xerox Star
+were, how they worked, and how each part of this project lines up with them,
+where it follows them, where it differs, and why.
+
+> **On accuracy.** This chapter was written from memory in November 2026 and
+> has not yet been checked line by line against the sources listed under
+> [References](#references). Figures that are likely right but unverified
+> are marked *approx.*; dates or names in doubt are marked *unconfirmed*.
+> For anything you quote, go to the sources.
+
+---
+
+## 1. The name
+
+The August 1981 issue of **Byte** was given over to Smalltalk-80. Its cover,
+painted by Robert Tinney, shows a hot-air balloon labelled *Smalltalk*
+rising from a small island with an ivory tower, out over the sea. The
+island was PARC, where Smalltalk had been kept for ten years, and the issue
+was its first public description: the language leaving the lab for the rest
+of the world. The balloon became Smalltalk's unofficial emblem.
+
+This project is that balloon, once more, leaving for a browser tab.
+
+---
+
+## 2. History in brief
+
+| When | What |
+|---|---|
+| 1970 | Xerox founds the **Palo Alto Research Center** (PARC). Its Computer Science Laboratory and Systems Science Laboratory set out to build the "office of the future". |
+| 1972 | Alan **Kay**'s paper *A Personal Computer for Children of All Ages* describes the **Dynabook**, a notebook-sized computer for anyone. Smalltalk is meant to be its language. |
+| 1972 | **Smalltalk-72**: Kay's design, Dan **Ingalls**'s first implementation, on the Nova. Objects receive messages and parse them themselves; no classes in the later sense. |
+| 1973 | The **Alto** (Chuck Thacker, Butler Lampson and others): a personal computer with a bit-mapped portrait display of 606x808, a mouse, a microcoded processor, and **Ethernet** (Bob Metcalfe, 1973). Some 2,000 are built and used inside Xerox and at universities (*approx.*). |
+| 1974–75 | On the Alto: **Bravo**, the first WYSIWYG editor (Lampson, Charles Simonyi); **Gypsy**, its modeless successor (Larry Tesler, Tim Mott); the laser printer. Ingalls invents **BitBlt**, one operation that draws all text and graphics, with Diana Merry (*approx.* 1975). |
+| 1976 | **Smalltalk-76** (Ingalls): classes and inheritance, a compiler to **bytecodes**, the syntax that Smalltalk-80 keeps, and the first browser of classes and methods. Overlapping windows and pop-up menus come from this environment. |
+| 1978 | **Smalltalk-78** runs on the **NoteTaker**, a portable machine with an Intel 8086: Smalltalk on a commercial processor for the first time. |
+| 1978–79 | Trygve **Reenskaug**, visiting from Norway, describes **Model-View-Controller** while working on Smalltalk-76 tools. MVC becomes the structure of Smalltalk-80's user interface. |
+| December 1979 | Steve **Jobs** and a team from Apple see the Alto and Smalltalk. The Lisa and the Macintosh follow. |
+| 1980 | **Smalltalk-80** is completed by the Learning Research Group under Adele **Goldberg**. Version 1 goes to four companies to implement and review: **Apple, DEC, Hewlett-Packard and Tektronix**. |
+| April 1981 | The **Xerox 8010 Information System**, the **Star**, is announced: a desktop of icons for documents and folders, property sheets, WYSIWYG documents with graphics, Ethernet, file and print servers. It is written in **Mesa**, not Smalltalk, and runs on the **Dandelion**. A workstation costs about $16,000 (*approx.*), and a useful installation several times that. |
+| August 1981 | The **Byte** Smalltalk issue. |
+| 1982 | *Designing the Star User Interface* (Smith, Irby, Kimball, Verplank, Harslem) in Byte, April 1982, sets out the Star's principles: a familiar conceptual model, seeing and pointing rather than remembering and typing, WYSIWYG, universal commands, consistency, simplicity, modeless interaction, user tailorability. |
+| 1983 | **Smalltalk-80 Version 2** is licensed more widely. The **Blue Book** (Goldberg and Robson, *Smalltalk-80: The Language and its Implementation*) gives the language, the class library and, in its last part, the whole virtual machine as an executable specification. The **Green Book** (Krasner, ed., *Bits of History, Words of Advice*) collects the four companies' experience implementing it. The Apple **Lisa** ships. |
+| 1984 | The **Orange Book** (Goldberg, *Smalltalk-80: The Interactive Programming Environment*). **Tektronix 4404**, a workstation sold to run Smalltalk-80. Deutsch and Schiffman's *Efficient Implementation of the Smalltalk-80 System* (dynamic translation to machine code, contexts on a stack); Ungar's **Generation Scavenging** garbage collector. The **Macintosh**. |
+| 1985 | **ViewPoint**, the Star's software renamed and moved to the 6085 workstation. Later **GlobalView**, on PCs. Perhaps 25,000 Star-family workstations are sold in all (*approx.*); a commercial failure that shaped every desktop since. |
+| 1988 | **ParcPlace Systems** is spun off from PARC to sell Smalltalk-80 (later **VisualWorks**). |
+| 1989–90 | Xerox sues Apple over the Lisa and Macintosh interfaces; most of the suit is dismissed in 1990, chiefly because it was brought too late. |
+| 1996 | **Squeak**: Ingalls, Kay, Ted Kaehler, John Maloney and Scott Wallace at Apple start from Apple's Smalltalk-80 image and write the VM in a subset of Smalltalk, translated to C. Its code is later released under open licences, and **Pharo** (2008) grows from it. |
+| 2010s | Smalltalk-78 is revived in the browser from a NoteTaker image (Ingalls and others, *approx.* 2014); **SqueakJS** (Bert Freudenberg, 2013–) runs Squeak images in JavaScript; Alto emulators (**ContrAlto**, Living Computers Museum) run Smalltalk-76 and Bravo. The Computer History Museum publishes Alto software and documents. |
+
+---
+
+## 3. What made Smalltalk-80 Smalltalk-80
+
+1. **Everything is an object, and everything happens by message.** Numbers,
+   classes, methods, the compiler, even the running stack frames
+   (*contexts*), are objects of some class and can be inspected and changed.
+2. **The system is written in itself.** Only a small virtual machine is
+   below the line; the compiler, the window system, the browsers, the
+   debugger are all Smalltalk, in the image, and can be edited while they run.
+3. **The image.** The whole state of the system, objects and processes, is
+   saved as one snapshot and resumed exactly where it was left.
+4. **One graphics operation.** BitBlt draws text, lines, windows and the
+   cursor alike, on 1-bit Forms.
+5. **A modeless, mouse-driven environment.** Overlapping windows, three
+   mouse buttons with fixed roles, pop-up menus, and the browser, workspace,
+   inspector and debugger.
+
+## 4. What made the Star the Star
+
+1. **The desktop.** Documents, folders, in- and out-baskets, printers and
+   the wastebasket are icons on a desktop; opening one gives a window.
+2. **Nouns first.** You select an object, then press a key for what to do:
+   the generic commands **Move, Copy, Delete, Show Properties, Again, Undo,
+   Help** worked the same on text, a picture, a document or a folder.
+3. **Property sheets.** Every object's attributes, a character's font or a
+   folder's sort order, are shown and changed in a sheet of choices.
+4. **Documents, not applications.** Text, graphics, tables and equations
+   live together in one WYSIWYG document.
+5. **The network as part of the desktop.** File drawers and printers on
+   Ethernet are icons like any other.
+
+---
+
+## 5. Architecture, side by side
+
+The analogy, as in Lantern:
+
+| Smalltalk-80 | Balloon |
+|---|---|
+| hardware (Alto, Dorado, Dandelion, Tektronix 4404, …) | the browser's **WebAssembly** engine |
+| the **virtual machine**, in microcode or assembler, after the Blue Book | the **C virtual machine**: `vm/` |
+| the **image**, from Xerox | the **image**, built here from `st/` |
+| the Star, a separate system in Mesa | a **layer of the same image**: `st/star` |
+
+### 5.1 Object pointers
+
+| | Blue Book | Balloon | Why |
+|---|---|---|---|
+| Pointer size | 16 bits | 32 bits | the book's 15 bits of object index allow 32,768 objects at most, however much memory the machine has; an environment with a Star desktop and a few documents open would run out |
+| SmallInteger | 15 bits, −16384…16383, tagged by the low bit | 31 bits, tagged by the low bit | the same idea, with room for ordinary counts and sizes |
+| Heap | up to 1M words in 16 segments of 64K words | one contiguous heap in wasm memory | segments were the Alto's addressing; wasm has a flat memory |
+| Object table | yes: every pointer is an index into a table of addresses | **to decide in M1** | a table makes `become:` and compaction cheap, at the cost of an indirection on every access |
+
+*Same:* the object model: a header, a class, then either pointers or bytes
+or words; SmallIntegers that are not objects in memory.
+*Different:* Xerox's original images cannot be loaded. Balloon needs none.
+
+### 5.2 Memory management
+
+| | Blue Book | Balloon |
+|---|---|---|
+| Collector | **reference counting**, with a mark-sweep collector for cycles | a **tracing, compacting** collector (M1), as in Lantern |
+| Later practice | Generation Scavenging (Ungar 1984); LOOM for objects on disk | — |
+
+Reference counting reclaims contexts as soon as they return, which mattered
+on the Alto. A tracing collector is simpler to get right, and, as in
+Lantern, a compacted heap of indices is saved as a snapshot by copying.
+
+### 5.3 Bytecodes and contexts
+
+*Same:* the Blue Book's bytecode set, method format and literal frame, and
+contexts that are real objects, so that the debugger can see and change them.
+*Later, perhaps:* contexts kept on a stack until someone asks for them as
+objects (Deutsch and Schiffman's trick), if speed calls for it.
+
+### 5.4 Primitives
+
+*Same:* the book's primitive numbers and their meaning, so that the
+book's class library protocols can be read alongside the source.
+
+### 5.5 BitBlt
+
+*Same:* the 16 combination rules, the 16x16 halftone, clipping, and
+copies that overlap themselves.
+*Different:* the loop. The book's copyLoop shifts each word with a "skew"
+and a "preload" and runs backwards when source and destination overlap.
+`vm/bitblt.c` instead gathers each row's source bits, already aligned, into
+a line buffer and only chooses the vertical direction. `make test` checks
+the two definitions agree on 20,000 random operations.
+
+### 5.6 Display, mouse and keyboard
+
+| | Alto / Smalltalk-80 | Star | Balloon |
+|---|---|---|---|
+| Display | 606x808, portrait, 1 bit | 1024x808 (*approx.*), 1 bit | a 1-bit Form, 1024x720 by default |
+| Cursor | 16x16, drawn by hardware | 16x16 | a 16x16 Form drawn over the Display |
+| Mouse | three buttons: **red** (select), **yellow** (operate menu), **blue** (window menu) | two buttons | the three Smalltalk names; left, middle, right in the browser |
+| Keys | the Alto keyboard | dedicated keys for Move, Copy, Delete, Props, Again, Undo, Help | function keys, to be assigned in S1 |
+
+### 5.7 Language of the system
+
+| | Smalltalk-80 | Star | Balloon |
+|---|---|---|---|
+| Below the line | VM in microcode or assembly | Mesa, compiled | C, compiled to wasm |
+| Above the line | Smalltalk | Mesa | Smalltalk, for both editions |
+
+The Star as Smalltalk is the one deliberate counterfactual. It lets both
+editions share the compiler, the inspector and the debugger, and lets a
+Star document be opened in a browser of classes.
+
+### 5.8 Persistence, files and network
+
+The original saved the image to the Alto's disk, and the Star kept
+documents on the workstation and on file servers over Ethernet. Balloon saves
+the image to the browser's storage (IndexedDB) in M6, as Lantern does; there
+is no network.
+
+---
+
+## 6. What Balloon does not copy
+
+- **No code, images, fonts or artwork from Xerox.** The Blue Book is read
+  and implemented; its text is not copied. Fonts and icons are drawn new.
+- **No names that are trademarks.** "Smalltalk-80", "Star", "ViewPoint" and
+  "PARC" are used here only to describe the history.
+
+---
+
+## 7. Glossary
+
+- **BitBlt**: bit-block transfer, the one operation that draws everything.
+- **Context**: an activation of a method, as an object: receiver,
+  arguments, temporaries, the instruction pointer and the sender.
+- **Form**: a rectangle of bits; the Display is a Form.
+- **Halftone**: a 16x16 pattern ANDed with the source, for grays and textures.
+- **Image**: the saved state of all objects.
+- **MVC**: Model-View-Controller.
+- **OOP**: object-oriented pointer, the Blue Book's word for a reference.
+- **Property sheet**: the Star's window of an object's attributes.
+
+---
+
+## References
+
+- Goldberg, A. and Robson, D. *Smalltalk-80: The Language and its
+  Implementation*. Addison-Wesley, 1983 (the Blue Book).
+- Goldberg, A. *Smalltalk-80: The Interactive Programming Environment*.
+  Addison-Wesley, 1984 (the Orange Book).
+- Krasner, G. (ed.) *Smalltalk-80: Bits of History, Words of Advice*.
+  Addison-Wesley, 1983 (the Green Book).
+- *Byte* 6(8), August 1981, the Smalltalk issue.
+- Smith, D. C., Irby, C., Kimball, R., Verplank, B. and Harslem, E.
+  "Designing the Star User Interface". *Byte* 7(4), April 1982.
+- Johnson, J. et al. "The Xerox Star: A Retrospective". *IEEE Computer*
+  22(9), 1989.
+- Thacker, C. P. et al. "Alto: A Personal Computer". In *Computer
+  Structures: Principles and Examples*, 1982.
+- Kay, A. C. "The Early History of Smalltalk". *HOPL II*, 1993.
+- Ingalls, D. "The Evolution of Smalltalk: From Smalltalk-72 through
+  Squeak". *HOPL IV*, 2020.
+- Reenskaug, T. Notes on Model-View-Controller, Xerox PARC, 1978–79.
+- Deutsch, L. P. and Schiffman, A. M. "Efficient Implementation of the
+  Smalltalk-80 System". *POPL*, 1984.
+- Ungar, D. "Generation Scavenging". *SDE*, 1984.
+- Ingalls, D., Kaehler, T., Maloney, J., Wallace, S. and Kay, A. "Back to
+  the Future: The Story of Squeak". *OOPSLA*, 1997.
+- Freudenberg, B., Ingalls, D., Felgentreff, T., Pape, T. and Hirschfeld, R.
+  "SqueakJS: A Modern and Practical Smalltalk that Runs in Any Browser".
+  *DLS*, 2014.

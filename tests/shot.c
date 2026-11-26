@@ -1,0 +1,162 @@
+/* shot.c — native checks of the machine, without a browser.
+ *
+ *   ./build/shot out.ppm
+ *
+ * 1. BitBlt: every combination rule, with and without source and halftone,
+ *    random rectangles, clipping, and overlapping copies within one Form,
+ *    against a bit-at-a-time model of the Blue Book's definition.
+ * 2. The screen: boots the machine, drags the window, and writes the
+ *    Display (with the cursor) as a PPM for tools/ppm2png.py.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "machine.h"
+#include "bitblt.h"
+
+/* ---- the model ------------------------------------------------------- */
+
+static int get_bit(const form_t *f, int x, int y)
+{
+    return (f->bits[y * f->raster + x / 16] >> (15 - x % 16)) & 1;
+}
+
+static void set_bit(form_t *f, int x, int y, int v)
+{
+    uint16_t m = (uint16_t)(0x8000u >> (x % 16));
+    uint16_t *w = &f->bits[y * f->raster + x / 16];
+    *w = v ? (*w | m) : (*w & ~m);
+}
+
+static void model_copy_bits(const bitblt_t *b, form_t *dest, const form_t *src_snapshot)
+{
+    for (int y = b->dest_y; y < b->dest_y + b->height; y++)
+        for (int x = b->dest_x; x < b->dest_x + b->width; x++) {
+            if (x < b->clip_x || x >= b->clip_x + b->clip_width) continue;
+            if (y < b->clip_y || y >= b->clip_y + b->clip_height) continue;
+            if (x < 0 || y < 0 || x >= dest->width || y >= dest->height) continue;
+            int s = 1;
+            if (b->source) {
+                int sx = b->source_x + (x - b->dest_x), sy = b->source_y + (y - b->dest_y);
+                if (sx < 0 || sy < 0 || sx >= src_snapshot->width || sy >= src_snapshot->height) continue;
+                s = get_bit(src_snapshot, sx, sy);
+            }
+            if (b->halftone) s &= (b->halftone[y & 15] >> (15 - x % 16)) & 1;
+            int d = get_bit(dest, x, y);
+            set_bit(dest, x, y, (b->rule >> (3 - (2 * s + d))) & 1);
+        }
+}
+
+/* ---- random forms ---------------------------------------------------- */
+
+static form_t new_form(int w, int h)
+{
+    form_t f = { 0, w, h, (w + 15) / 16 };
+    f.bits = calloc((size_t)f.raster * h, sizeof(uint16_t));
+    for (int i = 0; i < f.raster * h; i++) f.bits[i] = (uint16_t)rand();
+    return f;
+}
+
+static form_t clone_form(const form_t *f)
+{
+    form_t c = *f;
+    size_t n = (size_t)f->raster * f->height * sizeof(uint16_t);
+    c.bits = malloc(n);
+    memcpy(c.bits, f->bits, n);
+    return c;
+}
+
+/* Bits past a row's width belong to no pixel: compare only the pixels. */
+static int same_pixels(const form_t *a, const form_t *b)
+{
+    for (int y = 0; y < a->height; y++)
+        for (int x = 0; x < a->width; x++)
+            if (get_bit(a, x, y) != get_bit(b, x, y)) return 0;
+    return 1;
+}
+
+static int rnd(int lo, int hi) { return lo + rand() % (hi - lo + 1); }
+
+static int check_bitblt(void)
+{
+    static uint16_t random_tone[16];
+    for (int i = 0; i < 16; i++) random_tone[i] = (uint16_t)rand();
+    const uint16_t *tones[] = { 0, HALFTONE_GRAY, random_tone };
+    int failures = 0, runs = 0;
+
+    for (int t = 0; t < 20000; t++) {
+        int rule = t % 16;
+        form_t dest = new_form(rnd(1, 90), rnd(1, 40));
+        /* every fifth: a second Form sharing the destination's bits,
+         * placed near it so that the copy overlaps itself */
+        int same = t % 5 == 0;
+        form_t src = same ? dest : new_form(rnd(1, 90), rnd(1, 40));
+        int with_source = t % 7 != 3;
+        bitblt_t b = {
+            .dest = &dest, .source = with_source ? &src : 0,
+            .halftone = tones[t % 3], .rule = rule,
+            .dest_x = rnd(-20, 90), .dest_y = rnd(-10, 40),
+            .width = rnd(0, 80), .height = rnd(0, 40),
+            .source_x = rnd(-20, 90), .source_y = rnd(-10, 40),
+            .clip_x = rnd(-10, 40), .clip_y = rnd(-5, 20),
+            .clip_width = rnd(0, 100), .clip_height = rnd(0, 50),
+        };
+        if (same) {
+            b.source_x = b.dest_x + rnd(-8, 8);
+            b.source_y = b.dest_y + rnd(-4, 4);
+        }
+        form_t snapshot = clone_form(&src);
+        form_t expect = clone_form(&dest);
+        bitblt_t m = b;
+        m.dest = &expect;
+        model_copy_bits(&m, &expect, &snapshot);
+        copy_bits(&b);
+        runs++;
+        if (!same_pixels(&dest, &expect)) {
+            if (failures++ < 5)
+                fprintf(stderr, "FAIL bitblt #%d: rule %d, %s, dest %dx%d at %d,%d size %dx%d src %d,%d src form %dx%d clip %d,%d %dx%d tone %d hassrc %d\n",
+                        t, rule, same ? "same form" : "two forms", dest.width, dest.height,
+                        b.dest_x, b.dest_y, b.width, b.height, b.source_x, b.source_y, src.width, src.height, b.clip_x, b.clip_y, b.clip_width, b.clip_height, t % 3, with_source);
+        }
+        free(snapshot.bits);
+        free(expect.bits);
+        if (!same) free(src.bits);
+        free(dest.bits);
+    }
+    if (failures) { fprintf(stderr, "FAIL: %d of %d BitBlt checks\n", failures, runs); return 0; }
+    printf("ok: %d BitBlt checks against the model (16 rules, clipping, overlaps)\n", runs);
+    return 1;
+}
+
+/* ---- the screen ------------------------------------------------------ */
+
+static int write_screen(const char *path)
+{
+    vm_init(640, 400);
+    /* drag the window by its title bar */
+    vm_event(EV_MOUSE_MOVE, 170, 72, 0);
+    vm_event(EV_MOUSE_DOWN, BUTTON_RED, 0, 0);
+    for (int i = 1; i <= 20; i++) vm_event(EV_MOUSE_MOVE, 170 - i * 4, 72 + i * 3, 0);
+    vm_event(EV_MOUSE_UP, BUTTON_RED, 0, 0);
+    if (!vm_frame(0)) { fprintf(stderr, "FAIL: the screen did not change\n"); return 0; }
+
+    const uint32_t *px = vm_present();
+    FILE *f = fopen(path, "wb");
+    if (!f) { perror(path); return 0; }
+    fprintf(f, "P6\n%d %d\n255\n", screen_w, screen_h);
+    for (int i = 0; i < screen_w * screen_h; i++) {
+        unsigned char rgb[3] = { px[i] & 0xFF, (px[i] >> 8) & 0xFF, (px[i] >> 16) & 0xFF };
+        fwrite(rgb, 1, 3, f);
+    }
+    fclose(f);
+    printf("ok: the Display, after dragging the window, in %s\n", path);
+    return 1;
+}
+
+int main(int argc, char **argv)
+{
+    srand(1981);
+    int ok = check_bitblt();
+    ok &= write_screen(argc > 1 ? argv[1] : "build/shot.ppm");
+    return ok ? 0 : 1;
+}
