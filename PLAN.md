@@ -35,10 +35,14 @@ the inspector, and a Star document can be opened in a Smalltalk browser.
 - **The Blue Book is the specification** for the bytecodes, the primitives
   and their numbers, BitBlt, and the class library's protocols (Goldberg &
   Robson, *Smalltalk-80: The Language and its Implementation*, 1983).
-- **Our own object memory.** The book's 16-bit object pointers allow 32K
-  objects, which was already tight in 1983. Balloon keeps the book's object
-  model (header, class, pointer and byte objects, SmallIntegers tagged in
-  the pointer) but with 32-bit pointers. It will therefore not load the
+- **The book's object memory, with wider pointers.** Balloon keeps the
+  book's **object table**: a pointer is an index into the table, never an
+  address, so `become:` swaps two entries and compaction moves objects
+  without touching any pointer. It keeps the object model too (a header, a
+  class, then pointers, 16-bit words or bytes; SmallIntegers tagged in the
+  pointer; nil, false and true at 2, 4 and 6). But pointers are 32 bits, not
+  16: the book's 32K objects were already tight in 1983. Reference counting
+  gives way to a mark-compact collector. Balloon therefore cannot load the
   original Xerox images, and needs none: the image is built from `st/`.
 - **No Xerox code, bitmaps or names.** Our own sources, fonts and icons, in
   the spirit of the originals. The book is read and implemented, not copied.
@@ -57,9 +61,28 @@ the inspector, and a Star document can be opened in a Smalltalk browser.
   - The Display is a 1-bit Form; the cursor is a 16x16 Form drawn over it.
   - `vm/demo.c`, a placeholder until M4: a gray desktop and a window
     dragged by its title bar, all drawn with BitBlt.
-- **M1 — object memory.** Object table or direct pointers (to decide),
-  allocation, a compacting garbage collector, SmallIntegers, and the
-  checks that go with them (GC stress with heap verification, as in Lantern).
+- **M1 — done (2026-11-26).** The object memory, `vm/om.c`:
+  - The Blue Book's **object table**: an oop is a SmallInteger (low bit 1,
+    31 bits) or 2 × a table index. nil, false and true are 2, 4 and 6.
+  - Four formats: pointers, 16-bit words, bytes, and methods (pointer
+    fields, then bytes). In the heap: size, class, a word leading back to
+    the entry, then the body.
+  - **Mark-compact** collection: marking with an explicit stack (rescanning
+    the marked objects when it overflows), then sliding the live objects
+    down. Only table entries change; no pointer is ever rewritten.
+  - **`become:`** swaps two entries.
+  - C variables holding oops are registered as roots, as a shadow stack.
+    Oops never go stale when objects move; roots only keep them alive.
+  - `vm_init()` starts a 32 MiB heap with room for 1M objects.
+  - **Tests** (`tests/om.c`): fixed checks, then a random torture of
+    200,000 steps against a model that tracks identity and contents apart,
+    with `become:` among the steps. Run plainly, collecting every 100
+    allocations with the whole memory verified before and after each
+    collection, with a tiny heap that fills up, and with a mark stack of 4.
+    `make stress` collects at every allocation (100,000 steps, about 90,000
+    collections, 6 s). Deliberately broken versions of `become:`,
+    compaction and root marking are all caught. The stress run found one
+    real bug: a collection during `om_init()` marked nil before it existed.
 - **M2 — the interpreter.** The Blue Book bytecodes, contexts, method
   lookup with a cache, the arithmetic and control primitives.
   `tools/stc.py` is a bootstrap compiler from Smalltalk source (in chunk

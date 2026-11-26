@@ -1,11 +1,13 @@
 /* vm.c — the machine: the Display, the cursor, input, and the frame loop.
  *
- * M0: there is no interpreter yet. Until there is (M1–M2, see PLAN.md), the
+ * There is no interpreter yet (M2, see PLAN.md); vm_init() starts an empty
+ * object memory (vm/om.c) for it. Until it runs, the
  * frame loop runs the placeholder in vm/demo.c, which draws with BitBlt the
  * way the Smalltalk world will: a gray desktop and a window you can drag.
  */
 #include "machine.h"
 #include "bitblt.h"
+#include "om.h"
 #include "demo.h"
 
 int screen_w, screen_h;
@@ -30,6 +32,7 @@ int vm_init(int width, int height)
     if (height < 64) height = 64;
     if (width > SCREEN_MAX_W)  width = SCREEN_MAX_W;
     if (height > SCREEN_MAX_H) height = SCREEN_MAX_H;
+    if (!om_init(OM_MAX_HEAP_WORDS, OM_MAX_OBJECTS)) return 0;
     screen_w = width;
     screen_h = height;
     display.bits = display_bits;

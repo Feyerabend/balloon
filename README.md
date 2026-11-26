@@ -22,9 +22,11 @@ images, fonts or artwork.
 
 ## Status
 
-M0, the skeleton: the build, the Display (a 1-bit Form), BitBlt with all
-sixteen combination rules, tested against a model of the book's definition,
-and a placeholder desktop with a window to drag. See [PLAN.md](PLAN.md) for
+M1: the build, the Display (a 1-bit Form), BitBlt with all sixteen
+combination rules, tested against a model of the book's definition, a
+placeholder desktop with a window to drag, and the object memory: the Blue
+Book's object table with 32-bit pointers, a mark-compact collector and
+`become:`. Next is the interpreter. See [PLAN.md](PLAN.md) for
 the way from here to the `smalltalk` and `star` editions.
 
 ![M0: a gray desktop and a window, drawn with BitBlt](docs/m0.png)
@@ -34,6 +36,7 @@ the way from here to the `smalltalk` and `star` editions.
 ```
 make            # build the browser version into build/web/
 make test       # native checks; writes build/shot.png
+make stress     # the object memory, collecting at every allocation
 make serve      # http://localhost:8743/
 ```
 
@@ -46,7 +49,7 @@ Needs clang with the WebAssembly target and `wasm-ld` (on macOS:
 
 | Directory | Holds |
 |-----------|-------|
-| `vm/`     | the virtual machine, in C: Display, BitBlt, and (to come) object memory and interpreter |
+| `vm/`     | the virtual machine, in C: Display, BitBlt, object memory, and (to come) the interpreter |
 | `host/`   | the browser page and `host.js` |
 | `st/`     | the Smalltalk sources, in layers: kernel, graphics, mvc, star |
 | `tests/`  | native checks |
