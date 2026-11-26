@@ -96,15 +96,14 @@ void vm_event(uint32_t type, int32_t a, int32_t b, uint32_t mods)
     static const int bit[3] = { 4, 2, 1 };
     switch (type) {
     case EV_MOUSE_MOVE:
-        mouse_x = a;
-        mouse_y = b;
+        mouse_event(1, a, b, 0);
         screen_dirty = 1;
         break;
     case EV_MOUSE_DOWN:
-        if (a >= 0 && a < 3) mouse_buttons |= bit[a];
+        if (a >= 0 && a < 3) mouse_event(2, mouse_x, mouse_y, bit[a]);
         break;
     case EV_MOUSE_UP:
-        if (a >= 0 && a < 3) mouse_buttons &= ~bit[a];
+        if (a >= 0 && a < 3) mouse_event(3, mouse_x, mouse_y, bit[a]);
         break;
     case EV_KEY_DOWN:
         if (a > 0 && a < 256) key_push((uint32_t)a);
@@ -116,6 +115,7 @@ VM_EXPORT("vm_frame")
 int vm_frame(double now_ms)
 {
     clock_ms = (uint32_t)((uint64_t)now_ms & 0x3FFFFFFF);
+    sensor_advance();    /* the next step of the mouse, for this frame */
     if (interp_state() == RUN_RUNNING) interp_run(FRAME_BUDGET);
     int d = screen_dirty;
     screen_dirty = 0;

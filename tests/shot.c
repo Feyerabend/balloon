@@ -248,6 +248,27 @@ static int write_screen(const char *path)
     if (interp_state() != RUN_RUNNING) { fprintf(stderr, "FAIL: the desktop stopped\n%s", console); return 0; }
     printf("ok: the Transcript window dragged by its label\n");
 
+    /* a quick drag, pressed, moved and let go between two frames, as a
+     * fast hand does in the browser: back by (60, 40), and seen whole */
+    vm_event(EV_MOUSE_MOVE, 100, 72, 0);
+    vm_event(EV_MOUSE_DOWN, 0, 0, 0);
+    for (int i = 1; i <= 6; i++) vm_event(EV_MOUSE_MOVE, 100 - i * 10, 72 - i * 7 + (i == 6 ? 2 : 0), 0);
+    vm_event(EV_MOUSE_UP, 0, 0, 0);
+    frames(12);
+    if (!bar_at(26, 29) || bar_at(86, 69)) {
+        fprintf(stderr, "FAIL: a quick drag between two frames was lost\n");
+        write_ppm(path);
+        return 0;
+    }
+    printf("ok: a quick drag, all between two frames, moves the window all the way\n");
+    /* and over to where the rest of the test expects it */
+    vm_event(EV_MOUSE_MOVE, 40, 32, 0);
+    frames(1);
+    vm_event(EV_MOUSE_DOWN, 0, 0, 0);
+    vm_event(EV_MOUSE_MOVE, 100, 72, 0);
+    vm_event(EV_MOUSE_UP, 0, 0, 0);
+    frames(8);
+
     /* the Workspace: click below its text, to put the caret at the end */
     vm_event(EV_MOUSE_MOVE, 400, 440, 0);
     frames(2);

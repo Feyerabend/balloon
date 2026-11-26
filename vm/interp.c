@@ -694,7 +694,7 @@ static int primitive(int prim, int argc)
     case 83: return argc >= 1 && prim_perform(argc);
     case 84: return argc == 2 && prim_perform_with_arguments();
     case 89: flush_cache(); return succeed(argc, peek(argc));
-    case 90: return argc == 0 && screen_w && prim_point(mouse_x, mouse_y, 0);
+    case 90: return argc == 0 && screen_w && prim_point(sensor_x, sensor_y, 0);
     case 96: return argc == 0 && prim_copy_bits();
     case 97: return argc == 0 && prim_snapshot();
     case 101: return argc == 0 && prim_be_cursor();
@@ -705,7 +705,7 @@ static int primitive(int prim, int argc)
     case 114: state = RUN_HALTED; return 1;
     case 128: return argc == 1 && prim_host_write();
     case 130: return argc == 0 && screen_w && prim_point(screen_w, screen_h, 0);
-    case 131: return argc == 0 && succeed(0, INT(mouse_buttons));
+    case 131: return argc == 0 && succeed(0, INT(sensor_buttons));
     case 132: return argc == 0 && prim_keyboard_next();
     case 133: return argc == 0 && succeed(0, INT((int32_t)clock_ms));
     case 134: yield_requested = 1; return succeed(argc, peek(argc));

@@ -2,7 +2,8 @@
 #include "screen.h"
 
 int screen_w, screen_h;
-int mouse_x, mouse_y, mouse_buttons;
+int mouse_x, mouse_y;
+int sensor_x, sensor_y, sensor_buttons;
 oop_t display_form = NIL_OOP;
 int screen_dirty = 1;
 uint32_t clock_ms;
@@ -14,6 +15,51 @@ uint16_t cursor_bits[16] = {
     0x8000, 0xC000, 0xE000, 0xF000, 0xF800, 0xFC00, 0xFE00, 0xF800,
     0xD800, 0x8C00, 0x0C00, 0x0600, 0x0600, 0x0300, 0x0300, 0x0000 };
 
+#define MOUSE_EVENTS 256
+static struct { int type, x, y, bit; } mouse_q[MOUSE_EVENTS];
+static int mouse_head, mouse_count;
+
+void mouse_event(int type, int x, int y, int bit)
+{
+    if (type == 1) { mouse_x = x; mouse_y = y; }
+    /* a move after a move: only the last matters */
+    if (type == 1 && mouse_count > 0) {
+        int last = (mouse_head + mouse_count - 1) % MOUSE_EVENTS;
+        if (mouse_q[last].type == 1) { mouse_q[last].x = x; mouse_q[last].y = y; return; }
+    }
+    if (mouse_count == MOUSE_EVENTS) {          /* far behind: drop the oldest */
+        mouse_head = (mouse_head + 1) % MOUSE_EVENTS;
+        mouse_count--;
+    }
+    int i = (mouse_head + mouse_count++) % MOUSE_EVENTS;
+    mouse_q[i].type = type;
+    mouse_q[i].x = x;
+    mouse_q[i].y = y;
+    mouse_q[i].bit = bit;
+}
+
+void sensor_advance(void)
+{
+    int moved = 0;
+    while (mouse_count > 0) {
+        int t = mouse_q[mouse_head].type;
+        /* a change of the buttons waits until the moves before it are seen */
+        if (t != 1 && moved) return;
+        if (t == 1) {
+            sensor_x = mouse_q[mouse_head].x;
+            sensor_y = mouse_q[mouse_head].y;
+            moved = 1;
+        } else if (t == 2) {
+            sensor_buttons |= mouse_q[mouse_head].bit;
+        } else {
+            sensor_buttons &= ~mouse_q[mouse_head].bit;
+        }
+        mouse_head = (mouse_head + 1) % MOUSE_EVENTS;
+        mouse_count--;
+        if (t != 1) return;
+    }
+}
+
 #define KEYS 64
 static uint32_t keys[KEYS];
 static int key_head, key_count;
@@ -23,7 +69,8 @@ void screen_reset(void)
     display_form = NIL_OOP;
     screen_dirty = 1;
     key_head = key_count = 0;
-    mouse_buttons = 0;
+    mouse_head = mouse_count = 0;
+    sensor_buttons = 0;
     yield_requested = 0;
     progress_done = progress_total = 0;
 }

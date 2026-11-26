@@ -341,6 +341,20 @@ the inspector, and a Star document can be opened in a Smalltalk browser.
   - Found on the way, in the browser: do it, with no selection, did the
     line as wrapped on the screen, not the whole line.
 
+- **The windows, tried by hand (2026-11-26).** In the browser, a drag
+  could be lost, or the window jump: Smalltalk read the mouse's buttons
+  once a frame, so a press and its release between two frames were never
+  seen, and a drag began from wherever the mouse was when it was noticed.
+  Lantern queues its events, and Smalltalk-80 read its input as a stream
+  of events too; now the VM queues the mouse's events and the Sensor
+  takes them a step a frame (moves up to the next change of the buttons,
+  or that change alone), so that every press and release is seen, in
+  order, where it happened. Also: a window behind others is drawn again
+  when what it shows changes, and the windows in front of it after it
+  (it was left stale); a pane's border is the window's own inner line,
+  not a second line beside it; a Workspace opens at the top of its text.
+  `tests/shot.c` drags a window with the press, the moves and the release
+  all between two frames.
 - **S1 — the Star desktop.** Icons for documents, folders and the
   wastebasket; the generic keys Move, Copy, Delete, Props, Again, Undo
   (on function keys); property sheets. **The `star` edition.**

@@ -180,13 +180,13 @@ defaultControllerClass
 addSubView: aView
 	"One view fills the window, below the label."
 	super addSubView: aView.
-	aView frame: (self contentsFrame insetBy: 2)!
+	aView frame: (self contentsFrame insetBy: 1)!
 addSubView: aView in: aRectangle
 	"A view in a part of the window, below the label: aRectangle is in
 	hundredths of its width and height."
 	| c box |
 	super addSubView: aView.
-	c := self contentsFrame insetBy: 2.
+	c := self contentsFrame insetBy: 1.
 	box := ((c left + (c width * aRectangle left // 100)) @ (c top + (c height * aRectangle top // 100)))
 		corner: ((c left + (c width * aRectangle right // 100)) @ (c top + (c height * aRectangle bottom // 100))).
 	"neighbouring panes share their border"
@@ -321,7 +321,10 @@ displayView
 update: aParameter
 	(aParameter == listSelector or: [aParameter == selectionSelector]) ifTrue: [
 		aParameter == listSelector ifTrue: [top := 1].
-		self isVisible ifTrue: [self display]]! !
+		frame == nil ifTrue: [^self].
+		self isVisible
+			ifTrue: [self display]
+			ifFalse: [ScheduledControllers == nil ifFalse: [ScheduledControllers redisplay: self]]]! !
 
 !ListView methodsFor: 'private'!
 setList: listSel selected: selectionSel change: changeSel menu: menuSel
@@ -452,13 +455,18 @@ selectFrom: first to: last
 	start := first.
 	stop := last + 1!
 contentsChanged
-	"The model's text has changed: show it, with the caret at its end."
+	"The model's text has changed: show it."
 	self takeContents.
-	(view isVisible and: [view frame notNil]) ifTrue: [self displayText]!
+	view frame == nil ifTrue: [^self].
+	view isVisible
+		ifTrue: [self displayText]
+		ifFalse: [ScheduledControllers == nil ifFalse: [ScheduledControllers redisplay: view]]!
 takeContents
+	"The model's text: the caret at its start, or for a model that only
+	grows, as the Transcript, at its end."
 	| range |
 	text := view modelText.
-	start := stop := text size + 1.
+	start := stop := (model == Transcript) ifTrue: [text size + 1] ifFalse: [1].
 	range := view selectionInterval.
 	(range notNil and: [(range at: 1) >= 1 and: [(range at: 2) <= text size]]) ifTrue: [
 		start := range at: 1.
@@ -834,6 +842,16 @@ pushBack: aController
 	self restore!
 isFront: aView
 	^active notNil and: [active view == aView]!
+redisplay: aView
+	"Draw aView, in a window behind others, and then the windows in front
+	of it that it overlaps, so that it shows only where it is not covered."
+	| i |
+	i := 0.
+	controllers doWithIndex: [:c :k | c view == aView topView ifTrue: [i := k]].
+	i = 0 ifTrue: [^self].
+	aView display.
+	i + 1 to: controllers size do: [:k |
+		((controllers at: k) view frame intersects: aView frame) ifTrue: [(controllers at: k) view display]]!
 controllers
 	^controllers!
 checkScreen
