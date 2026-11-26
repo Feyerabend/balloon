@@ -136,14 +136,31 @@ Balloon keeps the same fields in one 31-bit SmallInteger, wide enough that
 no extension is needed. Assignment in the source is `:=`, not the book's
 left arrow, which no keyboard has now.
 
-### 5.4 Primitives
+### 5.4 The compiler
+
+In Smalltalk-80 the compiler (Scanner, Parser, Encoder and the parse node
+classes) is Smalltalk, in the image, and the image was first made by
+compilers outside it: the Xerox system grew out of Smalltalk-76, and each
+of the four companies in the Green Book began from a Xerox image.
+Balloon begins from nothing, so it has a bootstrap compiler outside the
+image, `tools/stc.py`, which makes the first one. The compiler inside,
+`st/kernel/Compiler.st`, is the book's design (a Scanner, a Parser making
+parse nodes, and code generation that inlines the control messages) and
+it compiles the whole image again at boot. The two must agree byte for
+byte; the boot checks that they do.
+
+*Same:* large integers as the book has them, LargePositiveInteger and
+LargeNegativeInteger of bytes, their arithmetic in Smalltalk, reached when
+a SmallInteger primitive fails.
+
+### 5.5 Primitives
 
 *Same:* the book's primitive numbers and their meaning, so that the
 book's class library protocols can be read alongside the source. Balloon
 adds its own above 127, where the book leaves room for an
 implementation's: 128 writes a String on the host's console.
 
-### 5.5 BitBlt
+### 5.6 BitBlt
 
 *Same:* the 16 combination rules, the 16x16 halftone, clipping, and
 copies that overlap themselves.
@@ -153,7 +170,7 @@ and a "preload" and runs backwards when source and destination overlap.
 a line buffer and only chooses the vertical direction. `make test` checks
 the two definitions agree on 20,000 random operations.
 
-### 5.6 Display, mouse and keyboard
+### 5.7 Display, mouse and keyboard
 
 | | Alto / Smalltalk-80 | Star | Balloon |
 |---|---|---|---|
@@ -162,7 +179,7 @@ the two definitions agree on 20,000 random operations.
 | Mouse | three buttons: **red** (select), **yellow** (operate menu), **blue** (window menu) | two buttons | the three Smalltalk names; left, middle, right in the browser |
 | Keys | the Alto keyboard | dedicated keys for Move, Copy, Delete, Props, Again, Undo, Help | function keys, to be assigned in S1 |
 
-### 5.7 Language of the system
+### 5.8 Language of the system
 
 | | Smalltalk-80 | Star | Balloon |
 |---|---|---|---|
@@ -173,7 +190,7 @@ The Star as Smalltalk is the one deliberate counterfactual. It lets both
 editions share the compiler, the inspector and the debugger, and lets a
 Star document be opened in a browser of classes.
 
-### 5.8 Persistence, files and network
+### 5.9 Persistence, files and network
 
 The original saved the image to the Alto's disk, and the Star kept
 documents on the workstation and on file servers over Ethernet. Balloon saves

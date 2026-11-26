@@ -132,10 +132,47 @@ the inspector, and a Star document can be opened in a Smalltalk browser.
     SmallInteger negated it, which overflowed.
   - **Not yet:** LargeIntegers, Floats and Fractions (the primitives fail
     and say so), processes, and the debugger: an error stops the machine.
-- **M3 — the compiler in Smalltalk.** Scanner, Parser, Encoder, written in
-  `st/kernel`, compile themselves at boot and take over from `tools/stc.py`.
-  LargePositiveInteger and LargeNegativeInteger, so that `20 factorial`
-  works.
+- **M3 — done (2026-11-26).** The compiler in Smalltalk, and LargeIntegers:
+  - `st/kernel/Compiler.st`: Scanner, Parser, parse nodes (Variable,
+    Literal, Assignment, Message, Cascade, Block, Return, Method) and
+    Compiler, which makes CompiledMethods with `newMethod:header:`. It
+    follows `tools/stc.py` step for step: the same literal frame, in the
+    same order and with the same sharing, the same jumps, the same frame
+    size.
+  - **It compiles itself.** At boot, `Compiler recompileAll` compiles
+    every method in the image again from its source, checks each against
+    the method `stc.py` made (header, literals, bytecodes), and installs
+    it; from then on the image runs on its own compiler's code, that
+    compiler included. All 496 methods of the kernel are the same, byte
+    for byte. A deliberately changed compiler is caught (72 methods
+    differ when every method gets one more `return self`).
+  - `Behavior>>compile:` compiles and installs a method and keeps its
+    source; `Compiler evaluate:` runs a string of statements.
+  - The methods' sources are in the image: each class keeps them in a
+    Dictionary, in the slot the book gives to its organization, until
+    there is a sources file.
+  - `SymbolTable` is an Array of Symbols placed by `stringHash`, which
+    `stc.py` computes the same way; `String>>asSymbol` interns through it.
+  - **LargePositiveInteger and LargeNegativeInteger**, bytes of magnitude,
+    with their arithmetic in Smalltalk in Integer, which every SmallInteger
+    method falls back on when its primitive fails, as in the book:
+    `+ - * quo: rem: // \\ / < = bitShift:`, printing, and normalising back
+    to SmallIntegers. `100 factorial` works. The bootstrap compiler writes
+    large literals too.
+  - OrderedCollection; MethodDictionary `at:put:`, growing with `become:`.
+  - Boot takes some 24 million bytecodes: 0.8 s natively, 0.9 s in the
+    browser, spread over some 50 frames.
+  - **Tests:** `TestRunner` first recompiles everything and checks it,
+    then evaluates every case twice, as compiled by `stc.py` and from its
+    source by `Compiler evaluate:` (191 cases, 382 evaluations), now with
+    LargeIntegers in both directions and the compiler itself (scanning,
+    parsing, `compile:` on both sides, a changed method seen through
+    `super`, sources kept).
+  - Found on the way: a stateful test that a second evaluation counted
+    on; SmallInteger `rem:` falling into the long division that relies on
+    it; and `stringHash` overflowing a SmallInteger.
+  - **Not yet:** Floats and Fractions; the compiler reports errors by
+    stopping the machine.
 - **M4 — graphics in Smalltalk.** Form, BitBlt (the primitive), Pen,
   Rectangle, Point, a font of our own and CharacterScanner. `vm/demo.c` goes.
 - **M5 — the Smalltalk-80 environment.** MVC: ScheduledControllers,

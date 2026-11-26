@@ -16,8 +16,12 @@ reads the layers in order into one image; an edition is the list of layers
 and the expression that starts it. Assignment is written `:=`, for the
 book's left arrow.
 
-Until M3, `tools/stc.py` compiles them. At bootstrap it evaluates only
-class definitions and `Smalltalk at: #Name put: nil` (or `put: Class new`).
+`tools/stc.py` compiles them into the first image, evaluating at
+bootstrap only class definitions and `Smalltalk at: #Name put: nil` (or
+`put: Class new`). At boot the compiler in `kernel/Compiler.st` compiles
+them all again, and must make the same methods.
+
+Sources are ASCII: the image's Strings are bytes.
 
 `kernel/` holds Object.st, Behavior.st, Magnitude.st, Collection.st,
-Methods.st and System.st, read in that order.
+Methods.st, Compiler.st and System.st, read in that order.

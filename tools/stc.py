@@ -35,6 +35,14 @@ class CompileError(Exception):
     pass
 
 
+def string_hash(data):
+    """String>>stringHash, for the bytes of a String or Symbol."""
+    h = len(data)
+    for b in data[:8]:
+        h = (h & 0x7FFFFF) * 31 + b         # stays a SmallInteger
+    return h
+
+
 def num_args(selector):
     if selector[0].isalpha() or selector[0] == "_":
         return selector.count(":")
@@ -958,9 +966,11 @@ class Builder:
 
     def literal_obj(self, kind, value):
         if kind == "number":
-            if not SMALLINT_MIN <= value <= SMALLINT_MAX:
-                raise CompileError(f"{value}: LargeIntegers are not supported yet")
-            return value
+            if SMALLINT_MIN <= value <= SMALLINT_MAX:
+                return value
+            cls = self.classes["LargeNegativeInteger" if value < 0 else "LargePositiveInteger"].obj
+            mag = abs(value)
+            return self.img.new(FMT_BYTES, cls, data=mag.to_bytes((mag.bit_length() + 7) // 8, "little"))
         if kind == "string":
             return self.string(value)
         if kind == "symbol":
@@ -1108,9 +1118,32 @@ class Builder:
             self.globals["CharacterTable"].fields[1], c[cname].obj, self.symbol(sel),
             smalltalk_assoc,
         ]
+        # every method's source, in its class's organization (see Behavior>>sources)
+        for name in self.order:
+            info = self.classes[name]
+            for table, holder in ((info.methods, info.obj), (info.class_methods, info.meta)):
+                assocs = [self.association(self.symbol(sel), self.string(src))
+                          for sel, (src, _) in table.items() if isinstance(src, str)]
+                holder.fields[4] = self.dictionary("Dictionary", assocs)
+
         if "SymbolTable" in self.globals:
-            self.globals["SymbolTable"].fields[1] = self.array(list(self.symbols.values()))
+            self.globals["SymbolTable"].fields[1] = self.symbol_table()
         return img.write(out)
+
+    def symbol_table(self):
+        """An Array of every Symbol, each placed by its stringHash, as
+        Symbol class>>intern: probes for them."""
+        syms = list(self.symbols.values())
+        cap = 256
+        while cap < 4 * len(syms):
+            cap *= 2
+        slots = [self.nil] * cap
+        for sym in syms:
+            i = string_hash(sym.data) % cap
+            while slots[i] is not self.nil:
+                i = (i + 1) % cap
+            slots[i] = sym
+        return self.array(slots)
 
     def compile(self, info, meta, src, doit=False):
         node = Parser(src).method()

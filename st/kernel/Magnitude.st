@@ -1,4 +1,7 @@
-"Magnitudes: numbers, characters, points."!
+"Magnitudes: numbers, characters, points. Integers beyond SmallInteger
+are LargePositiveIntegers and LargeNegativeIntegers: bytes of magnitude,
+least significant first. Their arithmetic is in Smalltalk, in Integer,
+which the SmallInteger methods fall back on when a primitive fails."!
 
 Object subclass: #Magnitude
 	instanceVariableNames: ''
@@ -25,6 +28,18 @@ Number subclass: #Integer
 	category: 'Numeric-Numbers'!
 
 Integer subclass: #SmallInteger
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Numeric-Numbers'!
+
+Integer variableByteSubclass: #LargePositiveInteger
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Numeric-Numbers'!
+
+LargePositiveInteger variableByteSubclass: #LargeNegativeInteger
 	instanceVariableNames: ''
 	classVariableNames: ''
 	poolDictionaries: ''
@@ -77,6 +92,11 @@ abs
 	^self < 0 ifTrue: [self negated] ifFalse: [self]!
 squared
 	^self * self!
+raisedTo: anInteger
+	| result |
+	result := 1.
+	anInteger timesRepeat: [result := result * self].
+	^result!
 rem: aNumber
 	^self - ((self quo: aNumber) * aNumber)! !
 
@@ -110,7 +130,7 @@ arithmeticFailed: selector with: aNumber
 		^self error: aNumber printString , ' is not a number, for #' , selector].
 	(selector = #/ and: [aNumber = 0]) ifTrue: [^self error: 'division by zero'].
 	^self error: self printString , ' ' , selector , ' ' , aNumber printString ,
-		' needs LargeIntegers or Fractions, which are not here yet'! !
+		' needs Fractions, which are not here yet'! !
 
 !Integer methodsFor: 'testing'!
 isInteger
@@ -152,45 +172,48 @@ hash
 !SmallInteger methodsFor: 'arithmetic'!
 + aNumber
 	<primitive: 1>
-	^self arithmeticFailed: #+ with: aNumber!
+	^super + aNumber!
 - aNumber
 	<primitive: 2>
-	^self arithmeticFailed: #- with: aNumber!
+	^super - aNumber!
 * aNumber
 	<primitive: 9>
-	^self arithmeticFailed: #* with: aNumber!
+	^super * aNumber!
 / aNumber
 	<primitive: 10>
-	^self arithmeticFailed: #/ with: aNumber!
+	^super / aNumber!
 \\ aNumber
 	<primitive: 11>
-	^self arithmeticFailed: #\\ with: aNumber!
+	^super \\ aNumber!
 // aNumber
 	<primitive: 12>
-	^self arithmeticFailed: #// with: aNumber!
+	^super // aNumber!
 quo: aNumber
 	<primitive: 13>
-	^self arithmeticFailed: #quo: with: aNumber! !
+	^super quo: aNumber!
+rem: aNumber
+	"Not Integer's long division: SmallIntegers take their digits apart with this."
+	^self - ((self quo: aNumber) * aNumber)! !
 
 !SmallInteger methodsFor: 'comparing'!
 < aNumber
 	<primitive: 3>
-	^self arithmeticFailed: #< with: aNumber!
+	^super < aNumber!
 > aNumber
 	<primitive: 4>
-	^self arithmeticFailed: #> with: aNumber!
+	^super > aNumber!
 <= aNumber
 	<primitive: 5>
-	^self arithmeticFailed: #<= with: aNumber!
+	^super <= aNumber!
 >= aNumber
 	<primitive: 6>
-	^self arithmeticFailed: #>= with: aNumber!
+	^super >= aNumber!
 = aNumber
 	<primitive: 7>
-	^false!
+	^super = aNumber!
 ~= aNumber
 	<primitive: 8>
-	^true! !
+	^(super = aNumber) not! !
 
 !SmallInteger methodsFor: 'bit manipulation'!
 bitAnd: anInteger
@@ -204,7 +227,211 @@ bitXor: anInteger
 	^self arithmeticFailed: #bitXor: with: anInteger!
 bitShift: anInteger
 	<primitive: 17>
-	^self arithmeticFailed: #bitShift: with: anInteger! !
+	^super bitShift: anInteger! !
+
+!SmallInteger methodsFor: 'digits'!
+digitAt: index
+	"The index-th byte, from the least significant, of the receiver's
+	magnitude. Negative numbers are divided towards zero, never negated:
+	the smallest SmallInteger has no positive SmallInteger to become."
+	| n |
+	self < 0 ifFalse: [^(self bitShift: (1 - index) * 8) bitAnd: 255].
+	n := self.
+	index - 1 timesRepeat: [n := n quo: 256].
+	^(n rem: 256) abs!
+digitLength
+	4 to: 1 by: -1 do: [:i | (self digitAt: i) = 0 ifFalse: [^i]].
+	^0!
+normalize
+	^self! !
+
+!Integer methodsFor: 'arithmetic'!
++ aNumber
+	aNumber isInteger ifFalse: [^self arithmeticFailed: #+ with: aNumber].
+	self negative == aNumber negative ifTrue: [^(self digitAdd: aNumber) normalize].
+	^(self digitSubtract: aNumber) normalize!
+- aNumber
+	aNumber isInteger ifFalse: [^self arithmeticFailed: #- with: aNumber].
+	self negative == aNumber negative ifTrue: [^(self digitSubtract: aNumber) normalize].
+	^(self digitAdd: aNumber) normalize!
+* aNumber
+	aNumber isInteger ifFalse: [^self arithmeticFailed: #* with: aNumber].
+	^(self digitMultiply: aNumber negative: self negative ~~ aNumber negative) normalize!
+quo: aNumber
+	^(self quoRem: aNumber) at: 1!
+rem: aNumber
+	^(self quoRem: aNumber) at: 2!
+// aNumber
+	| q |
+	q := self quo: aNumber.
+	(self negative ~~ aNumber negative and: [q * aNumber ~= self]) ifTrue: [^q - 1].
+	^q!
+\\ aNumber
+	^self - (self // aNumber * aNumber)!
+/ aNumber
+	| qr |
+	qr := self quoRem: aNumber.
+	(qr at: 2) = 0 ifTrue: [^qr at: 1].
+	^self arithmeticFailed: #/ with: aNumber!
+negated
+	^0 - self!
+bitShift: anInteger
+	| result |
+	result := self.
+	anInteger > 0
+		ifTrue: [anInteger timesRepeat: [result := result * 2]]
+		ifFalse: [anInteger negated timesRepeat: [result := result // 2]].
+	^result! !
+
+!Integer methodsFor: 'comparing'!
+< aNumber
+	aNumber isInteger ifFalse: [^self arithmeticFailed: #< with: aNumber].
+	self negative == aNumber negative ifFalse: [^self negative].
+	self negative ifTrue: [^(self digitCompare: aNumber) > 0].
+	^(self digitCompare: aNumber) < 0!
+> aNumber
+	^aNumber < self!
+<= aNumber
+	^(aNumber < self) not!
+>= aNumber
+	^(self < aNumber) not!
+= aNumber
+	aNumber isInteger ifFalse: [^false].
+	^self negative == aNumber negative and: [(self digitCompare: aNumber) = 0]! !
+
+!Integer methodsFor: 'private'!
+digitAdd: anInteger
+	"The sum of the magnitudes, with the receiver's sign."
+	| len result carry sum |
+	len := (self digitLength max: anInteger digitLength) + 1.
+	result := (self negative ifTrue: [LargeNegativeInteger] ifFalse: [LargePositiveInteger]) new: len.
+	carry := 0.
+	1 to: len do: [:i |
+		sum := (self digitAt: i) + (anInteger digitAt: i) + carry.
+		result digitAt: i put: (sum bitAnd: 255).
+		carry := sum bitShift: -8].
+	^result!
+digitSubtract: anInteger
+	"The difference of the magnitudes, the smaller from the larger, with
+	the receiver's sign if its magnitude is the larger, else the other."
+	| big small negative result borrow diff |
+	(self digitCompare: anInteger) >= 0
+		ifTrue: [big := self. small := anInteger. negative := self negative]
+		ifFalse: [big := anInteger. small := self. negative := self negative not].
+	result := (negative ifTrue: [LargeNegativeInteger] ifFalse: [LargePositiveInteger]) new: big digitLength.
+	borrow := 0.
+	1 to: big digitLength do: [:i |
+		diff := (big digitAt: i) - (small digitAt: i) - borrow.
+		diff < 0
+			ifTrue: [diff := diff + 256. borrow := 1]
+			ifFalse: [borrow := 0].
+		result digitAt: i put: diff].
+	^result!
+digitMultiply: anInteger negative: negative
+	| la lb result carry t k |
+	la := self digitLength.
+	lb := anInteger digitLength.
+	result := (negative ifTrue: [LargeNegativeInteger] ifFalse: [LargePositiveInteger]) new: la + lb.
+	1 to: la do: [:i |
+		carry := 0.
+		1 to: lb do: [:j |
+			k := i + j - 1.
+			t := (self digitAt: i) * (anInteger digitAt: j) + (result digitAt: k) + carry.
+			result digitAt: k put: (t bitAnd: 255).
+			carry := t bitShift: -8].
+		k := i + lb.
+		[carry > 0] whileTrue: [
+			t := (result digitAt: k) + carry.
+			result digitAt: k put: (t bitAnd: 255).
+			carry := t bitShift: -8.
+			k := k + 1]].
+	^result!
+digitCompare: anInteger
+	"Compare the magnitudes: -1, 0 or 1."
+	| a b |
+	(self digitLength max: anInteger digitLength) to: 1 by: -1 do: [:i |
+		a := self digitAt: i.
+		b := anInteger digitAt: i.
+		a = b ifFalse: [^a < b ifTrue: [-1] ifFalse: [1]]].
+	^0!
+quoRem: anInteger
+	"The quotient truncated towards zero, and the remainder, by long
+	division a bit at a time."
+	| a b q r |
+	anInteger isInteger ifFalse: [^self arithmeticFailed: #quo: with: anInteger].
+	anInteger = 0 ifTrue: [^self error: 'division by zero'].
+	a := self abs.
+	b := anInteger abs.
+	q := LargePositiveInteger new: a digitLength.
+	r := 0.
+	a digitLength to: 1 by: -1 do: [:i |
+		7 to: 0 by: -1 do: [:bit |
+			r := r * 2 + (((a digitAt: i) bitShift: 0 - bit) bitAnd: 1).
+			r >= b ifTrue: [
+				r := r - b.
+				q digitAt: i put: ((q digitAt: i) bitOr: (1 bitShift: bit))]]].
+	q := q normalize.
+	self negative ~~ anInteger negative ifTrue: [q := q negated].
+	self negative ifTrue: [r := r negated].
+	^Array with: q with: r! !
+
+!LargePositiveInteger class methodsFor: 'instance creation'!
+new: length
+	^self basicNew: length! !
+
+!LargePositiveInteger methodsFor: 'digits'!
+digitAt: index
+	index > self basicSize ifTrue: [^0].
+	^self basicAt: index!
+digitAt: index put: aByte
+	^self basicAt: index put: aByte!
+digitLength
+	self basicSize to: 1 by: -1 do: [:i | (self basicAt: i) = 0 ifFalse: [^i]].
+	^0!
+normalize
+	"A SmallInteger, if the receiver fits in one."
+	| len value |
+	len := self digitLength.
+	len = 0 ifTrue: [^0].
+	len > 4 ifTrue: [^self].
+	len = 4 ifTrue: [
+		(self digitAt: 4) > 64 ifTrue: [^self].
+		((self digitAt: 4) = 64 and: [self negative not or: [self digitLength > 4
+			or: [(self digitAt: 1) + (self digitAt: 2) + (self digitAt: 3) > 0]]]) ifTrue: [^self]].
+	value := 0.
+	len to: 1 by: -1 do: [:i |
+		value := self negative
+			ifTrue: [value * 256 - (self digitAt: i)]
+			ifFalse: [value * 256 + (self digitAt: i)]].
+	^value! !
+
+!LargePositiveInteger methodsFor: 'arithmetic'!
+negated
+	| result |
+	result := (self negative ifTrue: [LargePositiveInteger] ifFalse: [LargeNegativeInteger]) new: self basicSize.
+	1 to: self basicSize do: [:i | result digitAt: i put: (self digitAt: i)].
+	^result normalize!
+abs
+	^self negative ifTrue: [self negated] ifFalse: [self]! !
+
+!LargePositiveInteger methodsFor: 'testing'!
+negative
+	^false! !
+
+!LargePositiveInteger methodsFor: 'comparing'!
+hash
+	| h |
+	h := 0.
+	1 to: self digitLength do: [:i | h := (h bitAnd: 16r7FFFFF) * 31 + (self digitAt: i)].
+	^h! !
+
+!LargePositiveInteger methodsFor: 'printing'!
+printString
+	^self printString: 10! !
+
+!LargeNegativeInteger methodsFor: 'testing'!
+negative
+	^true! !
 
 !Character class methodsFor: 'instance creation'!
 value: anInteger

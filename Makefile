@@ -21,7 +21,7 @@ INTERP_SRC = vm/om.c vm/interp.c vm/image.c
 
 # The kernel's Smalltalk, in the order it is read.
 KERNEL_ST = st/kernel/Object.st st/kernel/Behavior.st st/kernel/Magnitude.st \
-            st/kernel/Collection.st st/kernel/Methods.st st/kernel/System.st
+            st/kernel/Collection.st st/kernel/Methods.st st/kernel/Compiler.st st/kernel/System.st
 
 CFLAGS        = -std=c11 -Wall -Wextra -Werror -Ivm -Ibuild -D_DEFAULT_SOURCE
 WASM_CFLAGS   = $(CFLAGS) --target=wasm32 -O2 -ffreestanding -fno-builtin -nostdlib -mbulk-memory
@@ -96,8 +96,8 @@ test: build/shot build/omtest build/balloon build/balloon-asan build/kernel.imag
 	./build/balloon-asan build/test.image
 	@echo "== same, collecting every 50 allocations and verifying the memory each time"
 	./build/balloon --gc-every 50 --gc-verify build/test.image
-	@echo "== same, in a heap of 80,000 words: collecting when full"
-	./build/balloon --stats --heap 80000 build/test.image
+	@echo "== same, in a heap of 200,000 words: collecting when full"
+	./build/balloon --stats --heap 200000 build/test.image
 	@echo "== errors stop the machine with a message"
 	@check() { printf '%s ==> x\n' "$$1" > build/error.txt; \
 	  $(PYTHON) -I tools/stc.py -o build/error.image --eval build/error.txt $(KERNEL_ST) tests/st/TestRunner.st > /dev/null || exit 1; \
@@ -107,7 +107,8 @@ test: build/shot build/omtest build/balloon build/balloon-asan build/kernel.imag
 	check '3 foo' 'Error: 3 does not understand #foo' && \
 	check '(Probe escape) value: 3' 'Error: a block cannot return' && \
 	check '3 ifTrue: [4]' 'Error: 3 is not true or false' && \
-	check '1073741823 + 1' 'needs LargeIntegers' && \
+	check '1 / 3' 'needs Fractions' && \
+	check '3 + nil' 'nil is not a number' && \
 	check '#(1 2) at: 3' 'Error: index 3 is out of bounds' && \
 	check '[:x | x] value' 'Error: a block of 1 arguments was given 0'
 	@echo "== object memory"

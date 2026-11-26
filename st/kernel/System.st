@@ -37,7 +37,16 @@ printString
 
 !System class methodsFor: 'starting'!
 startUp
-	Transcript show: 'Balloon: '; show: Smalltalk size printString; show: ' globals, 3 + 4 = ';
-		print: 3 + 4; show: ', 20 factorial needs LargeIntegers, 12 factorial = '; print: 12 factorial; cr!
+	"The compiler written in Smalltalk compiles every method again, the
+	compiler's own too, and the image runs on its methods from then on."
+	| result |
+	result := Compiler recompileAll.
+	Transcript show: 'Balloon: compiled '; print: (result at: 1); show: ' methods in Smalltalk, ';
+		show: ((result at: 2) = 0
+			ifTrue: ['each the same as the bootstrap compiler''s']
+			ifFalse: [(result at: 2) printString , ' different from the bootstrap compiler''s']); cr.
+	Transcript show: 'Balloon: '; show: (Compiler evaluate: '3 + 4') printString;
+		show: ', '; show: (Compiler evaluate: '30 factorial') printString; cr.
+	(result at: 2) = 0 ifFalse: [^self error: 'the compilers differ']!
 quit
 	<primitive: 113>! !

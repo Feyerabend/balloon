@@ -36,6 +36,12 @@ String variableByteSubclass: #Symbol
 	poolDictionaries: ''
 	category: 'Collections-Text'!
 
+SequenceableCollection subclass: #OrderedCollection
+	instanceVariableNames: 'array tally'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Collections-Sequenceable'!
+
 Collection variableSubclass: #Set
 	instanceVariableNames: 'tally'
 	classVariableNames: ''
@@ -146,6 +152,8 @@ reverseDo: aBlock
 	self size to: 1 by: -1 do: [:i | aBlock value: (self at: i)]!
 keysAndValuesDo: aBlock
 	1 to: self size do: [:i | aBlock value: i value: (self at: i)]!
+doWithIndex: aBlock
+	1 to: self size do: [:i | aBlock value: (self at: i) value: i]!
 collect: aBlock
 	| result |
 	result := self species new: self size.
@@ -249,10 +257,19 @@ at: index put: aCharacter
 			^(self at: i) value < (aString at: i) value]].
 	^self size < aString size!
 hash
+	^self stringHash!
+stringHash
+	"The hash of the characters, which Symbols keep too (their hash is
+	their identity's). tools/stc.py computes the same, to place the
+	symbols of the first image in SymbolTable."
 	| h |
 	h := self size.
-	1 to: (self size min: 8) do: [:i | h := (h * 31 + (self at: i) value) bitAnd: 16r3FFFFFF].
-	^h! !
+	1 to: (self size min: 8) do: [:i | h := (h bitAnd: 16r7FFFFF) * 31 + (self at: i) value].
+	^h!
+sameCharactersAs: aString
+	self size = aString size ifFalse: [^false].
+	1 to: self size do: [:i | (self at: i) == (aString at: i) ifFalse: [^false]].
+	^true! !
 
 !String methodsFor: 'testing'!
 isString
@@ -281,12 +298,33 @@ displayString
 
 !Symbol class methodsFor: 'instance creation'!
 intern: aString
-	| sym |
-	SymbolTable do: [:each | (each size = aString size and: [each asString = aString asString]) ifTrue: [^each]].
+	"The Symbol with the characters of aString, made if there is none.
+	SymbolTable is an Array of Symbols, placed by their stringHash."
+	| size index probe sym |
+	size := SymbolTable size.
+	index := aString stringHash \\ size + 1.
+	[(probe := SymbolTable at: index) == nil] whileFalse: [
+		(probe sameCharactersAs: aString) ifTrue: [^probe].
+		index := index \\ size + 1].
 	sym := self new: aString size.
 	1 to: aString size do: [:i | sym basicAt: i put: (aString at: i) value].
-	SymbolTable := SymbolTable copyWith: sym.
+	SymbolTable at: index put: sym.
+	self growTableIfFull.
 	^sym! !
+
+!Symbol class methodsFor: 'private'!
+growTableIfFull
+	| n bigger index |
+	n := 0.
+	SymbolTable do: [:each | each == nil ifFalse: [n := n + 1]].
+	n * 2 > SymbolTable size ifFalse: [^self].
+	bigger := Array new: SymbolTable size * 2.
+	SymbolTable do: [:each |
+		each == nil ifFalse: [
+			index := each stringHash \\ bigger size + 1.
+			[(bigger at: index) == nil] whileFalse: [index := index \\ bigger size + 1].
+			bigger at: index put: each]].
+	SymbolTable := bigger! !
 
 !Symbol methodsFor: 'comparing'!
 = anObject
@@ -326,6 +364,60 @@ displayString
 !Symbol methodsFor: 'private'!
 species
 	^String! !
+
+!OrderedCollection class methodsFor: 'instance creation'!
+new
+	^self new: 8!
+with: anObject
+	^self new add: anObject; yourself!
+new: anInteger
+	^self basicNew setArray: (Array new: anInteger)! !
+
+!OrderedCollection methodsFor: 'accessing'!
+size
+	^tally!
+at: index
+	(index < 1 or: [index > tally]) ifTrue: [^self indexError: index].
+	^array at: index!
+at: index put: anObject
+	(index < 1 or: [index > tally]) ifTrue: [^self indexError: index].
+	^array at: index put: anObject! !
+
+!OrderedCollection methodsFor: 'adding'!
+add: anObject
+	^self addLast: anObject!
+addLast: anObject
+	tally = array size ifTrue: [self grow].
+	tally := tally + 1.
+	^array at: tally put: anObject!
+addAll: aCollection
+	aCollection do: [:each | self addLast: each].
+	^aCollection! !
+
+!OrderedCollection methodsFor: 'removing'!
+removeLast
+	| last |
+	tally = 0 ifTrue: [^self error: 'this collection is empty'].
+	last := array at: tally.
+	array at: tally put: nil.
+	tally := tally - 1.
+	^last! !
+
+!OrderedCollection methodsFor: 'converting'!
+asArray
+	^array copyFrom: 1 to: tally! !
+
+!OrderedCollection methodsFor: 'private'!
+setArray: anArray
+	array := anArray.
+	tally := 0!
+grow
+	| bigger |
+	bigger := Array new: array size * 2 + 1.
+	1 to: tally do: [:i | bigger at: i put: (array at: i)].
+	array := bigger!
+species
+	^Array! !
 
 !Set class methodsFor: 'instance creation'!
 new
@@ -456,13 +548,44 @@ keys
 		(self basicAt: k) == nil ifFalse: [i := i + 1. result at: i put: (self basicAt: k)]].
 	^result! !
 
+!MethodDictionary class methodsFor: 'instance creation'!
+new: anInteger
+	^(self basicNew: anInteger) setValues: (Array new: anInteger)! !
+
+!MethodDictionary methodsFor: 'adding'!
+at: selector put: aCompiledMethod
+	| index |
+	index := self findIndex: selector.
+	(self basicAt: index) == nil
+		ifTrue: [
+			self basicAt: index put: selector.
+			values at: index put: aCompiledMethod.
+			tally := tally + 1.
+			self growIfFull]
+		ifFalse: [values at: index put: aCompiledMethod].
+	^aCompiledMethod! !
+
+!MethodDictionary methodsFor: 'enumerating'!
+keysAndValuesDo: aBlock
+	1 to: self basicSize do: [:i |
+		(self basicAt: i) == nil ifFalse: [aBlock value: (self basicAt: i) value: (values at: i)]]! !
+
 !MethodDictionary methodsFor: 'testing'!
 includesKey: selector
 	^(self basicAt: (self findIndex: selector)) notNil! !
 
 !MethodDictionary methodsFor: 'private'!
 keyOf: aSymbol
-	^aSymbol! !
+	^aSymbol!
+setValues: anArray
+	tally := 0.
+	values := anArray!
+growIfFull
+	| bigger |
+	tally * 2 > self basicSize ifFalse: [^self].
+	bigger := self species new: self basicSize * 2.
+	self keysAndValuesDo: [:selector :method | bigger at: selector put: method].
+	self become: bigger! !
 
 !SystemDictionary methodsFor: 'printing'!
 printString

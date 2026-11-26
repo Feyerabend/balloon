@@ -40,6 +40,40 @@
 (3 @ 4) + 1 ==> 4@5
 (1 @ 2) = (1 @ 2) ==> true
 
+# LargeIntegers, past SmallInteger in both directions
+1073741823 + 1 ==> 1073741824
+-1073741824 - 1 ==> -1073741825
+1073741824 - 1 ==> 1073741823
+(1073741823 + 1) class ==> LargePositiveInteger
+(1073741823 + 1 - 1) class ==> SmallInteger
+-1073741824 negated ==> 1073741824
+-1073741824 negated class ==> LargePositiveInteger
+-1073741824 abs negated class ==> SmallInteger
+20 factorial ==> 2432902008176640000
+30 factorial ==> 265252859812191058636308480000000
+30 factorial / 29 factorial ==> 30
+100 factorial printString size ==> 158
+(100 factorial // 98 factorial) ==> 9900
+12345678901234567890 \\ 1000 ==> 890
+-12345678901234567890 \\ 1000 ==> 110
+-12345678901234567890 // 1000 ==> -12345678901234568
+-12345678901234567890 rem: 1000 ==> -890
+12345678901234567890 - 12345678901234567889 ==> 1
+(2 raisedTo: 100) ==> 1267650600228229401496703205376
+1 bitShift: 64 ==> 18446744073709551616
+(1 bitShift: 64) - 1 ==> 18446744073709551615
+1000000000 * 1000000000 ==> 1000000000000000000
+1073741823 * 1073741823 < (1 bitShift: 60) ==> true
+(1 bitShift: 60) > 1073741823 ==> true
+-5 < (1 bitShift: 40) ==> true
+(1 bitShift: 40) negated < -5 ==> true
+(1 bitShift: 40) = (1 bitShift: 40) ==> true
+(1 bitShift: 40) = 3 ==> false
+3 = (1 bitShift: 40) ==> false
+(20 factorial gcd: 15 factorial) = 15 factorial ==> true
+#(100000000000000000000 -100000000000000000000) ==> (100000000000000000000 -100000000000000000000 )
+100000000000000000000 class ==> LargePositiveInteger
+
 # Characters, strings and symbols
 $a ==> $a
 $a value ==> 97
@@ -121,7 +155,7 @@ Probe fib: 20 ==> 6765
 Probe deep: 2000 ==> 2000
 SubProbe new name ==> 'two/one'
 Probe new name ==> 'one'
-Probe bump; bump; bump ==> 3
+| a | a := Probe bump. Probe bump; bump; bump. Probe bump - a ==> 4
 (Probe new contents: 42; yourself) contents ==> 42
 
 # Classes and metaclasses
@@ -162,6 +196,22 @@ Smalltalk includesKey: #Nothing ==> false
 | d | d := Dictionary new. 1 to: 20 do: [:i | d at: i put: i * i]. d size ==> 20
 | d | d := Dictionary new. d at: #x ifAbsent: ['absent'] ==> 'absent'
 | s | s := Set new. 1 to: 30 do: [:i | s add: i \\ 7]. s size ==> 7
+
+# The compiler written in Smalltalk
+Compiler evaluate: '3 + 4' ==> 7
+Compiler evaluate: '| a | a := 3. [:x | x * a] value: 5' ==> 15
+(Scanner new scan: 'a := #(1 $b) foo: 3') size ==> 9
+(Parser new parseMethod: 'at: i put: x ^x') selector ==> #at:put:
+| c m | c := Compiler new. m := c compile: 'double: x ^x * 2' in: Probe. c selector ==> #double:
+| m | m := Compiler new compile: 'double: x ^x * 2' in: Probe. m numArgs ==> 1
+Probe compile: 'triple: x ^x * 3' ==> #triple:
+Probe compile: 'triple: x ^x * 3'. Probe new triple: 14 ==> 42
+Probe compile: 'sumTo: n | s | s := 0. 1 to: n do: [:i | s := s + i]. ^s'. Probe new sumTo: 100 ==> 5050
+Probe class compile: 'answer ^42'. Probe answer ==> 42
+Probe compile: 'name ^''changed'''. SubProbe new name ==> 'two/changed'
+(Probe sourceCodeAt: #triple:) ==> 'triple: x ^x * 3'
+(Integer sourceCodeAt: #factorial) size > 0 ==> true
+Compiler evaluate: '100 factorial / 98 factorial' ==> 9900
 
 # become:
 | a b | a := Array new: 1. b := 'x'. a become: b. a ==> 'x'

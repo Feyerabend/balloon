@@ -13,9 +13,10 @@
 #include "demo.h"
 #include "kernel_image.h"
 
-/* bytecodes run per frame, at most: enough to finish the kernel's start in
- * one frame, few enough to keep the browser responsive in a long loop */
-#define FRAME_BUDGET 2000000
+/* bytecodes run per frame, at most: few enough to keep the browser
+ * responsive (some 20 ms in wasm), so that the kernel's start, which
+ * compiles every method again, takes some 50 frames */
+#define FRAME_BUDGET 500000
 
 int screen_w, screen_h;
 

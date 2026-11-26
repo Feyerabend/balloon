@@ -146,7 +146,11 @@ static int write_screen(const char *path)
     for (int i = 1; i <= 20; i++) vm_event(EV_MOUSE_MOVE, 170 - i * 4, 72 + i * 3, 0);
     vm_event(EV_MOUSE_UP, BUTTON_RED, 0, 0);
     if (!vm_frame(0)) { fprintf(stderr, "FAIL: the screen did not change\n"); return 0; }
-    if (interp_state() != RUN_FINISHED) { fprintf(stderr, "FAIL: the kernel did not finish its start in a frame\n"); return 0; }
+    /* the kernel's start (it compiles every method again) takes some frames */
+    int frames = 1;
+    while (interp_state() == RUN_RUNNING && frames < 1000) { vm_frame(0); frames++; }
+    if (interp_state() != RUN_FINISHED) { fprintf(stderr, "FAIL: the kernel did not finish its start\n"); return 0; }
+    printf("ok: the kernel started in %d frames\n", frames);
 
     const uint32_t *px = vm_present();
     FILE *f = fopen(path, "wb");

@@ -74,6 +74,66 @@ inheritsFrom: aClass
 		c := c superclass].
 	^false! !
 
+!Behavior methodsFor: 'methods'!
+compiledMethodAt: aSymbol
+	^methodDict at: aSymbol ifAbsent: [nil]!
+addSelector: aSymbol withMethod: aCompiledMethod
+	methodDict at: aSymbol put: aCompiledMethod.
+	self flushCache!
+compile: source
+	"Compile source, a method, install it and keep its source. Answer its selector."
+	| compiler method |
+	compiler := Compiler new.
+	method := compiler compile: source in: self.
+	self addSelector: compiler selector withMethod: method.
+	self sources at: compiler selector put: source.
+	^compiler selector!
+sourceCodeAt: aSymbol
+	^self sources at: aSymbol ifAbsent: [nil]!
+sources
+	"Until there is a sources file, each class keeps its methods' source
+	in a Dictionary, in the slot the book gives to its organization."
+	^self subclassResponsibility!
+flushCache
+	<primitive: 89>! !
+
+!Behavior methodsFor: 'variables'!
+allInstVarNames
+	^self subclassResponsibility!
+classVariableAssociationAt: aString
+	^self subclassResponsibility! !
+
+!ClassDescription methodsFor: 'variables'!
+allInstVarNames
+	superclass == nil ifTrue: [^instanceVariables].
+	^superclass allInstVarNames , instanceVariables!
+sources
+	organization == nil ifTrue: [organization := Dictionary new].
+	^organization! !
+
+!Class methodsFor: 'variables'!
+classVariableAssociationAt: aString
+	| c assoc |
+	c := self.
+	[c == nil] whileFalse: [
+		c classPool == nil ifFalse: [
+			assoc := c classPool associationAt: aString asSymbol.
+			assoc == nil ifFalse: [^assoc]].
+		c := c superclass].
+	^nil!
+theNonMetaClass
+	^self!
+isMeta
+	^false! !
+
+!Metaclass methodsFor: 'variables'!
+classVariableAssociationAt: aString
+	^thisClass classVariableAssociationAt: aString!
+theNonMetaClass
+	^thisClass!
+isMeta
+	^true! !
+
 !Behavior methodsFor: 'printing'!
 printString
 	^self name! !

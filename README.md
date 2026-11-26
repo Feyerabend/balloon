@@ -22,15 +22,17 @@ images, fonts or artwork.
 
 ## Status
 
-M2: Smalltalk runs. The Blue Book's bytecode interpreter runs a first
-image built from `st/kernel` (about 310 methods, from Object to Dictionary)
-by a bootstrap compiler, natively and in the browser, where the Transcript
-goes to the console. Below it: the object memory, with the book's object
-table and 32-bit pointers, a mark-compact collector and `become:`; BitBlt
-with all sixteen rules; and the Display, which still shows a placeholder
-desktop until Smalltalk draws on it (M4). Next is the compiler written in
-Smalltalk. See [PLAN.md](PLAN.md) for
-the way from here to the `smalltalk` and `star` editions.
+M3: Smalltalk compiles itself. A first image, built from `st/kernel` by a
+bootstrap compiler in Python, holds a compiler written in Smalltalk; at
+boot it compiles all of the image's methods again, itself included, checks
+that every one is the same as the bootstrap compiler's, byte for byte, and
+the image runs on them from then on. Integers go past SmallInteger into
+LargeIntegers (`100 factorial`). It runs natively and in the browser,
+where the Transcript goes to the console. Below: the Blue Book's bytecode
+interpreter; the object memory, with the book's object table and 32-bit
+pointers, a mark-compact collector and `become:`; BitBlt with all sixteen
+rules; and the Display, which still shows a placeholder desktop until
+Smalltalk draws on it (M4).
 
 ![M0: a gray desktop and a window, drawn with BitBlt](docs/m0.png)
 

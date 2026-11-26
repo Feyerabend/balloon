@@ -20,21 +20,36 @@ Probe subclass: #SubProbe
 
 !TestRunner class methodsFor: 'running'!
 run: aClass
-	"Evaluate every case of aClass, compare the printString of its value
-	with the one expected, and report."
-	| cases failures result |
+	"Compile every method of the image again with the compiler written in
+	Smalltalk, and check it against the bootstrap compiler's. Then
+	evaluate every case of aClass twice, as compiled by the bootstrap
+	compiler and from its source by Compiler evaluate:, and compare the
+	printString of each value with the one expected."
+	| recompiled cases failures |
+	recompiled := Compiler recompileAll.
+	(recompiled at: 2) = 0 ifFalse: [
+		Transcript show: 'FAIL: '; print: (recompiled at: 2); show: ' methods differ'; cr.
+		^self halt].
+	Transcript show: 'ok: '; print: (recompiled at: 1);
+		show: ' methods compiled in Smalltalk, each the same as the bootstrap compiler''s'; cr.
 	cases := aClass cases.
 	failures := 0.
 	cases do: [:c |
-		result := (aClass perform: (c at: 1)) printString.
-		result = (c at: 2) ifFalse: [
-			failures := failures + 1.
-			Transcript show: 'FAIL: '; show: (c at: 3); show: ' ==> '; show: result;
-				show: ', expected '; show: (c at: 2); cr]].
+		failures := failures
+			+ (self check: (aClass perform: (c at: 1)) source: (c at: 3) expected: (c at: 2) how: 'bootstrap')
+			+ (self check: (Compiler evaluate: (c at: 3)) source: (c at: 3) expected: (c at: 2) how: 'evaluate:')].
 	failures = 0 ifFalse: [
-		Transcript show: 'FAIL: '; print: failures; show: ' of '; print: cases size; show: ' expressions'; cr.
+		Transcript show: 'FAIL: '; print: failures; show: ' of '; print: cases size * 2; show: ' evaluations'; cr.
 		^self halt].
-	Transcript show: 'ok: '; print: cases size; show: ' expressions evaluated and checked'; cr! !
+	Transcript show: 'ok: '; print: cases size;
+		show: ' expressions evaluated and checked, compiled by each compiler'; cr!
+check: value source: source expected: expected how: how
+	| result |
+	result := value printString.
+	result = expected ifTrue: [^0].
+	Transcript show: 'FAIL ('; show: how; show: '): '; show: source; show: ' ==> '; show: result;
+		show: ', expected '; show: expected; cr.
+	^1! !
 
 !Probe class methodsFor: 'examples'!
 find: anObject in: aCollection
