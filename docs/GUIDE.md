@@ -78,11 +78,24 @@ do it, or print it:
 ```smalltalk
 3 + 4
 100 factorial
+(1/3) + (1/6)
+2 sqrt
 #(3 1 2) asSortedArray
 'hello' asUppercase reversed
 Transcript show: 'Hello from Balloon'; cr
 (3 @ 4) inspect
 ```
+
+## Numbers
+
+Integers have no limit: `100 factorial` is exact. A division that does
+not come out even gives a **Fraction**, `(1/3)`, kept reduced, and
+Fractions add, compare and print exactly. A number with a point is a
+**Float**, a 64-bit double: `0.1 + 0.2`, `2 sqrt`, `1.5e3`, `Float pi`.
+Numbers of different kinds meet as Smalltalk-80 has them meet: the less
+general one is made like the other (Integer, then Fraction, then Float),
+so `(1/2) + 0.25` is `0.75`. A Float prints as the shortest decimal that
+reads back as the same Float.
 
 ## Changing the system: the Browser
 
@@ -168,7 +181,6 @@ next start a fresh one.
   several sizes and faces.
 - No files: no file list, file in or file out, no sources and changes
   files. The sources are in the image.
-- No Fractions or Floats yet.
 - New windows open where Balloon places them; Smalltalk-80 had you draw
   each one's frame.
 - [docs/HISTORY.md](HISTORY.md) sets out the rest, part by part.

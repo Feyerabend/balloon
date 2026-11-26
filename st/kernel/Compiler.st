@@ -177,7 +177,7 @@ scanIdentifier
 	position := j.
 	^Token kind: #ident value: (source copyFrom: start to: j - 1) start: start stop: position!
 scanNumber
-	| start value radix negative c |
+	| start value radix negative c exponent k e |
 	start := position.
 	value := 0.
 	[(c := self charAt: position) ~~ nil and: [c isDigit]] whileTrue: [
@@ -196,7 +196,26 @@ scanNumber
 			negative ifTrue: [value := value negated]]
 		ifFalse: [
 			((self charAt: position) == $. and: [(c := self charAt: position + 1) ~~ nil and: [c isDigit]])
-				ifTrue: [^self error: 'Floats are not supported yet']].
+				ifTrue: [
+					"a Float: digits, a point, digits, and perhaps e and an exponent"
+					exponent := 0.
+					position := position + 1.
+					[(c := self charAt: position) ~~ nil and: [c isDigit]] whileTrue: [
+						value := value * 10 + c digitValue.
+						exponent := exponent - 1.
+						position := position + 1].
+					(self charAt: position) == $e ifTrue: [
+						k := position + 1.
+						negative := (self charAt: k) == $-.
+						negative ifTrue: [k := k + 1].
+						((c := self charAt: k) ~~ nil and: [c isDigit]) ifTrue: [
+							e := 0.
+							position := k.
+							[(c := self charAt: position) ~~ nil and: [c isDigit]] whileTrue: [
+								e := e * 10 + c digitValue.
+								position := position + 1].
+							exponent := exponent + (negative ifTrue: [e negated] ifFalse: [e])]].
+					value := Float mantissa: value tenToThe: exponent]].
 	^Token kind: #number value: value start: start stop: position!
 scanString
 	| start string j close |
@@ -854,7 +873,7 @@ literal: kind value: anObject shared: shared
 	^literals size - 1!
 pushLiteral: kind value: anObject
 	| k |
-	(kind == #number and: [anObject >= -1 and: [anObject <= 2]]) ifTrue: [
+	(kind == #number and: [anObject isInteger and: [anObject >= -1 and: [anObject <= 2]]]) ifTrue: [
 		^self emit: (anObject >= 0 ifTrue: [117 + anObject] ifFalse: [116]) delta: 1].
 	(#(#true #false #nil) includes: kind) ifTrue: [^self pushVariable: kind asString].
 	k := self literal: kind

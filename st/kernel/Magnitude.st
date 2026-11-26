@@ -1,7 +1,13 @@
 "Magnitudes: numbers, characters, points. Integers beyond SmallInteger
 are LargePositiveIntegers and LargeNegativeIntegers: bytes of magnitude,
 least significant first. Their arithmetic is in Smalltalk, in Integer,
-which the SmallInteger methods fall back on when a primitive fails."!
+which the SmallInteger methods fall back on when a primitive fails.
+
+Numbers of different kinds meet as the Blue Book has them meet: each kind
+has a generality (SmallInteger 20, LargeInteger 40, Fraction 60, Float
+80), and an operation that fails on a number of another kind is tried
+again with the less general one coerced to the kind of the other
+(retry:coercing:). Fractions and Floats are in Numbers.st."!
 
 Object subclass: #Magnitude
 	instanceVariableNames: ''
@@ -93,12 +99,73 @@ abs
 squared
 	^self * self!
 raisedTo: anInteger
-	| result |
+	"By squaring: 2 raisedTo: 1000 takes ten multiplications, not a thousand."
+	| result base n |
+	anInteger isInteger ifFalse: [^self error: 'raisedTo: takes an Integer'].
+	anInteger < 0 ifTrue: [^(self raisedTo: anInteger negated) reciprocal].
 	result := 1.
-	anInteger timesRepeat: [result := result * self].
+	base := self.
+	n := anInteger.
+	[n > 0] whileTrue: [
+		n odd ifTrue: [result := result * base].
+		n := n // 2.
+		n > 0 ifTrue: [base := base * base]].
 	^result!
+reciprocal
+	^1 / self!
+// aNumber
+	"The quotient, rounded towards negative infinity."
+	^(self / aNumber) floor!
+\\ aNumber
+	"The remainder of //: of the sign of aNumber."
+	^self - (self // aNumber * aNumber)!
+quo: aNumber
+	"The quotient, truncated towards zero."
+	^(self / aNumber) truncated!
 rem: aNumber
-	^self - ((self quo: aNumber) * aNumber)! !
+	^self - ((self quo: aNumber) * aNumber)!
+sqrt
+	^self asFloat sqrt! !
+
+!Number methodsFor: 'truncation and round off'!
+truncated
+	^self subclassResponsibility!
+floor
+	| t |
+	t := self truncated.
+	(self < 0 and: [t ~= self]) ifTrue: [^t - 1].
+	^t!
+ceiling
+	| t |
+	t := self truncated.
+	(self > 0 and: [t ~= self]) ifTrue: [^t + 1].
+	^t!
+rounded
+	"The nearest Integer; halves away from zero."
+	^(self + (self < 0 ifTrue: [-1 / 2] ifFalse: [1 / 2])) truncated!
+asInteger
+	^self truncated! !
+
+!Number methodsFor: 'coercing'!
+generality
+	"How far the receiver's kind is from SmallInteger's, for retry:coercing:."
+	^self subclassResponsibility!
+coerce: aNumber
+	"aNumber, of a kind less general than the receiver's, as one of its kind."
+	^self subclassResponsibility!
+retry: selector coercing: aNumber
+	"The operation selector, which failed on the receiver and aNumber for
+	their being of different kinds, on the two of the same kind: the more
+	general of the two."
+	aNumber isNumber ifFalse: [
+		selector == #= ifTrue: [^false].
+		selector == #~= ifTrue: [^true].
+		^self error: aNumber printString , ' is not a number, for #' , selector].
+	self generality > aNumber generality
+		ifTrue: [^self perform: selector with: (self coerce: aNumber)].
+	self generality < aNumber generality
+		ifTrue: [^(aNumber coerce: self) perform: selector with: aNumber].
+	^self error: 'cannot ' , selector , ' ' , self printString , ' and ' , aNumber printString! !
 
 !Number methodsFor: 'intervals'!
 to: stop do: aBlock
@@ -128,13 +195,81 @@ timesRepeat: aBlock
 arithmeticFailed: selector with: aNumber
 	aNumber isNumber ifFalse: [
 		^self error: aNumber printString , ' is not a number, for #' , selector].
-	(selector = #/ and: [aNumber = 0]) ifTrue: [^self error: 'division by zero'].
 	^self error: self printString , ' ' , selector , ' ' , aNumber printString ,
-		' needs Fractions, which are not here yet'! !
+		' needs Integers'! !
 
 !Integer methodsFor: 'testing'!
 isInteger
+	^true!
+isRational
 	^true! !
+
+!Integer methodsFor: 'accessing'!
+numerator
+	^self!
+denominator
+	^1! !
+
+!Integer methodsFor: 'truncation and round off'!
+truncated
+	^self!
+floor
+	^self!
+ceiling
+	^self!
+rounded
+	^self! !
+
+!Integer methodsFor: 'coercing'!
+coerce: aNumber
+	^aNumber!
+asFloat
+	"The Float nearest the receiver."
+	self negative ifTrue: [^self negated asFloat negated].
+	^self asFloatTimesTwoPower: 0 sticky: false! !
+
+!Integer methodsFor: 'arithmetic'!
+integerSqrt
+	"The largest Integer whose square is no more than the receiver, by
+	Newton's method from above."
+	| x y |
+	self < 0 ifTrue: [^self error: 'the square root of a negative number'].
+	self = 0 ifTrue: [^0].
+	x := 1 bitShift: self highBit + 1 // 2.
+	[y := x + (self // x) // 2. y >= x] whileFalse: [x := y].
+	^x! !
+
+!Integer methodsFor: 'private'!
+highBit
+	"The position of the highest bit of the magnitude that is 1, from 1;
+	0 for 0."
+	| len top bit |
+	len := self digitLength.
+	len = 0 ifTrue: [^0].
+	top := self digitAt: len.
+	bit := 0.
+	[top > 0] whileTrue: [top := top bitShift: -1. bit := bit + 1].
+	^len - 1 * 8 + bit!
+exactFloat
+	"The receiver, positive and of no more than 53 bits, as a Float: each
+	step is exact."
+	| f |
+	f := 0.0.
+	self digitLength to: 1 by: -1 do: [:i | f := f * 256.0 + (self digitAt: i)].
+	^f!
+asFloatTimesTwoPower: exponent sticky: sticky
+	"The Float nearest the receiver, positive, times 2 to the exponent;
+	sticky says whether something less than the receiver's last bit was
+	left out of it. Rounded to the 53 bits a Float holds, halves to even."
+	| bits shift top rest half |
+	bits := self highBit.
+	bits <= 53 ifTrue: [^self exactFloat timesTwoPower: exponent].
+	shift := bits - 53.
+	top := self bitShift: shift negated.
+	rest := self - (top bitShift: shift).
+	half := 1 bitShift: shift - 1.
+	(rest > half or: [rest = half and: [sticky or: [top odd]]]) ifTrue: [top := top + 1].
+	^top exactFloat timesTwoPower: exponent + shift! !
 
 !Integer methodsFor: 'arithmetic'!
 factorial
@@ -168,6 +303,13 @@ printString: base
 !Integer methodsFor: 'comparing'!
 hash
 	^self! !
+
+!SmallInteger methodsFor: 'coercing'!
+generality
+	^20!
+asFloat
+	<primitive: 40>
+	^super asFloat! !
 
 !SmallInteger methodsFor: 'arithmetic'!
 + aNumber
@@ -247,45 +389,47 @@ normalize
 
 !Integer methodsFor: 'arithmetic'!
 + aNumber
-	aNumber isInteger ifFalse: [^self arithmeticFailed: #+ with: aNumber].
+	aNumber isInteger ifFalse: [^self retry: #+ coercing: aNumber].
 	self negative == aNumber negative ifTrue: [^(self digitAdd: aNumber) normalize].
 	^(self digitSubtract: aNumber) normalize!
 - aNumber
-	aNumber isInteger ifFalse: [^self arithmeticFailed: #- with: aNumber].
+	aNumber isInteger ifFalse: [^self retry: #- coercing: aNumber].
 	self negative == aNumber negative ifTrue: [^(self digitSubtract: aNumber) normalize].
 	^(self digitAdd: aNumber) normalize!
 * aNumber
-	aNumber isInteger ifFalse: [^self arithmeticFailed: #* with: aNumber].
+	aNumber isInteger ifFalse: [^self retry: #* coercing: aNumber].
 	^(self digitMultiply: aNumber negative: self negative ~~ aNumber negative) normalize!
 quo: aNumber
+	aNumber isInteger ifFalse: [^super quo: aNumber].
 	^(self quoRem: aNumber) at: 1!
 rem: aNumber
+	aNumber isInteger ifFalse: [^super rem: aNumber].
 	^(self quoRem: aNumber) at: 2!
 // aNumber
 	| q |
+	aNumber isInteger ifFalse: [^super // aNumber].
 	q := self quo: aNumber.
 	(self negative ~~ aNumber negative and: [q * aNumber ~= self]) ifTrue: [^q - 1].
 	^q!
 \\ aNumber
 	^self - (self // aNumber * aNumber)!
 / aNumber
+	"An Integer if aNumber divides the receiver, else a Fraction."
 	| qr |
+	aNumber isInteger ifFalse: [^self retry: #/ coercing: aNumber].
+	aNumber = 0 ifTrue: [^self error: 'division by zero'].
 	qr := self quoRem: aNumber.
 	(qr at: 2) = 0 ifTrue: [^qr at: 1].
-	^self arithmeticFailed: #/ with: aNumber!
+	^(Fraction numerator: self denominator: aNumber) reduced!
 negated
 	^0 - self!
 bitShift: anInteger
-	| result |
-	result := self.
-	anInteger > 0
-		ifTrue: [anInteger timesRepeat: [result := result * 2]]
-		ifFalse: [anInteger negated timesRepeat: [result := result // 2]].
-	^result! !
+	anInteger > 0 ifTrue: [^self * (2 raisedTo: anInteger)].
+	^self // (2 raisedTo: anInteger negated)! !
 
 !Integer methodsFor: 'comparing'!
 < aNumber
-	aNumber isInteger ifFalse: [^self arithmeticFailed: #< with: aNumber].
+	aNumber isInteger ifFalse: [^self retry: #< coercing: aNumber].
 	self negative == aNumber negative ifFalse: [^self negative].
 	self negative ifTrue: [^(self digitCompare: aNumber) > 0].
 	^(self digitCompare: aNumber) < 0!
@@ -296,7 +440,8 @@ bitShift: anInteger
 >= aNumber
 	^(self < aNumber) not!
 = aNumber
-	aNumber isInteger ifFalse: [^false].
+	aNumber isNumber ifFalse: [^false].
+	aNumber isInteger ifFalse: [^self retry: #= coercing: aNumber].
 	^self negative == aNumber negative and: [(self digitCompare: aNumber) = 0]! !
 
 !Integer methodsFor: 'private'!
@@ -413,6 +558,10 @@ negated
 	^result normalize!
 abs
 	^self negative ifTrue: [self negated] ifFalse: [self]! !
+
+!LargePositiveInteger methodsFor: 'coercing'!
+generality
+	^40! !
 
 !LargePositiveInteger methodsFor: 'testing'!
 negative

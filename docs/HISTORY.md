@@ -101,6 +101,7 @@ The analogy, as in Lantern:
 |---|---|---|---|
 | Pointer size | 16 bits | 32 bits | the book's 15 bits of object index allow 32,768 objects at most, however much memory the machine has; an environment with a Star desktop and a few documents open would run out |
 | SmallInteger | 15 bits, −16384…16383, tagged by the low bit | 31 bits, tagged by the low bit | the same idea, with room for ordinary counts and sizes |
+| Float | 32 bits, two words, Xerox's own format on the Alto | 64 bits, an IEEE double in four words; the Blue Book's primitives 40–54; reading and printing exact, in Smalltalk with LargeIntegers | today's machines have doubles in hardware, and 0.1 + 0.2 should print as it does everywhere else |
 | Heap | up to 1M words in 16 segments of 64K words | one contiguous heap in wasm memory | segments were the Alto's addressing; wasm has a flat memory |
 | Object table | yes: every pointer is an index into a table of entries (count, odd, pointer, free, segment, location) | **yes**, the same table: flags, a mark bit in place of the count, and one 32-bit address | `become:` is two swapped entries, as Smalltalk-80 expects when a collection grows; compaction moves objects without touching a single pointer; and pointers are indices, so a snapshot is a copy (as in Lantern) |
 

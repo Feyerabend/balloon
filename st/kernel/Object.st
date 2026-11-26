@@ -76,6 +76,12 @@ isNumber
 	^false!
 isInteger
 	^false!
+isRational
+	^false!
+isFraction
+	^false!
+isFloat
+	^false!
 isCharacter
 	^false!
 isArray

@@ -186,7 +186,19 @@ def lex(src):
             else:
                 value = int(src[i:j])
                 if j + 1 < n and src[j] == "." and src[j + 1].isdigit():
-                    raise CompileError("Floats are not supported yet")
+                    # a Float: digits, a point, digits, and perhaps e and an exponent
+                    j += 1
+                    while j < n and src[j].isdigit():
+                        j += 1
+                    if j < n and src[j] == "e":
+                        k = j + 1 + (src[j + 1:j + 2] == "-")
+                        if k < n and src[k].isdigit():
+                            j = k
+                            while j < n and src[j].isdigit():
+                                j += 1
+                    toks.append(Token("float", float(src[i:j]), start, j))
+                    i = j
+                    continue
             toks.append(Token("number", value, start, j))
             i = j
         elif c == "'":
@@ -403,12 +415,13 @@ class Parser:
         if t.kind == "ident":
             self.take()
             return Node("var", name=t.value)
-        if t.kind in ("number", "string", "char", "symbol"):
+        if t.kind in ("number", "float", "string", "char", "symbol"):
             self.take()
             return Node("literal", value=(t.kind, t.value))
-        if t.kind == "binary" and t.value == "-" and self.peek(1).kind == "number" and self.peek(1).start == t.end:
+        if t.kind == "binary" and t.value == "-" and self.peek(1).kind in ("number", "float") and self.peek(1).start == t.end:
             self.take()
-            return Node("literal", value=("number", -self.take().value))
+            n = self.take()
+            return Node("literal", value=(n.kind, -n.value))
         if t.kind == "#(":
             self.take()
             return Node("literal", value=("array", self.literal_array()))
@@ -427,10 +440,11 @@ class Parser:
             t = self.take()
             if t.kind == ")":
                 return tuple(items)
-            if t.kind in ("number", "string", "char", "symbol"):
+            if t.kind in ("number", "float", "string", "char", "symbol"):
                 items.append((t.kind, t.value))
-            elif t.kind == "binary" and t.value == "-" and self.peek().kind == "number" and self.peek().start == t.end:
-                items.append(("number", -self.take().value))
+            elif t.kind == "binary" and t.value == "-" and self.peek().kind in ("number", "float") and self.peek().start == t.end:
+                n = self.take()
+                items.append((n.kind, -n.value))
             elif t.kind in ("#(", "("):
                 items.append(("array", self.literal_array()))
             elif t.kind == "ident" and t.value in ("true", "false", "nil"):
@@ -977,6 +991,9 @@ class Builder:
             cls = self.classes["LargeNegativeInteger" if value < 0 else "LargePositiveInteger"].obj
             mag = abs(value)
             return self.img.new(FMT_BYTES, cls, data=mag.to_bytes((mag.bit_length() + 7) // 8, "little"))
+        if kind == "float":
+            words = struct.unpack("<4H", struct.pack("<d", value))
+            return self.img.new(FMT_WORDS, self.classes["Float"].obj, list(words))
         if kind == "string":
             return self.string(value)
         if kind == "symbol":
@@ -1132,7 +1149,7 @@ class Builder:
             c["Symbol"].obj, self.symbol("doesNotUnderstand:"), self.symbol("cannotReturn:"),
             self.symbol("mustBeBoolean"), self.array([self.symbol(s) for s in SPECIAL_SELECTORS]),
             self.globals["CharacterTable"].fields[1], c[cname].obj, self.symbol(sel),
-            smalltalk_assoc, c["Point"].obj, self.globals["Processor"],
+            smalltalk_assoc, c["Point"].obj, self.globals["Processor"], c["Float"].obj,
         ]
         # every method's source and protocol, in its class's organization
         # (a ClassOrganizer, see ClassDescription>>organization)

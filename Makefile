@@ -21,7 +21,7 @@ INTERP_SRC = vm/om.c vm/interp.c vm/image.c vm/snapshot.c vm/bitblt.c vm/screen.
 
 # The image's Smalltalk, in the order it is read: the kernel, graphics (with
 # the font, made from fonts/abc80.txt by tools/mkfont.py), then MVC.
-KERNEL_ST = st/kernel/Object.st st/kernel/Behavior.st st/kernel/Magnitude.st \
+KERNEL_ST = st/kernel/Object.st st/kernel/Behavior.st st/kernel/Magnitude.st st/kernel/Numbers.st \
             st/kernel/Collection.st st/kernel/Methods.st st/kernel/Processes.st st/kernel/Compiler.st st/kernel/System.st \
             st/graphics/Graphics.st build/Font.st st/mvc/MVC.st st/mvc/Tools.st
 
@@ -135,7 +135,8 @@ test: build/shot build/omtest build/balloon build/balloon-asan build/kernel.imag
 	check '3 foo' 'Error: 3 does not understand #foo' && \
 	check '(Probe escape) value: 3' 'Error: a block cannot return' && \
 	check '3 ifTrue: [4]' 'Error: 3 is not true or false' && \
-	check '1 / 3' 'needs Fractions' && \
+	check '1 / 0' 'Error: division by zero' && \
+	check '1.5 / 0' 'Error: division by zero' && \
 	check '3 + nil' 'nil is not a number' && \
 	check '#(1 2) at: 3' 'Error: index 3 is out of bounds' && \
 	check '[:x | x] value' 'Error: a block of 1 arguments was given 0' && \

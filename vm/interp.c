@@ -302,6 +302,85 @@ static int prim_integer(int prim)
     return succeed(1, INT((int32_t)r));
 }
 
+/* Floats (primitives 40 to 54, as the Blue Book numbers them): a Float is
+ * an object of four 16-bit words holding an IEEE double, least significant
+ * word first. The primitives take a SmallInteger argument as a Float too;
+ * anything else fails, and Smalltalk coerces it (Number>>retry:coercing:). */
+static int float_of(oop_t o, double *d)
+{
+    if (om_is_int(o)) { *d = (double)VALUE(o); return 1; }
+    if (class_of(o) != specials[SO_CLASS_FLOAT] || om_format(o) != FMT_WORDS || om_word_count(o) != 4) return 0;
+    __builtin_memcpy(d, om_words(o), 8);
+    return 1;
+}
+
+static int push_float(int argc, double d)
+{
+    oop_t f = om_alloc(specials[SO_CLASS_FLOAT], FMT_WORDS, 4);
+    if (!f) return 0;
+    __builtin_memcpy(om_words(f), &d, 8);
+    return succeed(argc, f);
+}
+
+static uint64_t bits_of(double d) { uint64_t b; __builtin_memcpy(&b, &d, 8); return b; }
+static double of_bits(uint64_t b) { double d; __builtin_memcpy(&d, &b, 8); return d; }
+
+/* 2 to the n, for n from -1022 to 1023 */
+static double two_to(int n) { return of_bits((uint64_t)(n + 1023) << 52); }
+
+static double times_two_power(double d, int32_t n)
+{
+    while (n > 1023)  { d *= two_to(1023);  n -= 1023; if (n > 4000) n = 4000; }
+    while (n < -1022) { d *= two_to(-1022); n += 1022; if (n < -4000) n = -4000; }
+    return d * two_to(n);
+}
+
+/* The exponent e of d, with 1 <= |d| / 2^e < 2; 0 for 0, infinities and NaNs. */
+static int32_t exponent_of(double d)
+{
+    if (d == 0 || d != d || d - d != 0) return 0;
+    int32_t e = (int32_t)((bits_of(d) >> 52) & 0x7FF);
+    if (e) return e - 1023;
+    int32_t k = -1022;                       /* subnormal */
+    if (d < 0) d = -d;
+    while (d < two_to(-1022)) { d *= 2; k--; }
+    return k;
+}
+
+static int prim_float(int prim, int argc)
+{
+    double x, y;
+    if (prim == 40) {
+        if (argc != 0 || !om_is_int(peek(0))) return 0;
+        return push_float(0, (double)VALUE(peek(0)));
+    }
+    if (om_is_int(peek(argc)) || !float_of(peek(argc), &x)) return 0;
+    if (prim <= 50 || prim == 54) {
+        if (argc != 1 || !float_of(peek(0), &y)) return 0;
+    } else if (argc != 0) return 0;
+    switch (prim) {
+    case 41: return push_float(1, x + y);
+    case 42: return push_float(1, x - y);
+    case 43: return succeed(1, x <  y ? TRUE_OOP : FALSE_OOP);
+    case 44: return succeed(1, x >  y ? TRUE_OOP : FALSE_OOP);
+    case 45: return succeed(1, x <= y ? TRUE_OOP : FALSE_OOP);
+    case 46: return succeed(1, x >= y ? TRUE_OOP : FALSE_OOP);
+    case 47: return succeed(1, x == y ? TRUE_OOP : FALSE_OOP);
+    case 48: return succeed(1, x != y ? TRUE_OOP : FALSE_OOP);
+    case 49: return push_float(1, x * y);
+    case 50: if (y == 0) return 0; return push_float(1, x / y);
+    case 51: {   /* truncated, if it is a SmallInteger */
+        double t = __builtin_trunc(x);
+        if (!(t >= -1073741824.0 && t <= 1073741823.0)) return 0;
+        return succeed(0, INT((int32_t)t));
+    }
+    case 52: if (x - x != 0) return 0; return push_float(0, x - __builtin_trunc(x));
+    case 53: return succeed(0, INT(exponent_of(x)));
+    case 54: if (!om_is_int(peek(0))) return 0; return push_float(1, times_two_power(x, VALUE(peek(0))));
+    }
+    return 0;
+}
+
 /* The indexable part of an object: its kind, where it starts, and how long. */
 static int indexable(oop_t o, int *kind, uint32_t *fixed, uint32_t *count)
 {
@@ -836,6 +915,9 @@ static int primitive(int prim, int argc)
     case 1: case 2: case 3: case 4: case 5: case 6: case 7: case 8: case 9:
     case 10: case 11: case 12: case 13: case 14: case 15: case 16: case 17:
         return argc == 1 && prim_integer(prim);
+    case 40: case 41: case 42: case 43: case 44: case 45: case 46: case 47: case 48:
+    case 49: case 50: case 51: case 52: case 53: case 54:
+        return prim_float(prim, argc);
     case 60: return argc == 1 && prim_at(0);
     case 61: return argc == 2 && prim_at_put(0);
     case 62: return argc == 0 && prim_size();

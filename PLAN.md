@@ -437,6 +437,18 @@ the inspector, and a Star document can be opened in a Smalltalk browser.
   Swedish: its @ [ \ ] ^ ` { | } ~ and $ are É Ä Ö Å Ü é ä ö å ü and ¤,
   so those eleven are Lantern's. Found on the way: the test of a damaged
   snapshot wrote an X where there was one already; it flips the byte now.
+- **Fractions and Floats.** The Blue Book's generalities and
+  `retry:coercing:`: SmallInteger 20, LargeInteger 40, Fraction 60, Float
+  80, the less general made like the more. Integer>>/ answers a reduced
+  Fraction when it is not exact. Float is an IEEE double in four words,
+  with the primitives 40–54 (SmallInteger arguments taken as they are);
+  literals (`3.5`, `1.5e3`, `2.5e-7`) in both compilers, read as the
+  nearest Float exactly (with LargeIntegers in Smalltalk, `float()` in
+  stc, the same bits); printing the shortest decimal that reads back
+  (Steele and White, free-format); `sqrt` correctly rounded, by the
+  integer root of the mantissa. `raisedTo:` squares, so `bitShift:` on
+  LargeIntegers is one multiplication. **Tests:** 60 expressions more,
+  and `1 / 0`, `1.5 / 0` stop with division by zero.
 - **S1 — the Star desktop.** Icons for documents, folders and the
   wastebasket; the generic keys Move, Copy, Delete, Props, Again, Undo
   (on function keys); property sheets. **The `star` edition.**
