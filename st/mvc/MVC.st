@@ -14,13 +14,13 @@ Object subclass: #StringHolder
 	category: 'Interface-Support'!
 
 Object subclass: #View
-	instanceVariableNames: 'model controller superView subViews frame'
+	instanceVariableNames: 'model controller superView subViews frame fraction'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'Interface-Framework'!
 
 View subclass: #StandardSystemView
-	instanceVariableNames: 'label'
+	instanceVariableNames: 'label collapsed'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'Interface-Framework'!
@@ -32,7 +32,7 @@ View subclass: #TextView
 	category: 'Interface-Text'!
 
 Object subclass: #Controller
-	instanceVariableNames: 'model view'
+	instanceVariableNames: 'model view scrollBar scrollSaved'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'Interface-Framework'!
@@ -44,8 +44,8 @@ Controller subclass: #StandardSystemController
 	category: 'Interface-Framework'!
 
 Controller subclass: #TextController
-	instanceVariableNames: 'text start stop top starts'
-	classVariableNames: 'Clipboard'
+	instanceVariableNames: 'text start stop top starts undoText undoStart undoStop typing lastClick lastClickIndex'
+	classVariableNames: 'Clipboard FindText ReplaceText'
 	poolDictionaries: ''
 	category: 'Interface-Text'!
 
@@ -68,7 +68,7 @@ Controller subclass: #ScreenController
 	category: 'Interface-Framework'!
 
 Object subclass: #PopUpMenu
-	instanceVariableNames: 'labels frame saved selection'
+	instanceVariableNames: 'labels frame saved selection title'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'Interface-Menus'!
@@ -122,6 +122,12 @@ topView
 	superView == nil ifTrue: [^self].
 	^superView topView! !
 
+!View methodsFor: 'layout'!
+fraction
+	^fraction!
+fraction: aRectangle
+	fraction := aRectangle! !
+
 !View methodsFor: 'subviews'!
 addSubView: aView
 	self subViews add: aView.
@@ -167,47 +173,75 @@ label: aString frame: aRectangle
 !StandardSystemView methodsFor: 'accessing'!
 label
 	^label!
-labelFrame
-	^frame origin extent: frame width @ self labelHeight!
-contentsFrame
-	^(frame origin + (0 @ self labelHeight)) corner: frame corner!
 labelHeight
-	^StrikeFont default height + 4!
+	^StrikeFont default height + 3!
+labelFrame
+	"The label: a tab at the window's top left, as wide as its words."
+	^frame origin extent: ((StrikeFont bold widthOf: label) + 16 min: frame width) @ self labelHeight!
+bodyFrame
+	"The window below its label; the label's bottom is the body's top."
+	^(frame origin + (0 @ (self labelHeight - 2))) corner: frame corner!
+contentsFrame
+	^self bodyFrame!
+isCollapsed
+	^collapsed == true!
 defaultControllerClass
 	^StandardSystemController! !
+
+!StandardSystemView methodsFor: 'testing'!
+containsPoint: aPoint
+	(self labelFrame containsPoint: aPoint) ifTrue: [^true].
+	^self isCollapsed not and: [self bodyFrame containsPoint: aPoint]! !
 
 !StandardSystemView methodsFor: 'subviews'!
 addSubView: aView
 	"One view fills the window, below the label."
-	super addSubView: aView.
-	aView frame: (self contentsFrame insetBy: 1)!
+	self addSubView: aView in: (0 @ 0 corner: 100 @ 100)!
 addSubView: aView in: aRectangle
 	"A view in a part of the window, below the label: aRectangle is in
-	hundredths of its width and height."
-	| c box |
+	hundredths of its width and height, and stays so when the window is
+	given a new frame."
 	super addSubView: aView.
+	aView fraction: aRectangle.
+	self layOut: aView!
+layOut: aView
+	| c r box |
 	c := self contentsFrame insetBy: 1.
-	box := ((c left + (c width * aRectangle left // 100)) @ (c top + (c height * aRectangle top // 100)))
-		corner: ((c left + (c width * aRectangle right // 100)) @ (c top + (c height * aRectangle bottom // 100))).
+	r := aView fraction.
+	box := ((c left + (c width * r left // 100)) @ (c top + (c height * r top // 100)))
+		corner: ((c left + (c width * r right // 100)) @ (c top + (c height * r bottom // 100))).
 	"neighbouring panes share their border"
-	aRectangle right < 100 ifTrue: [box := box origin corner: (box right + 1) @ box bottom].
-	aRectangle bottom < 100 ifTrue: [box := box origin corner: box right @ (box bottom + 1)].
-	aView frame: box! !
+	r right < 100 ifTrue: [box := box origin corner: (box right + 1) @ box bottom].
+	r bottom < 100 ifTrue: [box := box origin corner: box right @ (box bottom + 1)].
+	aView frame: box!
+reframe: aRectangle
+	"A new frame, the panes laid out in it again."
+	frame := aRectangle.
+	self subViews do: [:v | self layOut: v]! !
 
 !StandardSystemView methodsFor: 'displaying'!
-displayBorder
-	| bar textEnd |
-	Display fillWhite: frame.
-	Display border: frame width: 2.
-	bar := self labelFrame.
-	Display fillBlack: bar.
-	"the label, white on black, and stripes after it, as on the Star"
-	StrikeFont default displayString: label on: Display at: bar origin + (8 @ 2)
-		clippingBox: bar rule: Form erase.
-	textEnd := bar left + 16 + (StrikeFont default widthOf: label).
-	textEnd < (bar right - 8) ifTrue: [
-		bar top + 4 to: bar bottom - 5 by: 3 do: [:y |
-			Display fill: (textEnd @ y corner: (bar right - 8) @ (y + 1)) rule: Form erase mask: Form black]]! !
+display
+	self isCollapsed ifFalse: [
+		Display fillWhite: self bodyFrame.
+		Display border: self bodyFrame width: 2.
+		self subViews do: [:v | v display]].
+	self displayLabel!
+displayLabel
+	"The label's tab: white with black words, or for the window in front,
+	reversed."
+	| tab |
+	tab := self labelFrame.
+	Display fillWhite: tab.
+	StrikeFont bold displayString: label on: Display at: tab origin + (8 @ 2)
+		clippingBox: (tab insetBy: 2) rule: Form store.
+	Display border: tab width: 2.
+	self isVisible ifTrue: [Display reverse: (tab insetBy: 2)]! !
+
+!StandardSystemView methodsFor: 'collapsing'!
+collapse
+	collapsed := true!
+expand
+	collapsed := false! !
 
 !StandardSystemView methodsFor: 'moving'!
 moveTo: aPoint
@@ -293,11 +327,14 @@ top
 	top == nil ifTrue: [top := 1].
 	^top!
 scroll: lines
-	top := (self top + lines min: self list size - self visibleLines + 1) max: 1.
+	self scrollTo: self top + lines!
+scrollTo: lineNumber
+	top := (lineNumber min: self list size - self visibleLines + 1) max: 1.
 	self show!
 show
 	"Draw the receiver: at once if its window is in front, else behind
-	the windows in front of it."
+	the windows in front of it; with no Display, not at all."
+	(Display == nil or: [frame == nil]) ifTrue: [^self].
 	(self isVisible or: [ScheduledControllers == nil])
 		ifTrue: [self display]
 		ifFalse: [ScheduledControllers redisplay: self]!
@@ -312,9 +349,6 @@ displayView
 	| y l sel s |
 	l := self list.
 	sel := self selection.
-	"keep the selection in sight"
-	(sel > 0 and: [sel < self top]) ifTrue: [top := sel].
-	(sel > 0 and: [sel >= (self top + self visibleLines)]) ifTrue: [top := sel - self visibleLines + 1].
 	y := frame top + 2.
 	self top to: (l size min: self top + self visibleLines - 1) do: [:i |
 		s := (l at: i) isString ifTrue: [(l at: i) asString] ifFalse: [(l at: i) printString].
@@ -323,11 +357,20 @@ displayView
 		i = sel ifTrue: [Display reverse: (((frame left + 1) @ y) extent: (frame width - 2) @ self lineHeight)].
 		y := y + self lineHeight]! !
 
+!ListView methodsFor: 'scrolling'!
+keepSelectionInSight
+	| sel |
+	sel := self selection.
+	sel > 0 ifFalse: [^self].
+	sel < self top ifTrue: [top := sel].
+	sel >= (self top + self visibleLines) ifTrue: [top := sel - self visibleLines + 1]! !
+
 !ListView methodsFor: 'updating'!
 update: aParameter
 	(aParameter == listSelector or: [aParameter == selectionSelector]) ifTrue: [
 		aParameter == listSelector ifTrue: [top := 1].
 		frame == nil ifTrue: [^self].
+		self keepSelectionInSight.
 		self isVisible
 			ifTrue: [self display]
 			ifFalse: [ScheduledControllers == nil ifFalse: [ScheduledControllers redisplay: self]]]! !
@@ -339,16 +382,33 @@ setList: listSel selected: selectionSel change: changeSel menu: menuSel
 	changeSelector := changeSel.
 	menuSelector := menuSel! !
 
+!ListController methodsFor: 'scroll bars'!
+scrollFractions
+	| n v |
+	n := view list size.
+	v := view visibleLines.
+	n <= v ifTrue: [^nil].
+	^Array with: view top - 1 * 1000 // n with: v * 1000 // n!
+scrollToFraction: thousandths
+	| n |
+	n := view list size.
+	view scrollTo: (((thousandths max: 0) * n // 1000 + 1 min: n - view visibleLines + 1) max: 1)!
+scrollBy: lines
+	view scroll: lines!
+pageLines
+	^view visibleLines - 1 max: 1! !
+
 !ListController methodsFor: 'control'!
 controlActivity
 	| key |
+	(self scrollBarHasCursor and: [Sensor redButtonPressed]) ifTrue: [^self scrollActivity].
 	Sensor redButtonPressed ifTrue: [^self redButtonActivity].
 	Sensor yellowButtonPressed ifTrue: [^self yellowButtonActivity].
 	Sensor blueButtonPressed ifTrue: [^view topView controller blueButtonActivity].
 	key := Sensor keyboard.
 	key == nil ifTrue: [^self].
-	key value = 30 ifTrue: [^view scroll: -3].
-	key value = 31 ifTrue: [^view scroll: 3]!
+	key value = 17 ifTrue: [^view scroll: -3].
+	key value = 18 ifTrue: [^view scroll: 3]!
 redButtonActivity
 	"Choose the item let go on; choosing the selected one again chooses none."
 	| i |
@@ -376,7 +436,9 @@ view
 !Controller methodsFor: 'control'!
 startUp
 	self controlInitialize.
+	self showScrollBar.
 	self controlLoop.
+	self hideScrollBar.
 	self controlTerminate!
 controlInitialize
 	^self!
@@ -390,10 +452,10 @@ controlLoop
 		it comes in front, and this loop ends"
 		ScheduledControllers == nil ifFalse: [ScheduledControllers openPendingDebuggers]]!
 isControlActive
-	"While the mouse is in the view, and its window is open and in front:
-	a window that another has come in front of (one opened by a doIt in
-	it, say) gives up the mouse at once."
-	^self viewHasCursor and: [self windowIsOpen]!
+	"While the mouse is in the view (or its scroll bar), and its window is
+	open and in front: a window that another has come in front of (one
+	opened by a doIt in it, say) gives up the mouse at once."
+	^(self viewHasCursor or: [self scrollBarHasCursor]) and: [self windowIsOpen]!
 windowIsOpen
 	ScheduledControllers == nil ifTrue: [^true].
 	^ScheduledControllers isFront: view topView!
@@ -403,6 +465,70 @@ viewHasCursor
 	^view containsPoint: Sensor mousePoint!
 controlActivity
 	^self! !
+
+!Controller methodsFor: 'scroll bars'!
+scrollFractions
+	"What part of the contents shows, in thousandths: an Array of where it
+	begins and how much of it shows; nil if it all shows."
+	^nil!
+scrollToFraction: thousandths
+	^self!
+scrollBy: lines
+	^self!
+pageLines
+	^1!
+showScrollBar
+	"The scroll bar, to the left of the view while the mouse is in it."
+	| r |
+	self scrollFractions == nil ifTrue: [^self].
+	r := ((view frame left - 14 max: 0) @ view frame top) extent: 14 @ view frame height.
+	scrollSaved := Form extent: r extent.
+	scrollSaved copy: scrollSaved boundingBox from: r origin in: Display rule: Form store.
+	scrollBar := r.
+	self drawScrollBar!
+hideScrollBar
+	"Put back what was under the bar, if the window is still in front:
+	else the screen has been drawn again since, and what was kept is old."
+	scrollBar == nil ifTrue: [^self].
+	self windowIsOpen ifTrue: [Display copy: scrollBar from: 0 @ 0 in: scrollSaved rule: Form store].
+	scrollBar := nil.
+	scrollSaved := nil!
+scrollMarker
+	| f inner |
+	f := self scrollFractions.
+	f == nil ifTrue: [^nil].
+	inner := scrollBar insetBy: 2.
+	^((inner left @ (inner top + (inner height * (f at: 1) // 1000))) extent:
+		inner width @ ((inner height * (f at: 2) // 1000) max: 4)) intersect: inner!
+drawScrollBar
+	| m |
+	scrollBar == nil ifTrue: [^self].
+	Display fillWhite: scrollBar.
+	Display border: scrollBar width: 1.
+	m := self scrollMarker.
+	m == nil ifFalse: [Display fill: m mask: Form gray]!
+scrollBarHasCursor
+	^scrollBar notNil and: [scrollBar containsPoint: Sensor mousePoint]!
+scrollActivity
+	"The red button in the scroll bar: above the marker, back a page;
+	below it, on a page; on it, drag it."
+	| m inner grab |
+	m := self scrollMarker.
+	m == nil ifTrue: [^Sensor waitNoButton].
+	inner := scrollBar insetBy: 2.
+	(m containsPoint: Sensor mousePoint)
+		ifTrue: [
+			grab := Sensor mousePoint y - m top.
+			[Sensor redButtonPressed] whileTrue: [
+				self scrollToFraction: (Sensor mousePoint y - grab - inner top) * 1000 // (inner height max: 1).
+				self drawScrollBar.
+				System yield]]
+		ifFalse: [
+			Sensor mousePoint y < m top
+				ifTrue: [self scrollBy: 0 - self pageLines]
+				ifFalse: [self scrollBy: self pageLines].
+			self drawScrollBar.
+			Sensor waitNoButton]! !
 
 !StandardSystemController methodsFor: 'control'!
 controlInitialize
@@ -414,16 +540,52 @@ controlActivity
 	Sensor blueButtonPressed ifTrue: [^self blueButtonActivity].
 	(Sensor redButtonPressed and: [view labelFrame containsPoint: Sensor mousePoint]) ifTrue: [
 		^self dragLabel].
+	view isCollapsed ifTrue: [^self].
 	sub := view subViewAt: Sensor mousePoint.
 	sub == nil ifFalse: [sub controller startUp]! !
 
 !StandardSystemController methodsFor: 'menu messages'!
 blueButtonActivity
+	"The blue button's menu, of what to do with the window."
 	| choice |
-	choice := (PopUpMenu labels: #('move' 'under' 'close')) startUp.
+	view isCollapsed ifTrue: [
+		choice := (PopUpMenu labels: #('expand' 'move' 'under' 'close')) startUp.
+		choice = 1 ifTrue: [view expand. ^ScheduledControllers restore].
+		choice = 2 ifTrue: [^self move].
+		choice = 3 ifTrue: [^ScheduledControllers pushBack: self].
+		choice = 4 ifTrue: [^self close].
+		^self].
+	choice := (PopUpMenu labels: #('move' 'frame' 'collapse' 'under' 'close')) startUp.
 	choice = 1 ifTrue: [^self move].
-	choice = 2 ifTrue: [^ScheduledControllers pushBack: self].
-	choice = 3 ifTrue: [^self close]!
+	choice = 2 ifTrue: [^self reframe].
+	choice = 3 ifTrue: [view collapse. ^ScheduledControllers restore].
+	choice = 4 ifTrue: [^ScheduledControllers pushBack: self].
+	choice = 5 ifTrue: [^self close]!
+reframe
+	"A new frame for the window: press the red button where its top left
+	is to be, and drag to where its bottom right is."
+	| origin corner outline |
+	Cursor crossHair show.
+	[Sensor redButtonPressed] whileFalse: [System yield].
+	origin := Sensor mousePoint.
+	outline := nil.
+	[Sensor redButtonPressed] whileTrue: [
+		corner := Sensor mousePoint max: origin + (100 @ 60).
+		(outline notNil and: [outline corner = corner]) ifFalse: [
+			outline == nil ifFalse: [self reverseOutline: outline].
+			outline := origin corner: corner.
+			self reverseOutline: outline].
+		System yield].
+	outline == nil ifFalse: [self reverseOutline: outline].
+	Cursor normal show.
+	outline == nil ifTrue: [^self].
+	view reframe: outline.
+	ScheduledControllers restore!
+reverseOutline: aRectangle
+	Display reverse: (aRectangle origin extent: aRectangle width @ 1).
+	Display reverse: (aRectangle left @ (aRectangle bottom - 1) extent: aRectangle width @ 1).
+	Display reverse: (aRectangle left @ (aRectangle top + 1) extent: 1 @ (aRectangle height - 2)).
+	Display reverse: ((aRectangle right - 1) @ (aRectangle top + 1) extent: 1 @ (aRectangle height - 2))!
 dragLabel
 	"Drag the window by its label while the red button is down."
 	| start origin q |
@@ -463,6 +625,7 @@ selection
 selectFrom: first to: last
 	"Select the characters first to last; with last = first - 1, put the
 	caret before first."
+	self text.
 	start := first.
 	stop := last + 1!
 contentsChanged
@@ -489,13 +652,31 @@ takeContents
 !TextController methodsFor: 'control'!
 controlActivity
 	| key |
+	(self scrollBarHasCursor and: [Sensor redButtonPressed]) ifTrue: [^self scrollActivity].
 	Sensor redButtonPressed ifTrue: [^self selectWithMouse].
 	Sensor yellowButtonPressed ifTrue: [^self yellowButtonActivity].
 	Sensor blueButtonPressed ifTrue: [^view topView controller blueButtonActivity].
 	key := Sensor keyboard.
 	key == nil ifFalse: [self typed: key]!
 isControlActive
-	^self viewHasCursor and: [self windowIsOpen]! !
+	^(self viewHasCursor or: [self scrollBarHasCursor]) and: [self windowIsOpen]! !
+
+!TextController methodsFor: 'scroll bars'!
+scrollFractions
+	| n v |
+	n := self lineStarts size.
+	v := self visibleLines.
+	n <= v ifTrue: [^nil].
+	^Array with: top - 1 * 1000 // n with: v * 1000 // n!
+scrollToFraction: thousandths
+	| n |
+	n := self lineStarts size.
+	top := ((thousandths max: 0) * n // 1000 + 1 min: n - self visibleLines + 1) max: 1.
+	self show!
+scrollBy: lines
+	self scroll: lines!
+pageLines
+	^self visibleLines - 1 max: 1! !
 
 !TextController methodsFor: 'scrolling'!
 scroll: lines
@@ -503,7 +684,8 @@ scroll: lines
 	self show!
 show
 	"Draw the text: at once if its window is in front, else behind the
-	windows in front of it."
+	windows in front of it; with no Display, not at all."
+	(Display == nil or: [view frame == nil]) ifTrue: [^self].
 	(view isVisible or: [ScheduledControllers == nil])
 		ifTrue: [self displayText]
 		ifFalse: [ScheduledControllers redisplay: view]! !
@@ -513,53 +695,54 @@ font
 	^StrikeFont default!
 textOrigin
 	^view frame origin + (2 @ 2)!
-charactersPerLine
-	^(view frame width - 4) // self font characterWidth max: 1!
+lineWidth
+	"The width text may take before it wraps."
+	^view frame width - 6 max: 8!
 visibleLines
 	^(view frame height - 4) // self font height max: 1!
+tabStop
+	"Pixels from one tab stop to the next."
+	^24!
+advance: x after: aCharacter
+	"Where the next character goes, after aCharacter written at x: a tab
+	goes on to the next tab stop."
+	aCharacter value = 9 ifTrue: [^x // self tabStop + 1 * self tabStop].
+	^x + (self font widthOfCharacter: aCharacter)!
 lineStarts
 	"The index of the first character of each line: lines end after a
-	line feed, or wrap when they fill the view."
-	| col max t |
+	line feed, or wrap when the next character would not fit."
+	| x max t next space |
 	t := self text.
 	starts == nil ifFalse: [^starts].
 	starts := OrderedCollection with: 1.
-	col := 0.
-	max := self charactersPerLine.
+	x := 0.
+	space := nil.
+	max := self lineWidth.
 	t doWithIndex: [:c :i |
 		c value = 10
-			ifTrue: [starts add: i + 1. col := 0]
+			ifTrue: [starts add: i + 1. x := 0. space := nil]
 			ifFalse: [
-				col := self column: col after: c.
-				col >= max ifTrue: [starts add: i + 1. col := 0]]].
+				next := self advance: x after: c.
+				(next > max and: [x > 0])
+					ifTrue: [
+						"wrap after the last space on the line, if there is one, else here"
+						space == nil
+							ifTrue: [starts add: i. x := self advance: 0 after: c]
+							ifFalse: [
+								starts add: space + 1.
+								x := 0.
+								space + 1 to: i do: [:j | x := self advance: x after: (t at: j)]].
+						space := nil]
+					ifFalse: [x := next].
+				(c value = 32 and: [x > 0]) ifTrue: [space := i]]].
 	^starts!
-tabWidth
-	"Columns from one tab stop to the next."
-	^4!
-column: col after: aCharacter
-	"The column after aCharacter, written at column col: a tab goes on to
-	the next tab stop."
-	aCharacter value = 9 ifTrue: [^col // self tabWidth + 1 * self tabWidth].
-	^col + 1!
-columnOf: index
-	"The column of the character at index, in its line."
-	| k col |
+xOf: index
+	"How far into its line the character at index begins, in pixels."
+	| k x |
 	k := self lineOf: index.
-	col := 0.
-	(self lineStarts at: k) to: index - 1 do: [:i | col := self column: col after: (self text at: i)].
-	^col!
-expanded: aString
-	"aString, its tabs written as the spaces to the next tab stop."
-	| result col |
-	(aString includes: Character tab) ifFalse: [^aString].
-	result := ''.
-	col := 0.
-	aString do: [:c |
-		c value = 9
-			ifTrue: [
-				[result := result , ' '. col := col + 1. col \\ self tabWidth = 0] whileFalse]
-			ifFalse: [result := result , (String with: c). col := col + 1]].
-	^result!
+	x := 0.
+	(self lineStarts at: k) to: index - 1 do: [:i | x := self advance: x after: (self text at: i)].
+	^x!
 lineOf: index
 	| s |
 	s := self lineStarts.
@@ -572,26 +755,26 @@ lineEnd: k
 	s := self lineStarts.
 	k >= s size ifTrue: [^self text size + 1].
 	next := s at: k + 1.
+	(self text at: next - 1) value = 10 ifTrue: [^next - 1].
 	^next - 1!
 pointOf: index
 	| k |
 	k := self lineOf: index.
-	^self textOrigin + (((self columnOf: index) * self font characterWidth)
-		@ ((k - top) * self font height))!
+	^self textOrigin + ((self xOf: index) @ ((k - top) * self font height))!
 indexAt: aPoint
 	"The place for the caret nearest aPoint: on its line, before the
 	first character whose middle is right of it."
-	| k p col i last |
+	| k p x i last next |
 	self lineStarts.
 	p := aPoint - self textOrigin.
 	k := (p y // self font height) + top max: 1.
 	k := k min: self lineStarts size.
 	i := self lineStarts at: k.
 	last := self lineEnd: k.
-	col := 0.
-	[i < last and: [(self column: col after: (self text at: i)) + col * self font characterWidth // 2 <= p x]]
+	x := 0.
+	[i < last and: [(next := self advance: x after: (self text at: i)) + x // 2 <= p x]]
 		whileTrue: [
-			col := self column: col after: (self text at: i).
+			x := next.
 			i := i + 1].
 	^i!
 scrollToSelection
@@ -602,8 +785,7 @@ scrollToSelection
 
 !TextController methodsFor: 'displaying'!
 displayText
-	| s y font box line last |
-	font := self font.
+	| s y box last x i0 |
 	box := view insideFrame.
 	Display fillWhite: box.
 	s := self lineStarts.
@@ -611,9 +793,18 @@ displayText
 	top to: (s size min: top + self visibleLines - 1) do: [:k |
 		last := k < s size ifTrue: [(s at: k + 1) - 1] ifFalse: [self text size].
 		(last >= (s at: k) and: [(self text at: last) value = 10]) ifTrue: [last := last - 1].
-		line := self expanded: (self text copyFrom: (s at: k) to: last).
-		font displayString: line on: Display at: self textOrigin x @ y clippingBox: box rule: Form store.
-		y := y + font height].
+		"the line, a run between tabs at a time"
+		x := 0.
+		i0 := s at: k.
+		(s at: k) to: last do: [:i |
+			(self text at: i) value = 9 ifTrue: [
+				self font displayString: (self text copyFrom: i0 to: i - 1) on: Display
+					at: (self textOrigin x + x) @ y clippingBox: box rule: Form store.
+				x := self advance: x + (self font widthOf: (self text copyFrom: i0 to: i - 1)) after: Character tab.
+				i0 := i + 1]].
+		self font displayString: (self text copyFrom: i0 to: last) on: Display
+			at: (self textOrigin x + x) @ y clippingBox: box rule: Form store.
+		y := y + self font height].
 	self displaySelection!
 displaySelection
 	"Reverse the selected characters; with none, show the caret as a bar."
@@ -630,17 +821,29 @@ displaySelection
 			first := start max: k.
 			last := stop min: (self lineEnd: line) + 1.
 			p := self pointOf: first.
-			q := last = first
-				ifTrue: [p x + self font characterWidth]
-				ifFalse: [self textOrigin x + ((self columnOf: last - 1) + 1 * self font characterWidth)].
-			(last > first and: [(self text at: last - 1) value = 9]) ifTrue: [
-				q := self textOrigin x + ((self column: (self columnOf: last - 1) after: Character tab) * self font characterWidth)].
+			"to the end of the selection on this line, or past the line's end"
+			q := last > (self lineEnd: line)
+				ifTrue: [(self pointOf: (self lineEnd: line)) x + 4]
+				ifFalse: [(self pointOf: last) x].
+			q <= p x ifTrue: [q := p x + 4].
 			Display reverse: ((p corner: q @ (p y + self font height)) intersect: box)]]! !
 
 !TextController methodsFor: 'editing'!
 selectWithMouse
-	| anchor i |
+	"Red button: put the caret, or drag a selection; a second click soon
+	after, at the same place, selects the word, or what is between the
+	brackets or quotes there."
+	| anchor i now |
 	anchor := self indexAt: Sensor mousePoint.
+	now := System millisecondClock.
+	typing := false.
+	(lastClick notNil and: [(now - lastClick) abs < 400 and: [lastClickIndex = anchor]]) ifTrue: [
+		lastClick := nil.
+		self selectWordAt: anchor.
+		self show.
+		^Sensor waitNoButton].
+	lastClick := now.
+	lastClickIndex := anchor.
 	start := stop := anchor.
 	self show.
 	[Sensor redButtonPressed] whileTrue: [
@@ -651,6 +854,12 @@ selectWithMouse
 			self show].
 		System yield]!
 replaceSelectionWith: aString
+	"Replace the selection, keeping what was there for undo; a run of
+	typing is one thing to undo."
+	typing == true ifFalse: [
+		undoText := self text.
+		undoStart := start.
+		undoStop := stop].
 	text := (self text copyFrom: 1 to: start - 1) , aString , (self text copyFrom: stop to: self text size).
 	start := stop := start + aString size.
 	starts := nil.
@@ -659,34 +868,142 @@ replaceSelectionWith: aString
 typed: aCharacter
 	| code |
 	code := aCharacter value.
+	(code >= 32 and: [code < 127]) ifTrue: [
+		"typing over a selection replaces it, and can be done again"
+		start = stop ifFalse: [typing := false. FindText := self selection].
+		self replaceSelectionWith: (String with: aCharacter).
+		FindText == nil ifFalse: [ReplaceText := (ReplaceText == nil or: [typing ~~ true]) ifTrue: [String with: aCharacter] ifFalse: [ReplaceText , (String with: aCharacter)]].
+		^typing := true].
+	typing := false.
 	code = 8 ifTrue: [^self backspace].
-	code = 13 ifTrue: [^self replaceSelectionWith: (String with: Character lf)].
+	code = 13 ifTrue: [
+		"in a prompter, Return accepts the answer"
+		((model respondsTo: #acceptsOnReturn) and: [model acceptsOnReturn]) ifTrue: [^self accept].
+		^self replaceSelectionWith: (String with: Character lf)].
 	code = 9 ifTrue: [^self replaceSelectionWith: (String with: Character tab)].
 	code = 27 ifTrue: [start := 1. stop := self text size + 1. ^self show].
+	code = 28 ifTrue: [^self moveCaret: -1].
+	code = 29 ifTrue: [^self moveCaret: 1].
+	code = 30 ifTrue: [^self moveCaretLines: -1].
+	code = 31 ifTrue: [^self moveCaretLines: 1].
+	code = 17 ifTrue: [^self scroll: -3].
+	code = 18 ifTrue: [^self scroll: 3].
+	code = 26 ifTrue: [^self undo].
 	code = 4 ifTrue: [^self doIt].
 	code = 16 ifTrue: [^self printIt].
 	code = 3 ifTrue: [^self copySelection].
 	code = 24 ifTrue: [^self cut].
 	code = 22 ifTrue: [^self paste].
-	code = 30 ifTrue: [^self scroll: -3].
-	code = 31 ifTrue: [^self scroll: 3].
-	(code >= 32 and: [code < 127]) ifTrue: [self replaceSelectionWith: (String with: aCharacter)]!
+	^self!
+moveCaret: n
+	| i |
+	i := (start = stop ifTrue: [start + n] ifFalse: [n < 0 ifTrue: [start] ifFalse: [stop]]) max: 1.
+	start := stop := i min: self text size + 1.
+	self scrollToSelection.
+	self show!
+moveCaretLines: n
+	"Up or down a line, as near the same place along it as there is."
+	| k x p |
+	k := (self lineOf: start) + n.
+	(k < 1 or: [k > self lineStarts size]) ifTrue: [^self].
+	x := (self pointOf: start) x.
+	p := x @ (self textOrigin y + ((k - top) * self font height)).
+	start := stop := self indexAt: p.
+	self scrollToSelection.
+	self show!
+selectWordAt: index
+	"The word at index, or what is between the brackets or quotes just
+	before or after it."
+	| t open close pairs first last c |
+	t := self text.
+	pairs := #('()' '[]' '{}' '''''' '""').
+	pairs do: [:pair |
+		open := pair at: 1.
+		close := pair at: 2.
+		(index > 1 and: [(t at: index - 1) == open]) ifTrue: [
+			last := self matching: close from: index for: open.
+			last == nil ifFalse: [start := index. stop := last. ^self]].
+		(index <= t size and: [(t at: index) == close]) ifTrue: [
+			first := self matching: open backFrom: index - 1 for: close.
+			first == nil ifFalse: [start := first + 1. stop := index. ^self]]].
+	first := index.
+	[first > 1 and: [(c := t at: first - 1) isLetter or: [c isDigit or: [c == $:]]]] whileTrue: [first := first - 1].
+	last := index.
+	[last <= t size and: [(c := t at: last) isLetter or: [c isDigit or: [c == $:]]]] whileTrue: [last := last + 1].
+	start := first.
+	stop := last!
+matching: close from: index for: open
+	"Where close balances an open just before index, or nil."
+	| depth t |
+	t := self text.
+	depth := 1.
+	index to: t size do: [:i |
+		(open ~~ close and: [(t at: i) == open]) ifTrue: [depth := depth + 1].
+		(t at: i) == close ifTrue: [depth := depth - 1. depth = 0 ifTrue: [^i]]].
+	^nil!
+matching: open backFrom: index for: close
+	| depth t |
+	t := self text.
+	depth := 1.
+	index to: 1 by: -1 do: [:i |
+		(open ~~ close and: [(t at: i) == close]) ifTrue: [depth := depth + 1].
+		(t at: i) == open ifTrue: [depth := depth - 1. depth = 0 ifTrue: [^i]]].
+	^nil!
 backspace
 	start = stop ifTrue: [start > 1 ifTrue: [start := start - 1]].
 	self replaceSelectionWith: ''! !
 
 !TextController methodsFor: 'menu messages'!
 yellowButtonActivity
+	"The yellow button's menu, of what to do with the text: in the order
+	of Smalltalk-80's."
 	| choice |
-	choice := (PopUpMenu labels: #('do it' 'print it' 'inspect it' 'cut' 'copy' 'paste' 'accept' 'cancel')) startUp.
-	choice = 1 ifTrue: [^self doIt].
-	choice = 2 ifTrue: [^self printIt].
-	choice = 3 ifTrue: [^self inspectIt].
+	typing := false.
+	choice := (PopUpMenu labels: #('again' 'undo' 'copy' 'cut' 'paste' 'do it' 'print it' 'inspect it' 'accept' 'cancel')) startUp.
+	choice = 1 ifTrue: [^self again].
+	choice = 2 ifTrue: [^self undo].
+	choice = 3 ifTrue: [^self copySelection].
 	choice = 4 ifTrue: [^self cut].
-	choice = 5 ifTrue: [^self copySelection].
-	choice = 6 ifTrue: [^self paste].
-	choice = 7 ifTrue: [^self accept].
-	choice = 8 ifTrue: [^self contentsChanged]!
+	choice = 5 ifTrue: [^self paste].
+	choice = 6 ifTrue: [^self doIt].
+	choice = 7 ifTrue: [^self printIt].
+	choice = 8 ifTrue: [^self inspectIt].
+	choice = 9 ifTrue: [^self accept].
+	choice = 10 ifTrue: [^self contentsChanged]!
+undo
+	"Put back the text as it was before the last change (and that change,
+	if undone again)."
+	| t s1 s2 |
+	undoText == nil ifTrue: [^self].
+	t := self text.
+	s1 := start.
+	s2 := stop.
+	text := undoText.
+	start := undoStart.
+	stop := undoStop.
+	undoText := t.
+	undoStart := s1.
+	undoStop := s2.
+	typing := false.
+	starts := nil.
+	self scrollToSelection.
+	self show!
+again
+	"Find the text last replaced, after the selection, and replace it the
+	same way again."
+	| t i |
+	(FindText == nil or: [ReplaceText == nil]) ifTrue: [^self].
+	t := self text.
+	i := self find: FindText in: t from: stop.
+	i == nil ifTrue: [^self].
+	start := i.
+	stop := i + FindText size.
+	typing := false.
+	self replaceSelectionWith: ReplaceText!
+find: aString in: t from: first
+	first to: t size - aString size + 1 do: [:i |
+		(t copyFrom: i to: i + aString size - 1) = aString ifTrue: [^i]].
+	^nil!
 code
 	"The selection, or with none, the line the caret is in: from line feed
 	to line feed, however it is wrapped on the screen."
@@ -737,18 +1054,23 @@ isControlActive
 controlActivity
 	| choice |
 	Sensor redButtonPressed ifTrue: [^Sensor waitNoButton].
-	choice := (PopUpMenu labels: #('open browser' 'open workspace' 'open transcript' 'restore display'
+	choice := (PopUpMenu labels: #('open browser' 'open workspace' 'open transcript' 'system workspace' 'restore display'
 		'save' 'forget saved image')) startUp.
 	choice = 1 ifTrue: [^Browser open].
 	choice = 2 ifTrue: [^ScheduledControllers openWorkspace].
 	choice = 3 ifTrue: [^ScheduledControllers openTranscript].
-	choice = 4 ifTrue: [^ScheduledControllers restore].
-	choice = 5 ifTrue: [^ScheduledControllers save].
-	choice = 6 ifTrue: [^ScheduledControllers forget]! !
+	choice = 4 ifTrue: [^ScheduledControllers openSystemWorkspace].
+	choice = 5 ifTrue: [^ScheduledControllers restore].
+	choice = 6 ifTrue: [^ScheduledControllers save].
+	choice = 7 ifTrue: [^ScheduledControllers forget]! !
 
 !PopUpMenu class methodsFor: 'instance creation'!
 labels: anArray
-	^self new setLabels: anArray! !
+	^self new setLabels: anArray!
+confirm: aString
+	"Ask a question to be answered yes or no, as Smalltalk-80's Confirmer:
+	a menu of the two, below the question."
+	^((self labels: #('yes' 'no')) title: aString; startUp) = 1! !
 
 !PopUpMenu methodsFor: 'accessing'!
 itemHeight
@@ -757,48 +1079,77 @@ itemHeight
 !PopUpMenu methodsFor: 'control'!
 startUp
 	"Show the menu with its first item under the mouse, follow the mouse
-	while a button is down, and answer the item it was let go on, or 0."
-	| i |
+	while a button is down (if none is, until one is pressed and let go),
+	and answer the item it was let go on, or 0."
+	| began |
 	self layoutAt: Sensor mousePoint.
 	saved := Form extent: frame extent.
 	saved copy: saved boundingBox from: frame origin in: Display rule: Form store.
 	self display.
 	selection := 0.
+	[Sensor anyButtonPressed] whileFalse: [System yield].
+	began := System millisecondClock.
+	self track.
+	"let go on no item, but in the menu (where it opened, just above the
+	first): a click; the menu stays, and the next click chooses (easier
+	with a trackpad than holding the button down)"
+	(selection = 0 and: [frame containsPoint: Sensor mousePoint]) ifTrue: [
+		[Sensor anyButtonPressed] whileFalse: [System yield].
+		self track].
+	Display copy: frame from: 0 @ 0 in: saved rule: Form store.
+	^selection!
+track
+	"Follow the mouse while a button is down, the item under it reversed."
+	| i |
 	[Sensor anyButtonPressed] whileTrue: [
 		i := self itemAt: Sensor mousePoint.
 		i = selection ifFalse: [
 			self highlight: selection.
 			selection := i.
 			self highlight: selection].
-		System yield].
-	Display copy: frame from: 0 @ 0 in: saved rule: Form store.
-	^selection! !
+		System yield]! !
+
+!PopUpMenu methodsFor: 'accessing'!
+title: aString
+	"A line above the items, to say what they choose between."
+	title := aString! !
 
 !PopUpMenu methodsFor: 'private'!
+titleHeight
+	title == nil ifTrue: [^0].
+	^self itemHeight + 2!
 setLabels: anArray
 	labels := anArray!
 layoutAt: aPoint
 	| width height origin |
-	width := (labels inject: 0 into: [:m :each | m max: each size]) * StrikeFont default characterWidth + 12.
-	height := labels size * self itemHeight + 4.
-	origin := (aPoint x - 6) @ (aPoint y - 2 - (self itemHeight // 2)).
+	width := (labels inject: 0 into: [:m :each | m max: (StrikeFont default widthOf: each)]) + 12.
+	title == nil ifFalse: [width := width max: (StrikeFont bold widthOf: title) + 12].
+	height := labels size * self itemHeight + 6 + self titleHeight.
+	"the mouse just above the first item, so that a click chooses nothing"
+	origin := (aPoint x - 6) @ (aPoint y - 1 - self titleHeight).
 	origin := (origin max: 0 @ 0) min: Display extent - (width @ height).
 	frame := origin extent: width @ height!
+itemsTop
+	^frame top + 4 + self titleHeight!
 display
 	Display fillWhite: frame.
 	Display border: frame width: 1.
+	title == nil ifFalse: [
+		StrikeFont bold displayString: title on: Display at: frame origin + (6 @ 3).
+		Display fillBlack: ((frame left @ (self itemsTop - 1)) extent: frame width @ 1)].
 	labels doWithIndex: [:each :i |
 		StrikeFont default displayString: each on: Display
-			at: frame origin + (6 @ (2 + (i - 1 * self itemHeight) + 1))]!
+			at: frame left + 6 @ (self itemsTop + (i - 1 * self itemHeight) + 1)]!
 itemAt: aPoint
 	| i |
 	(frame containsPoint: aPoint) ifFalse: [^0].
-	i := (aPoint y - frame top - 2) // self itemHeight + 1.
+	aPoint y < self itemsTop ifTrue: [^0].
+	i := (aPoint y - self itemsTop) // self itemHeight + 1.
 	(i between: 1 and: labels size) ifFalse: [^0].
 	^i!
 highlight: i
 	i = 0 ifTrue: [^self].
-	Display reverse: ((frame left + 1) @ (frame top + 2 + (i - 1 * self itemHeight))
+	Display reverse: ((frame left + 1) @ (self itemsTop + (i - 1 * self itemHeight))
 		extent: (frame width - 2) @ self itemHeight)! !
 
 !ControlManager class methodsFor: 'instance creation'!
@@ -817,7 +1168,7 @@ start
 	pending := OrderedCollection new.
 	Cursor normal show.
 	self openTranscript.
-	self openWorkspace.
+	self openSystemWorkspace.
 	self restore.
 	Transcript show: 'Balloon: the desktop is open'; cr.
 	^self run!
@@ -841,8 +1192,11 @@ controllerAt: aPoint
 	controllers reverseDo: [:c | (c view containsPoint: aPoint) ifTrue: [^c]].
 	^nil!
 schedule: aController
+	| old |
+	old := active.
 	controllers addLast: aController.
 	active := aController.
+	(old notNil and: [controllers includes: old]) ifTrue: [old view displayLabel].
 	aController view display!
 unschedule: aController
 	controllers := (controllers reject: [:c | c == aController]) asOrderedCollection.
@@ -850,8 +1204,11 @@ unschedule: aController
 	active == aController ifTrue: [active := controllers isEmpty ifTrue: [nil] ifFalse: [controllers last]].
 	self restore!
 promote: aController
+	| old |
+	old := active.
 	active := aController.
-	controllers last == aController ifTrue: [^self].
+	(old notNil and: [old ~~ aController and: [controllers includes: old]]) ifTrue: [old view displayLabel].
+	controllers last == aController ifTrue: [^aController view displayLabel].
 	controllers := (controllers reject: [:c | c == aController]) asOrderedCollection.
 	controllers addLast: aController.
 	aController view display!
@@ -983,9 +1340,65 @@ openTranscript
 	self schedule: v controller!
 openWorkspace
 	| v |
-	v := StandardSystemView label: 'Workspace' frame: (self fit: (190 @ 214 extent: 420 @ 240)).
+	v := StandardSystemView label: 'Workspace' frame: (self fit: (200 @ 180 extent: 360 @ 200)).
 	v addSubView: (TextView on: (StringHolder on: self workspaceText)).
 	self schedule: v controller!
+openSystemWorkspace
+	"Smalltalk-80's System Workspace: things to try, and how."
+	| v |
+	v := StandardSystemView label: 'System Workspace' frame: (self fit: (190 @ 214 extent: 420 @ 240)).
+	v addSubView: (TextView on: (StringHolder on: self systemWorkspaceText)).
+	self schedule: v controller!
+systemWorkspaceText
+	| s |
+	s := ''.
+	#(
+	  '"Smalltalk-80, in Balloon. Each line below is something to try: put the caret in it (a click), and press the yellow button (the middle one, or Option and the left) for a menu: do it, print it, inspect it. Ctrl-D does it and Ctrl-P prints its value, from the keyboard. docs/GUIDE.md tells more."'
+	  ''
+	  '"--- The mouse ---"'
+	  '"Red (left): select; drag a window by its label."'
+	  '"Yellow (middle, or Option-click): what to do with the selection."'
+	  '"Blue (right, or Ctrl-click): what to do with the window: move, frame (draw its new size), collapse, under, close."'
+	  '"On the gray: open a browser, a workspace, the transcript; save."'
+	  ''
+	  '"--- Evaluating ---"'
+	  '3 + 4'
+	  '100 factorial'
+	  '(2 raisedTo: 100) printString size'
+	  '#(3 1 2) asSortedArray'
+	  '''hello'' asUppercase reversed'
+	  'Transcript show: ''Hello from Balloon''; cr'
+	  ''
+	  '"--- Browsing and changing the system ---"'
+	  'Browser open'
+	  'Smalltalk implementorsOf: #printString'
+	  'MessageSet open: ''senders of printString:'' on: (Smalltalk sendersOf: #printString:)'
+	  '"In a browser: choose a category, a class, a protocol, a method; edit its text and accept it (the yellow menu) to compile it. Choose a category and no class to define a new class."'
+	  ''
+	  '"--- Inspecting ---"'
+	  '(3 @ 4) inspect'
+	  'Smalltalk inspect'
+	  ''
+	  '"--- Errors and the debugger ---"'
+	  '3 zork'
+	  '"A notifier: proceed, debug or abandon. In the debugger, each frame''s source shows where it stands; step, send, restart."'
+	  ''
+	  '"--- Processes ---"'
+	  '[5 timesRepeat: [Transcript show: ''tick''; cr. (Delay forMilliseconds: 500) wait]] forkAt: 3'
+	  '[3 zork] fork'
+	  ''
+	  '"--- Graphics ---"'
+	  '(Pen new defaultNib: 2) place: 40 @ 300; goto: 200 @ 200; goto: 300 @ 320'
+	  'Display reverse: (0 @ 0 extent: 100 @ 50)'
+	  'ScheduledControllers restore'
+	  ''
+	  '"--- Keeping it ---"'
+	  '"A snapshot is saved by itself a moment after you stop; or:"'
+	  'Smalltalk snapshot'
+	  'Smalltalk forgetSnapshot'
+	  'Compiler recompileAll'
+	  '') do: [:line | s := s , line , (String with: Character lf)].
+	^s!
 fit: aRectangle
 	"aRectangle, laid out for a screen of 640 by 480, shrunk to fit a
 	smaller one."

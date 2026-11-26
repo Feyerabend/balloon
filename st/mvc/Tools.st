@@ -14,8 +14,20 @@ Object subclass: #Browser
 	poolDictionaries: ''
 	category: 'Interface-Browser'!
 
+Object subclass: #MessageSet
+	instanceVariableNames: 'label methods index'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Interface-Browser'!
+
+Object subclass: #Prompter
+	instanceVariableNames: 'answer done'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Interface-Prompter'!
+
 Object subclass: #Debugger
-	instanceVariableNames: 'message contexts frame field done process'
+	instanceVariableNames: 'message contexts frame field done process notifier'
 	classVariableNames: 'Depth'
 	poolDictionaries: ''
 	category: 'Interface-Debugger'!
@@ -106,7 +118,7 @@ open
 	v addSubView: (ListView on: b list: #classList selected: #classIndex
 		changeSelected: #classIndex: menu: #classMenu) in: (25 @ 0 corner: 50 @ 40).
 	v addSubView: (ListView on: b list: #protocolList selected: #protocolIndex
-		changeSelected: #protocolIndex: menu: nil) in: (50 @ 0 corner: 75 @ 40).
+		changeSelected: #protocolIndex: menu: #protocolMenu) in: (50 @ 0 corner: 75 @ 40).
 	v addSubView: (ListView on: b list: #selectorList selected: #selectorIndex
 		changeSelected: #selectorIndex: menu: #selectorMenu) in: (75 @ 0 corner: 100 @ 40).
 	v addSubView: (TextView on: b aspect: #text change: #acceptText:) in: (0 @ 40 corner: 100 @ 100).
@@ -132,8 +144,11 @@ classIndex: i
 	protocol := selector := nil.
 	self changedAll!
 protocolList
+	| names |
 	self selectedClass == nil ifTrue: [^#()].
-	^self selectedClass organization protocolNames!
+	names := self selectedClass organization protocolNames.
+	(protocol notNil and: [(names includes: protocol) not]) ifTrue: [names := names copyWith: protocol].
+	^names!
 protocolIndex
 	^self protocolList indexOf: protocol!
 protocolIndex: i
@@ -197,7 +212,22 @@ acceptDefinition: aString
 
 !Browser methodsFor: 'menus'!
 classMenu
-	^#(('instance' #showInstance) ('class' #showClass) ('inspect class' #inspectClass))!
+	^#(('instance' #showInstance) ('class' #showClass) ('inspect class' #inspectClass) ('references' #browseReferences))!
+browseReferences
+	className == nil ifTrue: [^self].
+	MessageSet open: 'references to ' , className
+		on: (Smalltalk sendersOf: (Smalltalk at: className))!
+protocolMenu
+	^#(('add protocol' #addProtocol))!
+addProtocol
+	"A new protocol, its name asked for, to accept a method into."
+	| name |
+	self selectedClass == nil ifTrue: [^self].
+	name := Prompter request: 'Name of the new protocol' initialAnswer: 'as yet unclassified'.
+	(name == nil or: [name isEmpty]) ifTrue: [^self].
+	protocol := name asSymbol.
+	selector := nil.
+	self changed: #protocolList; changed: #protocolIndex; changed: #selectorList; changed: #text!
 showInstance
 	meta := false.
 	protocol := selector := nil.
@@ -209,7 +239,20 @@ showClass
 inspectClass
 	self selectedClass == nil ifFalse: [self selectedClass inspect]!
 selectorMenu
-	^#(('inspect method' #inspectMethod))!
+	^#(('senders' #browseSenders) ('implementors' #browseImplementors) ('remove' #removeMethod) ('inspect method' #inspectMethod))!
+browseSenders
+	selector == nil ifTrue: [^self].
+	MessageSet open: 'senders of ' , selector on: (Smalltalk sendersOf: selector)!
+browseImplementors
+	selector == nil ifTrue: [^self].
+	MessageSet open: 'implementors of ' , selector on: (Smalltalk implementorsOf: selector)!
+removeMethod
+	selector == nil ifTrue: [^self].
+	(PopUpMenu confirm: 'Remove ' , self selectedClass name , '>>' , selector , '?') ifFalse: [^self].
+	self selectedClass removeSelector: selector.
+	Transcript show: self selectedClass name , '>>' , selector , ' removed'; cr.
+	selector := nil.
+	self changed: #protocolList; changed: #protocolIndex; changed: #selectorList; changed: #selectorIndex; changed: #text!
 inspectMethod
 	selector == nil ifFalse: [(self selectedClass compiledMethodAt: selector) inspect]! !
 
@@ -283,7 +326,23 @@ armStep: aContext into: aBoolean selector: aSymbol
 
 !Debugger methodsFor: 'opening'!
 open
+	"First a notifier, as in Smalltalk-80: the error and the top of the
+	stack, to proceed, abandon, or debug."
 	| v |
+	notifier := true.
+	v := StandardSystemView label: message
+		frame: (ScheduledControllers fit: (40 @ 36 extent: 400 @ 96)).
+	v model: self.
+	v addSubView: (ListView on: self list: #frameList selected: #frameIndex
+		changeSelected: #frameIndex: menu: #frameMenu).
+	ScheduledControllers openView: v!
+debug
+	"From the notifier: the whole debugger, on the same frames."
+	self closeWindows.
+	self openDebugger!
+openDebugger
+	| v |
+	notifier := false.
 	v := StandardSystemView label: message
 		frame: (ScheduledControllers fit: (40 @ 36 extent: 560 @ 420)).
 	v model: self.
@@ -326,6 +385,7 @@ acceptText: aString
 	(found at: 1) compile: aString.
 	Transcript show: (found at: 1) name , '>>' , (found at: 2) , ' compiled'; cr!
 frameMenu
+	notifier == true ifTrue: [^#(('proceed' #proceed) ('debug' #debug) ('abandon' #abandon))].
 	^#(('proceed' #proceed) ('abandon' #abandon) ('step' #step) ('send' #send) ('restart' #restart)
 		('inspect receiver' #inspectReceiver) ('inspect field' #inspectField))!
 doItReceiver
@@ -407,8 +467,9 @@ inspectReceiver
 inspectField
 	self fieldValue inspect!
 close
-	ScheduledControllers controllers do: [:c |
-		c model == self ifTrue: [^c close]]! !
+	self closeWindows!
+closeWindows
+	(ScheduledControllers controllers select: [:c | c model == self]) do: [:c | c close]! !
 
 !Debugger methodsFor: 'private'!
 setProcess: aProcess
@@ -433,3 +494,87 @@ frameSelectorName: i
 	found := (contexts at: i) methodClassAndSelector.
 	found == nil ifTrue: [^''].
 	^(found at: 1) name , '>>' , (found at: 2)! !
+
+!MessageSet class methodsFor: 'opening'!
+open: aString on: pairs
+	"A list of Class>>selector, and the source of the one chosen; accept
+	compiles it in its class."
+	| m v |
+	m := self new setLabel: aString methods: pairs.
+	pairs isEmpty ifTrue: [^Transcript show: 'There are no ' , aString; cr].
+	v := StandardSystemView label: aString , ' (' , pairs size printString , ')'
+		frame: (ScheduledControllers fit: (60 @ 60 extent: 520 @ 340)).
+	v model: m.
+	v addSubView: (ListView on: m list: #list selected: #index changeSelected: #index: menu: #menu)
+		in: (0 @ 0 corner: 100 @ 35).
+	v addSubView: (TextView on: m aspect: #text change: #acceptText:) in: (0 @ 35 corner: 100 @ 100).
+	ScheduledControllers openView: v.
+	^m! !
+
+!MessageSet methodsFor: 'accessing'!
+list
+	^methods collect: [:pair | (pair at: 1) name , '>>' , (pair at: 2)]!
+index
+	^index == nil ifTrue: [0] ifFalse: [index]!
+index: i
+	index := i.
+	self changed: #index; changed: #text!
+selected
+	self index = 0 ifTrue: [^nil].
+	^methods at: index!
+text
+	self selected == nil ifTrue: [^''].
+	^(self selected at: 1) sourceCodeAt: (self selected at: 2)!
+acceptText: aString
+	self selected == nil ifTrue: [^self].
+	(self selected at: 1) compile: aString.
+	Transcript show: (self list at: index) , ' compiled'; cr!
+menu
+	^#(('senders' #browseSenders) ('implementors' #browseImplementors))!
+browseSenders
+	self selected == nil ifFalse: [
+		MessageSet open: 'senders of ' , (self selected at: 2) on: (Smalltalk sendersOf: (self selected at: 2))]!
+browseImplementors
+	self selected == nil ifFalse: [
+		MessageSet open: 'implementors of ' , (self selected at: 2) on: (Smalltalk implementorsOf: (self selected at: 2))]! !
+
+!MessageSet methodsFor: 'private'!
+setLabel: aString methods: pairs
+	label := aString.
+	methods := pairs.
+	index := 0! !
+
+!Prompter class methodsFor: 'asking'!
+request: aString initialAnswer: answerString
+	"Ask for a line of text, as Smalltalk-80's FillInTheBlank: a small
+	window labelled with the question, the answer to edit; Return or
+	accept answers it."
+	| p v |
+	ScheduledControllers == nil ifTrue: [^answerString].
+	p := self new setAnswer: answerString.
+	v := StandardSystemView label: aString
+		frame: (ScheduledControllers fit: (Sensor mousePoint - (100 @ 20) extent: ((StrikeFont bold widthOf: aString) + 40 max: 260) @ 44)).
+	v model: p.
+	v addSubView: (TextView on: p aspect: #answer change: #accept:).
+	ScheduledControllers openView: v.
+	ScheduledControllers runUntil: [p isDone].
+	^p answer!
+request: aString
+	^self request: aString initialAnswer: ''! !
+
+!Prompter methodsFor: 'accessing'!
+answer
+	^answer!
+accept: aString
+	answer := aString.
+	done := true.
+	(ScheduledControllers controllers select: [:c | c model == self]) do: [:c | c close]!
+acceptsOnReturn
+	^true!
+isDone
+	^done == true! !
+
+!Prompter methodsFor: 'private'!
+setAnswer: aString
+	answer := aString.
+	done := false! !

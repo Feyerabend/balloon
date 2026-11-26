@@ -118,3 +118,24 @@ progress: done of: total
 	^self!
 quit
 	<primitive: 113>! !
+
+!SystemDictionary methodsFor: 'retrieving'!
+allClassesDo: aBlock
+	"Each class, and its metaclass, in order of name."
+	(self keys asSortedArray) do: [:k | | c |
+		c := self at: k.
+		(c isKindOf: Class) ifTrue: [aBlock value: c. aBlock value: c class]]!
+implementorsOf: aSymbol
+	"Class>>selector of every method of that selector."
+	| result |
+	result := OrderedCollection new.
+	self allClassesDo: [:c | (c includesSelector: aSymbol) ifTrue: [result add: (Array with: c with: aSymbol)]].
+	^result asArray!
+sendersOf: aSymbol
+	"Class>>selector of every method that sends aSymbol (or refers to it)."
+	| result |
+	result := OrderedCollection new.
+	self allClassesDo: [:c |
+		c methodDictionary keysAndValuesDo: [:sel :m |
+			(m refersTo: aSymbol) ifTrue: [result add: (Array with: c with: sel)]]].
+	^result asArray! !

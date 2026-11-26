@@ -58,6 +58,17 @@ primitive
 literalAt: index
 	^self objectAt: index + 1! !
 
+!CompiledMethod methodsFor: 'testing'!
+refersTo: anObject
+	"Whether anObject is one of the literals (as a selector sent, a symbol,
+	a global's Association) or in an Array that is. Sends of the special
+	selectors (+, at:, ...) have no literal, and are not found so."
+	1 to: self numLiterals do: [:i | | lit |
+		lit := self literalAt: i.
+		(lit == anObject or: [(lit isKindOf: Association) and: [lit value == anObject]]) ifTrue: [^true].
+		(lit isArray and: [lit includes: anObject]) ifTrue: [^true]].
+	^false! !
+
 !CompiledMethod methodsFor: 'printing'!
 printString
 	^'a CompiledMethod'! !

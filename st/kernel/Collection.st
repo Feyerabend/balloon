@@ -645,6 +645,16 @@ at: selector put: aCompiledMethod
 		ifFalse: [values at: index put: aCompiledMethod].
 	^aCompiledMethod! !
 
+!MethodDictionary methodsFor: 'removing'!
+removeKey: selector
+	"Made again without selector, and become the receiver."
+	| smaller |
+	(self includesKey: selector) ifFalse: [^nil].
+	smaller := self species new: self basicSize.
+	self keysAndValuesDo: [:sel :m | sel == selector ifFalse: [smaller at: sel put: m]].
+	self become: smaller.
+	^selector! !
+
 !MethodDictionary methodsFor: 'enumerating'!
 keysAndValuesDo: aBlock
 	1 to: self basicSize do: [:i |

@@ -98,6 +98,12 @@ compile: source classified: protocol
 	self sources at: compiler selector put: source.
 	protocol == nil ifFalse: [self organization classify: compiler selector under: protocol].
 	^compiler selector!
+removeSelector: aSymbol
+	"Remove the method, its source and its protocol."
+	methodDict removeKey: aSymbol.
+	self sources removeKey: aSymbol.
+	self organization protocols removeKey: aSymbol.
+	self flushCache!
 sourceCodeAt: aSymbol
 	^self sources at: aSymbol ifAbsent: [nil]!
 sources

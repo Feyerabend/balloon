@@ -23,7 +23,7 @@ Object subclass: #Form
 
 Form subclass: #Cursor
 	instanceVariableNames: ''
-	classVariableNames: 'Normal Hand Wait Current'
+	classVariableNames: 'Normal Hand Wait Current CrossHair'
 	poolDictionaries: ''
 	category: 'Graphics-Display Objects'!
 
@@ -46,8 +46,8 @@ BitBlt subclass: #Pen
 	category: 'Graphics-Primitives'!
 
 Object subclass: #StrikeFont
-	instanceVariableNames: 'glyphs characterWidth height ascent first'
-	classVariableNames: 'Default'
+	instanceVariableNames: 'glyphs xTable height ascent first'
+	classVariableNames: 'Default Bold'
 	poolDictionaries: ''
 	category: 'Graphics-Text'!
 
@@ -308,6 +308,14 @@ wait
 			16r03C0 16r0660 16r0C30 16r1998 16r33CC 16r67E6 16rFFFF 16rFFFF)].
 	^Wait! !
 
+!Cursor class methodsFor: 'constants'!
+crossHair
+	CrossHair == nil ifTrue: [
+		CrossHair := self width: 16 height: 16 fromArray: #(
+			16r0100 16r0100 16r0100 16r0100 16r0100 16r0100 16r0100 16rFFFE
+			16r0100 16r0100 16r0100 16r0100 16r0100 16r0100 16r0100 0)].
+	^CrossHair! !
+
 !Cursor class methodsFor: 'accessing'!
 current
 	Current == nil ifTrue: [^self normal].
@@ -467,22 +475,41 @@ setPen
 	self defaultNib: 1! !
 
 !StrikeFont class methodsFor: 'instance creation'!
-fromWords: anArray width: w height: h characterWidth: cw ascent: a first: firstCode
+fromWords: anArray width: w height: h xTable: xs ascent: a first: firstCode
 	^self new setGlyphs: (Form width: w height: h fromArray: anArray)
-		characterWidth: cw height: h ascent: a first: firstCode!
+		xTable: xs height: h ascent: a first: firstCode!
 default
-	Default == nil ifTrue: [Default := self balloon5x9].
-	^Default! !
+	"Balloon's font: proportional, from Lantern's 5 by 9."
+	Default == nil ifTrue: [Default := self balloon].
+	^Default!
+bold
+	"The default font, made bold as Smalltalk-80 made its bold faces: each
+	glyph over itself one pixel to the right, a column wider."
+	Bold == nil ifTrue: [Bold := self default emboldened].
+	^Bold! !
 
 !StrikeFont methodsFor: 'accessing'!
 height
 	^height!
 ascent
 	^ascent!
+glyphs
+	^glyphs!
+xTable
+	^xTable!
 characterWidth
-	^characterWidth!
+	"The width of a typical character (an n), where one is wanted."
+	^self widthOfCharacter: $n!
+widthOfCharacter: aCharacter
+	| i |
+	i := aCharacter value - first + 1.
+	(i < 1 or: [i >= xTable size]) ifTrue: [i := 63 - first + 1].
+	^(xTable at: i + 1) - (xTable at: i)!
 widthOf: aString
-	^aString size * characterWidth! !
+	| w |
+	w := 0.
+	aString do: [:c | w := w + (self widthOfCharacter: c)].
+	^w! !
 
 !StrikeFont methodsFor: 'displaying'!
 displayString: aString on: aForm at: aPoint
@@ -492,28 +519,46 @@ displayString: aString on: aForm at: aPoint rule: rule
 	^self displayString: aString on: aForm at: aPoint clippingBox: aForm boundingBox rule: rule!
 displayString: aString on: aForm at: aPoint clippingBox: aRectangle rule: rule
 	"Copy each character's glyph from the font's strip, inside aRectangle;
-	characters it has no glyph for show as a question mark."
-	| bb code x |
+	characters it has no glyph for show as a question mark, and a tab as a
+	space."
+	| bb i x w |
 	bb := (BitBlt toForm: aForm)
 		sourceForm: glyphs;
 		combinationRule: rule;
-		clipRect: aRectangle;
-		width: characterWidth height: height.
+		clipRect: aRectangle.
 	x := aPoint x.
 	aString do: [:c |
-		code := c value.
-		code = 9 ifTrue: [code := 32].   "a tab: one column, blank"
-		(code < first or: [code >= (first + (glyphs width // characterWidth))]) ifTrue: [code := 63].
-		bb sourceOrigin: (code - first * characterWidth) @ 0;
+		i := c value = 9 ifTrue: [32 - first + 1] ifFalse: [c value - first + 1].
+		(i < 1 or: [i >= xTable size]) ifTrue: [i := 63 - first + 1].
+		w := (xTable at: i + 1) - (xTable at: i).
+		bb sourceOrigin: (xTable at: i) @ 0;
 			destOrigin: x @ aPoint y;
+			width: w height: height;
 			copyBits.
-		x := x + characterWidth].
+		x := x + w].
 	^x @ aPoint y! !
 
+!StrikeFont methodsFor: 'emphasis'!
+emboldened
+	"A copy whose glyphs are each ORed over themselves a pixel to the
+	right: each one column wider."
+	| xs strip x w |
+	xs := Array new: xTable size.
+	xs at: 1 put: 0.
+	1 to: xTable size - 1 do: [:i |
+		xs at: i + 1 put: (xs at: i) + (xTable at: i + 1) - (xTable at: i) + 1].
+	strip := Form width: (xs at: xs size) height: height.
+	1 to: xTable size - 1 do: [:i |
+		x := xs at: i.
+		w := (xTable at: i + 1) - (xTable at: i).
+		strip copy: (x @ 0 extent: w @ height) from: (xTable at: i) @ 0 in: glyphs rule: Form paint.
+		strip copy: (x + 1 @ 0 extent: w @ height) from: (xTable at: i) @ 0 in: glyphs rule: Form paint].
+	^StrikeFont new setGlyphs: strip xTable: xs height: height ascent: ascent first: first! !
+
 !StrikeFont methodsFor: 'private'!
-setGlyphs: aForm characterWidth: cw height: h ascent: a first: firstCode
+setGlyphs: aForm xTable: xs height: h ascent: a first: firstCode
 	glyphs := aForm.
-	characterWidth := cw.
+	xTable := xs.
 	height := h.
 	ascent := a.
 	first := firstCode! !

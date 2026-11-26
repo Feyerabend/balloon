@@ -175,6 +175,19 @@ static void frames(int n)
     for (int i = 0; i < n; i++) vm_frame(now_ms += 16.0);
 }
 
+/* Press button b at (x, y), move to item k of the menu that opens (the
+ * mouse is just above its first item, the items 13 apart), let go. */
+static void menu_choose(int x, int y, int b, int k)
+{
+    vm_event(EV_MOUSE_MOVE, x, y, 0);
+    frames(3);
+    vm_event(EV_MOUSE_DOWN, b, 0, 0);
+    frames(3);
+    vm_event(EV_MOUSE_MOVE, x, y + 8 + (k - 1) * 13, 0);
+    frames(3);
+    vm_event(EV_MOUSE_UP, b, 0, 0);
+}
+
 static void key(int code)
 {
     vm_event(EV_KEY_DOWN, code, 0, 0);
@@ -229,10 +242,11 @@ static int write_screen(const char *path)
     if (!n) { fprintf(stderr, "FAIL: the desktop did not open\n%s", console); return 0; }
     printf("ok: the kernel started and opened the desktop in %d frames\n", n);
     frames(2);
+    write_ppm("build/start.ppm");
 
     /* the Transcript window's title bar is black at its top left (24, 28);
      * drag it by (60, 40), with the mouse a frame at a time */
-    if (!bar_at(26, 29)) { fprintf(stderr, "FAIL: no title bar at (30, 31)\n"); write_ppm(path); return 0; }
+    if (!bar_at(26, 28)) { fprintf(stderr, "FAIL: no title bar at (30, 31)\n"); write_ppm(path); return 0; }
     vm_event(EV_MOUSE_MOVE, 40, 32, 0);
     frames(1);
     vm_event(EV_MOUSE_DOWN, 0, 0, 0);
@@ -243,7 +257,7 @@ static int write_screen(const char *path)
     }
     vm_event(EV_MOUSE_UP, 0, 0, 0);
     frames(3);
-    if (!bar_at(86, 69) || bar_at(26, 29)) {
+    if (!bar_at(86, 68) || bar_at(26, 28)) {
         fprintf(stderr, "FAIL: the window did not move by (60, 40)\n");
         write_ppm(path);
         return 0;
@@ -258,7 +272,7 @@ static int write_screen(const char *path)
     for (int i = 1; i <= 6; i++) vm_event(EV_MOUSE_MOVE, 100 - i * 10, 72 - i * 7 + (i == 6 ? 2 : 0), 0);
     vm_event(EV_MOUSE_UP, 0, 0, 0);
     frames(12);
-    if (!bar_at(26, 29) || bar_at(86, 69)) {
+    if (!bar_at(26, 28) || bar_at(86, 68)) {
         fprintf(stderr, "FAIL: a quick drag between two frames was lost\n");
         write_ppm(path);
         return 0;
@@ -280,7 +294,9 @@ static int write_screen(const char *path)
     vm_event(EV_MOUSE_UP, 0, 0, 0);
     frames(2);
 
-    /* type an expression and do it with Ctrl-D */
+    /* select all of the System Workspace's text (Escape), type an
+     * expression over it and do it with Ctrl-D */
+    key(27);
     type("Transcript show: 'six times seven is ', (6 * 7) printString; cr");
     key(4);
     if (!expect("six times seven is 42")) return 0;
@@ -294,21 +310,24 @@ static int write_screen(const char *path)
     if (interp_state() != RUN_RUNNING) { fprintf(stderr, "FAIL: the error stopped the machine\n"); return 0; }
     frames(5);
     /* the debugger's window: its label bar is black at the top left */
-    if (!bar_at(44, 37)) { fprintf(stderr, "FAIL: no debugger\n"); write_ppm(path); return 0; }
+    if (!bar_at(44, 36)) { fprintf(stderr, "FAIL: no debugger\n"); write_ppm(path); return 0; }
+    write_ppm("build/notifier.ppm");
+    printf("ok: an error opens a notifier, on the methods that were running\n");
+    /* debug, its second item: the whole debugger */
+    menu_choose(100, 80, 1, 2);
+    frames(15);
+    if (!bar_at(44, 36) || interp_state() != RUN_RUNNING) {
+        fprintf(stderr, "FAIL: debug did not open the debugger\n%s", console);
+        write_ppm(path);
+        return 0;
+    }
     write_ppm("build/debugger.ppm");
-    printf("ok: an error opens the debugger, on the methods that were running\n");
+    printf("ok: debug, in the notifier, opens the debugger\n");
     /* step, the third item: on to the next message sent, in a new debugger */
-    vm_event(EV_MOUSE_MOVE, 100, 80, 0);
-    frames(3);
-    vm_event(EV_MOUSE_DOWN, 1, 0, 0);
-    frames(3);
-    vm_event(EV_MOUSE_MOVE, 100, 80 + 2 * 13, 0);
-    frames(3);
-    if (getenv("SHOT_TRACE")) interp_trace = 1;
-    vm_event(EV_MOUSE_UP, 1, 0, 0);
+    menu_choose(100, 80, 1, 3);
     frames(20);
     interp_trace = 0;
-    if (!bar_at(44, 37) || interp_state() != RUN_RUNNING) {
+    if (!bar_at(44, 36) || interp_state() != RUN_RUNNING) {
         fprintf(stderr, "FAIL: step did not stop in a debugger\n%s", console);
         write_ppm(path);
         return 0;
@@ -316,13 +335,9 @@ static int write_screen(const char *path)
     write_ppm("build/step.ppm");
     printf("ok: step stops at the next message, in a debugger\n");
     /* the yellow button on its list of frames: proceed, the first item */
-    vm_event(EV_MOUSE_MOVE, 100, 80, 0);
-    frames(3);
-    vm_event(EV_MOUSE_DOWN, 1, 0, 0);
-    frames(3);
-    vm_event(EV_MOUSE_UP, 1, 0, 0);
+    menu_choose(100, 80, 1, 1);
     frames(5);
-    if (bar_at(44, 37) || interp_state() != RUN_RUNNING) {
+    if (bar_at(44, 36) || interp_state() != RUN_RUNNING) {
         fprintf(stderr, "FAIL: proceed did not close the debugger\n%s", console);
         write_ppm(path);
         return 0;
@@ -331,14 +346,11 @@ static int write_screen(const char *path)
     vm_event(EV_MOUSE_MOVE, 400, 440, 0);     /* back into the Workspace */
     frames(3);
 
-    /* the yellow button's menu, let go on its first item: do it */
+    /* the yellow button's menu, in Smalltalk-80's order: again, undo,
+     * copy, cut, paste, do it; let go on do it, the sixth item */
     key(13);
     type("Transcript show: 'done from the menu'; cr");
-    vm_event(EV_MOUSE_MOVE, 400, 300, 0);
-    frames(2);
-    vm_event(EV_MOUSE_DOWN, 1, 0, 0);
-    frames(3);
-    vm_event(EV_MOUSE_UP, 1, 0, 0);
+    menu_choose(400, 300, 1, 6);
     if (!expect("done from the menu")) return 0;
     printf("ok: the yellow button's menu did it\n");
 
@@ -357,20 +369,14 @@ static int write_screen(const char *path)
     key(4);
     if (!expect("Error: nil does not understand #zork")) return 0;
     frames(5);
-    if (!bar_at(44, 37)) { fprintf(stderr, "FAIL: no second debugger\n"); return 0; }
-    vm_event(EV_MOUSE_MOVE, 100, 80, 0);
-    frames(3);
-    vm_event(EV_MOUSE_DOWN, 1, 0, 0);
-    frames(3);
-    vm_event(EV_MOUSE_MOVE, 100, 80 + 13, 0);
-    frames(3);
-    vm_event(EV_MOUSE_UP, 1, 0, 0);
+    if (!bar_at(44, 36)) { fprintf(stderr, "FAIL: no second notifier\n"); return 0; }
+    menu_choose(100, 80, 1, 3);
     frames(5);
-    if (bar_at(44, 37) || interp_state() != RUN_RUNNING) {
+    if (bar_at(44, 36) || interp_state() != RUN_RUNNING) {
         fprintf(stderr, "FAIL: abandon did not close the debugger\n%s", console);
         return 0;
     }
-    printf("ok: abandon closes the debugger and goes back to the windows\n");
+    printf("ok: abandon, in a notifier, goes back to the windows\n");
 
     /* a process in the background, ticking with a Delay, while the
      * windows go on taking keys */
@@ -391,20 +397,16 @@ static int write_screen(const char *path)
     key(4);
     if (!expect("Error: 3 does not understand #zork")) return 0;
     frames(10);
-    if (!bar_at(44, 37) || interp_state() != RUN_RUNNING) {
+    if (!bar_at(44, 36) || interp_state() != RUN_RUNNING) {
         fprintf(stderr, "FAIL: no debugger on the background process\n%s", console);
         write_ppm(path);
         return 0;
     }
     write_ppm("build/process.ppm");
-    vm_event(EV_MOUSE_MOVE, 100, 80, 0);
-    frames(3);
-    vm_event(EV_MOUSE_DOWN, 1, 0, 0);
-    frames(3);
-    vm_event(EV_MOUSE_UP, 1, 0, 0);
+    menu_choose(100, 80, 1, 1);
     if (!expect("after zork")) return 0;
     frames(5);
-    if (bar_at(44, 37)) { fprintf(stderr, "FAIL: the debugger stayed\n"); return 0; }
+    if (bar_at(44, 36)) { fprintf(stderr, "FAIL: the debugger stayed\n"); return 0; }
     printf("ok: an error in a background process opens a debugger; proceed lets it finish\n");
     vm_event(EV_MOUSE_MOVE, 400, 440, 0);
     frames(3);
@@ -422,7 +424,7 @@ static int write_screen(const char *path)
     frames(10);
     /* fitted at the mouse, 300 by 160, and moved onto the screen: its
      * label bar is at the top of (340, 320) */
-    if (!bar_at(344, 321) || interp_state() != RUN_RUNNING) {
+    if (!bar_at(344, 320) || interp_state() != RUN_RUNNING) {
         fprintf(stderr, "FAIL: the Inspector is not in front, whole\n%s", console);
         write_ppm(path);
         return 0;
@@ -430,12 +432,29 @@ static int write_screen(const char *path)
     write_ppm("build/inspector.ppm");
     printf("ok: a doIt opens an Inspector in front, and the Workspace behind it leaves it be\n");
 
-    /* the gray background's menu: open browser, its first item */
+    /* a click (pressed and let go where it opened) leaves a menu open,
+     * and a second click chooses: open workspace, the second item */
     vm_event(EV_MOUSE_MOVE, 626, 8, 0);
     frames(3);
     vm_event(EV_MOUSE_DOWN, 1, 0, 0);
-    frames(3);
+    frames(2);
     vm_event(EV_MOUSE_UP, 1, 0, 0);
+    frames(3);
+    vm_event(EV_MOUSE_MOVE, 626, 8 + 8 + 13, 0);
+    frames(3);
+    vm_event(EV_MOUSE_DOWN, 1, 0, 0);
+    frames(2);
+    vm_event(EV_MOUSE_UP, 1, 0, 0);
+    frames(10);
+    if (!bar_at(202, 180) || interp_state() != RUN_RUNNING) {
+        fprintf(stderr, "FAIL: a click, then a click, did not open a workspace\n%s", console);
+        write_ppm(path);
+        return 0;
+    }
+    printf("ok: a menu stays open after a click, and a second click chooses\n");
+
+    /* the gray background's menu: open browser, its first item */
+    menu_choose(626, 8, 1, 1);
     frames(20);
     /* a category (the third), a class, a protocol and a method, each the first */
     static const int clicks[4][2] = { { 40, 54 }, { 190, 32 }, { 340, 32 }, { 490, 32 } };

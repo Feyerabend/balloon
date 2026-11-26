@@ -38,6 +38,8 @@ debugger on it. `Smalltalk snapshot` saves it all, and it is resumed at
 the next visit. Below: the Blue Book's bytecode interpreter, BitBlt, LargeIntegers,
 and the object memory with the book's object table. Next: the Star.
 
+![A notifier, after 3 foo: proceed, debug or abandon](docs/notifier.png)
+
 ![The Debugger, after 3 foo: the frames, the source of the one chosen with the message it is in selected, its variables](docs/debugger.png)
 
 ![A step: the debugger has stopped at the next message, System yield, in controlLoop](docs/step.png)
@@ -45,6 +47,14 @@ and the object memory with the book's object table. Next: the Star.
 ![An error in a background process: it has stopped, and the debugger shows its stack, down to where it was forked](docs/process.png)
 
 ![The System Browser: categories, classes, protocols, methods, and the source of the one chosen](docs/browser.png)
+
+## Getting started
+
+[docs/GUIDE.md](docs/GUIDE.md) is the first hour: the three mouse buttons
+and their menus, text and the keys, trying things, changing the system in
+the Browser (methods and classes), the notifier and the debugger,
+processes, and keeping what you did. The same is in the System Workspace,
+the window open when Balloon starts, as lines to do.
 
 ## Try it
 

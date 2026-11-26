@@ -394,6 +394,42 @@ the inspector, and a Star document can be opened in a Smalltalk browser.
   - **Not yet:** input as a Semaphore signalled by the machine (the
     Sensor still takes the mouse a frame at a time); a doIt's source, in
     the debugger, is the last doIt's.
+- **M8 — done (2026-11-26).** Smalltalk-80 as it looked and worked:
+  - **A proportional font**, made from Lantern's 5x9 by `tools/mkfont.py`:
+    each glyph cut to the columns it inks, with a column of space, in a
+    strip with the Blue Book's `xTable`; a **bold** face made in Smalltalk
+    as Smalltalk-80 made its bold faces. Text is laid out in pixels: it
+    wraps at the view's width, tabs go to stops every 24 pixels, and the
+    caret and the mouse follow.
+  - **Windows** with a **label tab** at the top left, reversed for the
+    window in front; **scroll bars** to the left of a text or a list while
+    the mouse is in it (a page back or on, or drag the marker); the blue
+    menu's **move, frame** (draw a new size; the panes keep their parts),
+    **collapse / expand**, under, close.
+  - **The editor** (ParagraphEditor's): double-click selects a word, or
+    what is between brackets or quotes; **undo** (a run of typing is one
+    change) and **again**; the arrow keys; the yellow menu in
+    Smalltalk-80's order: again, undo, copy, cut, paste, do it, print it,
+    inspect it, accept, cancel.
+  - **Tools**: the Browser's methods have **senders, implementors** (a
+    MessageSet of methods with their source) and **remove**, its classes
+    **references**, its protocols **add protocol**; a **notifier** before
+    the debugger (proceed, debug, abandon); a **Prompter** (FillInTheBlank)
+    and a confirmer (a menu with a question above it).
+  - **The System Workspace**, open at the start: what to try, and how;
+    and **docs/GUIDE.md**, the first hour.
+  - Menus open with the mouse just above their first item: held and let
+    go on an item, as in Smalltalk-80, or clicked, and they stay until a
+    second click chooses (for trackpads). Text wraps at spaces. While the
+    start screen shows, the page runs the machine in timed slices besides
+    the frames, so that the start is quick where frames are few.
+  - **Tests:** 309 expressions (widths of the font, laid-out text, words
+    and brackets, undo and again, the caret, panes kept in their parts
+    on a new frame, collapsing, finding senders and implementors, removing
+    a method); the screen test goes through the notifier into the
+    debugger. Found on the way: a scroll bar put back what had been under
+    it after its window closed; a list kept dragging the selection back
+    into sight when scrolled.
 - **S1 — the Star desktop.** Icons for documents, folders and the
   wastebasket; the generic keys Move, Copy, Delete, Props, Again, Undo
   (on function keys); property sheets. **The `star` edition.**

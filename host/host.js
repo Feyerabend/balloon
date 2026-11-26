@@ -14,7 +14,8 @@ const MOD = { CONTROL: 0x01, META: 0x02, COMMAND: 0x04, SHIFT: 0x10 };
 
 // Keys that are not characters, as the control characters Smalltalk-80
 // reads for them.
-const CONTROL = { Enter: 13, Backspace: 8, Tab: 9, Escape: 27, Delete: 127 };
+const CONTROL = { Enter: 13, Backspace: 8, Tab: 9, Escape: 27, Delete: 127,
+                  ArrowLeft: 28, ArrowRight: 29, ArrowUp: 30, ArrowDown: 31 };
 
 function mods(e) {
   return (e.ctrlKey ? MOD.CONTROL : 0) | (e.altKey ? MOD.META : 0) |
@@ -226,13 +227,13 @@ async function main() {
   });
   canvas.addEventListener("contextmenu", e => e.preventDefault());
   // the wheel scrolls the text or list under the mouse: three lines a
-  // notch, as the characters 30 (up) and 31 (down), which no key types
+  // notch, as the characters 17 (up) and 18 (down)
   let wheel = 0;
   canvas.addEventListener("wheel", e => {
     e.preventDefault();
     wheel += e.deltaY;
     while (Math.abs(wheel) >= 40) {
-      post(EV.KEY_DOWN, wheel > 0 ? 31 : 30, 0, 0);
+      post(EV.KEY_DOWN, wheel > 0 ? 18 : 17, 0, 0);
       wheel -= Math.sign(wheel) * 40;
     }
   }, { passive: false });
@@ -288,6 +289,19 @@ async function main() {
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+
+  // While the start screen shows, nothing needs to answer the mouse: run
+  // slices besides the frames, some 40 ms at a time, so that the start is
+  // quick even where the browser gives few frames (a tab in the back).
+  function bootSlice() {
+    if (!starting || vm.vm_display_ready() || vm.vm_state() !== 0) return;
+    const t0 = performance.now();
+    while (!vm.vm_display_ready() && vm.vm_state() === 0 && performance.now() - t0 < 40)
+      vm.vm_frame(t0);
+    startProgress();
+    setTimeout(bootSlice, 0);
+  }
+  setTimeout(bootSlice, 0);
 }
 
 main().catch(err => {

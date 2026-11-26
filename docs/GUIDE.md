@@ -1,0 +1,173 @@
+# Getting started with Balloon
+
+Balloon is Smalltalk-80 as the Blue Book and the Orange Book describe it,
+in a browser tab. This guide is for the first hour: how to get about, how
+to try things, how to change the system while it runs. Everything it
+shows is also in the **System Workspace**, the window that is open when
+Balloon starts, as lines you can do.
+
+## Opening it
+
+Open `build/web/balloon.html` (or run `make serve` and go to
+http://localhost:8743/). A start screen shows how far the compiler has
+come compiling the system; then the Transcript and the System Workspace
+open on a gray screen. What you do is saved a moment after you stop, and
+comes back the next time; `balloon.html?fresh` starts afresh.
+
+The screen is the window, in pixels of 2 by 2. Cmd (or Ctrl) with `+` and
+`-` makes the pixels larger or smaller; Cmd `0` goes back to 2.
+
+## The mouse
+
+Smalltalk-80's mouse had three buttons, named by colour:
+
+| Button | Which | What it does |
+|---|---|---|
+| red | left | select: put the caret, drag a selection, choose in a list, drag a window by its label |
+| yellow | middle, or **Option**-click | a menu of what to do with the selection |
+| blue | right, or **Ctrl**-click | a menu of what to do with the window |
+
+The window in front has its label reversed, white on black. A click in
+another window brings it to the front.
+
+A menu appears where the button was pressed. Hold the button down, move
+to an item and let go, as in Smalltalk-80; or click once, and the menu
+stays until a second click chooses (or a click outside it, nothing).
+
+**The blue menu** (on a window): **move** (the window follows the mouse
+until you click), **frame** (press where its top left is to be, drag to
+its bottom right), **collapse** (only the label stays; the blue menu then
+has **expand**), **under** (behind the others), **close**.
+
+**On the gray**, the yellow or blue button gives: open browser, open
+workspace, open transcript, system workspace, restore display, save,
+forget saved image.
+
+**Scroll bars** appear to the left of a text or a list when the mouse goes
+into it and there is more than shows: click above the gray marker to go
+back a page, below it to go on a page, or drag the marker. The wheel
+scrolls too.
+
+## Text
+
+Type, and the text goes in where the caret is, or over the selection.
+Double-click selects a word, or what is between brackets or quotes when
+you double-click just inside them. The arrow keys move the caret.
+
+**The yellow menu** in text, in Smalltalk-80's order:
+
+| Item | |
+|---|---|
+| again | find what you last replaced, and replace it the same way |
+| undo | undo the last change (a run of typing is one) |
+| copy, cut, paste | |
+| do it | evaluate the selection, or with none, the line the caret is in |
+| print it | the same, and put what it answers in the text, selected |
+| inspect it | the same, and open an Inspector on what it answers |
+| accept | keep the text: in a browser, compile it |
+| cancel | go back to the text as it was |
+
+From the keyboard: **Ctrl-D** do it, **Ctrl-P** print it, **Ctrl-Z**
+undo, Ctrl-C, Ctrl-X, Ctrl-V, and **Escape** selects all.
+
+## Trying things
+
+In the System Workspace (or a new Workspace), put the caret in a line and
+do it, or print it:
+
+```smalltalk
+3 + 4
+100 factorial
+#(3 1 2) asSortedArray
+'hello' asUppercase reversed
+Transcript show: 'Hello from Balloon'; cr
+(3 @ 4) inspect
+```
+
+## Changing the system: the Browser
+
+`Browser open` (or open browser, on the gray) opens the **System
+Browser**. Its four lists are, left to right, the categories of classes,
+the classes of the category chosen, the protocols of the class chosen,
+and the methods of the protocol chosen; below them is the text of the
+method chosen, or of the class's definition.
+
+To **change a method**: choose it, edit its text, and accept (the yellow
+menu). It is compiled at once, and the next message uses it.
+
+To **add a method**: choose a class and a protocol, write the method over
+the template, and accept. A new protocol comes from **add protocol**, on
+the yellow menu of the protocols.
+
+To **define a class**: choose a category and no class (choose the class
+chosen again to unchoose it), and fill in the definition shown, for
+instance
+
+```smalltalk
+Object subclass: #Counter
+	instanceVariableNames: 'count'
+	classVariableNames: ''
+	category: 'My Classes'
+```
+
+and accept it. Then choose it, choose **add protocol**, and accept
+methods into it:
+
+```smalltalk
+increment
+	count := (count == nil ifTrue: [0] ifFalse: [count]) + 1.
+	^count
+```
+
+In a workspace, `c := Counter new. c increment; increment` prints 2 (a
+temporary of the workspace's line: write `| c |` before it, on the same
+line).
+
+The yellow menu of the methods has **senders** and **implementors** of
+the one chosen, each a list of methods with their source, and **remove**;
+the menu of the classes has **instance** and **class** (to see the class's
+own methods), and **references**.
+
+## Errors and the debugger
+
+`3 zork` opens a **notifier**: the error, and the methods that were
+running. Its yellow menu: **proceed** (go on, as if the method that
+failed had answered nil), **debug**, **abandon**.
+
+**debug** opens the **Debugger**: the methods that were running (choose
+one), its source with the message it stands at selected, its variables
+(self, the receiver's fields, its temporaries) and the value of the one
+chosen. Its yellow menu: proceed, abandon, **step** (on to the next
+message this method sends), **send** (into the next method), **restart**
+(begin this method again), inspect receiver, inspect field. Edit a
+method's text in it and accept, then restart, to try a fix.
+
+## Processes
+
+```smalltalk
+[5 timesRepeat: [Transcript show: 'tick'; cr. (Delay forMilliseconds: 500) wait]] forkAt: 3
+```
+
+runs in the background while the windows go on. Processes are the Blue
+Book's: `fork`, `forkAt:`, Semaphores, `Processor yield`, `Delay`,
+`SharedQueue`. An error in a background process stops it, and opens a
+notifier on it.
+
+## Keeping what you did
+
+A snapshot of the whole machine (its objects, its windows, the methods
+running) is saved in the browser a moment after you stop, and the next
+visit goes on from it. `Smalltalk snapshot` saves at once;
+`Smalltalk forgetSnapshot` (or forget saved image, on the gray) makes the
+next start a fresh one.
+
+## How it differs from Smalltalk-80
+
+- One font, Balloon's own (from Lantern's 5 by 9), proportional, with a
+  bold face; Smalltalk-80 had Xerox's fonts, in several sizes and faces.
+- No files: no file list, file in or file out, no sources and changes
+  files. The sources are in the image.
+- No Fractions or Floats yet.
+- New windows open where Balloon places them; Smalltalk-80 had you draw
+  each one's frame.
+- [docs/HISTORY.md](HISTORY.md) sets out the rest, part by part.

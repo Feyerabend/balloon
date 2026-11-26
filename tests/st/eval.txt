@@ -222,9 +222,13 @@ Compiler evaluate: '100 factorial / 98 factorial' ==> 9900
 | f n | f := Form extent: 32 @ 32. (Pen on: f) place: 0 @ 0; goto: 31 @ 31. n := 0. 0 to: 31 do: [:i | n := n + (f valueAt: i @ i)]. n ==> 32
 | f n | f := Form extent: 32 @ 32. (Pen on: f) place: 31 @ 0; goto: 0 @ 9. n := 0. 0 to: 31 do: [:x | 0 to: 31 do: [:y | n := n + (f valueAt: x @ y)]]. n ==> 32
 | f n | f := Form extent: 12 @ 11. n := 0. 'Hi' displayOn: f at: 0 @ 0. 0 to: 11 do: [:x | 0 to: 10 do: [:y | n := n + (f valueAt: x @ y)]]. n ==> 26
-| f | f := Form extent: 60 @ 11. 'Hi' displayOn: f at: 0 @ 0 ==> 12@0
+| f | f := Form extent: 60 @ 11. 'Hi' displayOn: f at: 0 @ 0 ==> 10@0
 StrikeFont default height ==> 11
 StrikeFont default widthOf: 'abc' ==> 18
+StrikeFont default widthOf: 'il!' ==> 10
+(StrikeFont default widthOf: 'm') > (StrikeFont default widthOf: 'i') ==> true
+StrikeFont bold widthOf: 'abc' ==> 21
+StrikeFont bold height ==> 11
 | f g | f := Form extent: 16 @ 16. g := Form extent: 16 @ 16. f fillBlack. g copy: (4 @ 4 extent: 2 @ 2) from: 0 @ 0 in: f rule: Form store. (g valueAt: 5 @ 5) + (g valueAt: 6 @ 6) ==> 1
 | f | f := Form extent: 16 @ 2. f fill: f boundingBox mask: Form gray. (f valueAt: 0 @ 0) + (f valueAt: 1 @ 0) + (f valueAt: 1 @ 1) ==> 2
 | f | f := Form extent: 16 @ 1. f fillBlack. f reverse: f boundingBox. f valueAt: 9 @ 0 ==> 0
@@ -250,8 +254,12 @@ Transcript lines size > 0 ==> true
 | d | d := Dictionary new. 1 to: 20 do: [:i | d at: i put: i]. 1 to: 20 by: 2 do: [:i | d removeKey: i]. (d at: 4 ifAbsent: [0]) + (d at: 5 ifAbsent: [0]) ==> 4
 | o | o := OrderedCollection new. o add: 2; add: 3; addFirst: 1. o asArray ==> (1 2 3 )
 (PopUpMenu labels: #('a' 'bb')) itemHeight ==> 13
-(StandardSystemView label: 'x' frame: (0 @ 0 extent: 100 @ 50)) contentsFrame ==> 0@15 corner: 100@50
+(StandardSystemView label: 'x' frame: (0 @ 0 extent: 100 @ 50)) contentsFrame ==> 0@12 corner: 100@50
 Transcript contents size > 0 ==> true
+| v | v := StandardSystemView label: 'x' frame: (0 @ 0 extent: 200 @ 100). v addSubView: (TextView on: (StringHolder on: 'a')) in: (0 @ 0 corner: 50 @ 100). v reframe: (10 @ 10 extent: 400 @ 200). v subViews first frame ==> 11@23 corner: 211@209
+| v | v := StandardSystemView label: 'x' frame: (0 @ 0 extent: 200 @ 100). v collapse. (v containsPoint: 100 @ 60) | (v containsPoint: 4 @ 4) not ==> false
+| v | v := StandardSystemView label: 'x' frame: (0 @ 0 extent: 200 @ 100). v containsPoint: 100 @ 60 ==> true
+| v | v := StandardSystemView label: 'x' frame: (0 @ 0 extent: 200 @ 100). v containsPoint: 150 @ 4 ==> false
 Probe new here ==> 'Probe>>here'
 SubProbe new here ==> 'SubProbe(Probe)>>here'
 
@@ -296,15 +304,36 @@ Probe stepIntoDemo ==> ('Probe class>>seven' 7 )
 | b | b := Browser new. b categoryIndex: (b categoryList indexOf: #'Tests-Made'). b classIndex: 0. (b text copyFrom: 1 to: 29) ==> 'Object subclass: #NameOfClass'
 'one two  three' substrings ==> ('one' 'two' 'three' )
 
+# Finding methods, removing one, asking
+(Smalltalk implementorsOf: #factorial) size ==> 1
+((Smalltalk implementorsOf: #factorial) first at: 1) ==> Integer
+(Smalltalk sendersOf: #factorial) isEmpty ==> false
+((Smalltalk sendersOf: #printString:) collect: [:p | p at: 2]) includes: #printString ==> true
+Probe compile: 'zzTemporary ^1'. Probe removeSelector: #zzTemporary. Probe includesSelector: #zzTemporary ==> false
+Probe compile: 'zzTemporary ^1'. Probe removeSelector: #zzTemporary. Probe sourceCodeAt: #zzTemporary ==> nil
+Prompter request: 'Name?' initialAnswer: 'Ada' ==> 'Ada'
+
 # Doing a line: the whole of it, however it wraps
 | v c | v := TextView on: (StringHolder on: '1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10'). v frame: (0 @ 0 extent: 64 @ 50). c := v controller. c lineStarts size > 1 ==> true
 | v c | v := TextView on: (StringHolder on: '1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10'). v frame: (0 @ 0 extent: 64 @ 50). c := v controller. c selectFrom: 30 to: 29. c doIt ==> 55
 
+# The editor: words, brackets, undo, again, the caret
+| v c | v := TextView on: (StringHolder on: 'foo bar: baz'). v frame: (0 @ 0 extent: 200 @ 50). c := v controller. c selectWordAt: 6. c selection ==> 'bar:'
+| v c | v := TextView on: (StringHolder on: 'x := (3 + (4 * 5)) * 2'). v frame: (0 @ 0 extent: 200 @ 50). c := v controller. c selectWordAt: 7. c selection ==> '3 + (4 * 5)'
+| v c | v := TextView on: (StringHolder on: 'say ''hello'' now'). v frame: (0 @ 0 extent: 200 @ 50). c := v controller. c selectWordAt: 11. c selection ==> 'hello'
+| v c | v := TextView on: (StringHolder on: 'abc'). v frame: (0 @ 0 extent: 200 @ 50). c := v controller. c selectFrom: 2 to: 2. c replaceSelectionWith: 'XY'. c undo. c text ==> 'abc'
+| v c | v := TextView on: (StringHolder on: 'abc'). v frame: (0 @ 0 extent: 200 @ 50). c := v controller. c selectFrom: 2 to: 2. c replaceSelectionWith: 'XY'. c undo. c undo. c text ==> 'aXYc'
+| v c | v := TextView on: (StringHolder on: 'abc'). v frame: (0 @ 0 extent: 200 @ 50). c := v controller. c selectFrom: 1 to: 0. c typed: $x; typed: $y. c undo. c text ==> 'abc'
+| v c | v := TextView on: (StringHolder on: 'a cat, a cat'). v frame: (0 @ 0 extent: 200 @ 50). c := v controller. c selectFrom: 3 to: 5. c typed: $d; typed: $o; typed: $g. c again. c text ==> 'a dog, a dog'
+| v c | v := TextView on: (StringHolder on: 'ab' , (String with: Character lf) , 'cd'). v frame: (0 @ 0 extent: 200 @ 50). c := v controller. c selectFrom: 2 to: 1. c moveCaretLines: 1. c selectFrom: 5 to: 4. c moveCaret: 1. c selection size ==> 0
+
+| v c | v := TextView on: (StringHolder on: 'one two three four five six seven'). v frame: (0 @ 0 extent: 70 @ 50). c := v controller. c lineStarts asArray ==> (1 9 20 29 )
+
 # Tab stops in text
-| v c | v := TextView on: (StringHolder on: (String with: Character tab) , 'ab'). v frame: (0 @ 0 extent: 200 @ 50). c := v controller. c columnOf: 2 ==> 4
-| v c | v := TextView on: (StringHolder on: (String with: Character tab) , 'ab'). v frame: (0 @ 0 extent: 200 @ 50). c := v controller. c expanded: c text ==> '    ab'
+| v c | v := TextView on: (StringHolder on: (String with: Character tab) , 'ab'). v frame: (0 @ 0 extent: 200 @ 50). c := v controller. c xOf: 2 ==> 24
+| v c | v := TextView on: (StringHolder on: (String with: Character tab) , 'ab'). v frame: (0 @ 0 extent: 200 @ 50). c := v controller. c xOf: 3 ==> 30
 | v c | v := TextView on: (StringHolder on: (String with: Character tab) , 'ab'). v frame: (0 @ 0 extent: 200 @ 50). c := v controller. c indexAt: c textOrigin + (25 @ 0) ==> 2
-| v c | v := TextView on: (StringHolder on: 'ab' , (String with: Character tab) , 'c'). v frame: (0 @ 0 extent: 200 @ 50). c := v controller. c columnOf: 4 ==> 4
+| v c | v := TextView on: (StringHolder on: 'ab' , (String with: Character tab) , 'c'). v frame: (0 @ 0 extent: 200 @ 50). c := v controller. c xOf: 4 ==> 24
 
 # Processes, semaphores, priorities
 | s r | s := Semaphore new. r := OrderedCollection new. [r add: 1. s signal] fork. s wait. r add: 2. r asArray ==> (1 2 )
