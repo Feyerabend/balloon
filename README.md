@@ -22,11 +22,14 @@ images, fonts or artwork.
 
 ## Status
 
-M1: the build, the Display (a 1-bit Form), BitBlt with all sixteen
-combination rules, tested against a model of the book's definition, a
-placeholder desktop with a window to drag, and the object memory: the Blue
-Book's object table with 32-bit pointers, a mark-compact collector and
-`become:`. Next is the interpreter. See [PLAN.md](PLAN.md) for
+M2: Smalltalk runs. The Blue Book's bytecode interpreter runs a first
+image built from `st/kernel` (about 310 methods, from Object to Dictionary)
+by a bootstrap compiler, natively and in the browser, where the Transcript
+goes to the console. Below it: the object memory, with the book's object
+table and 32-bit pointers, a mark-compact collector and `become:`; BitBlt
+with all sixteen rules; and the Display, which still shows a placeholder
+desktop until Smalltalk draws on it (M4). Next is the compiler written in
+Smalltalk. See [PLAN.md](PLAN.md) for
 the way from here to the `smalltalk` and `star` editions.
 
 ![M0: a gray desktop and a window, drawn with BitBlt](docs/m0.png)
@@ -36,11 +39,13 @@ the way from here to the `smalltalk` and `star` editions.
 ```
 make            # build the browser version into build/web/
 make test       # native checks; writes build/shot.png
+make run        # run the kernel image natively
 make stress     # the object memory, collecting at every allocation
 make serve      # http://localhost:8743/
 ```
 
-Or open `build/web/balloon.html`: the whole machine in one file.
+Or open `build/web/balloon.html`: the whole machine in one file. Its
+Transcript is in the browser's console.
 
 Needs clang with the WebAssembly target and `wasm-ld` (on macOS:
 `brew install llvm lld`), and Python 3 for the build tools.
@@ -49,8 +54,8 @@ Needs clang with the WebAssembly target and `wasm-ld` (on macOS:
 
 | Directory | Holds |
 |-----------|-------|
-| `vm/`     | the virtual machine, in C: Display, BitBlt, object memory, and (to come) the interpreter |
+| `vm/`     | the virtual machine, in C: object memory, interpreter, image loader, BitBlt, Display |
 | `host/`   | the browser page and `host.js` |
-| `st/`     | the Smalltalk sources, in layers: kernel, graphics, mvc, star |
-| `tests/`  | native checks |
-| `tools/`  | build tools: the single-file page, PNG output, (to come) the bootstrap compiler |
+| `st/`     | the Smalltalk sources, in layers: kernel (now), graphics, mvc, star (to come) |
+| `tests/`  | native checks, and Smalltalk expressions with their expected values |
+| `tools/`  | build tools: the bootstrap compiler `stc.py`, the single-file page, PNG output |

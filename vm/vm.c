@@ -1,14 +1,21 @@
 /* vm.c — the machine: the Display, the cursor, input, and the frame loop.
  *
- * There is no interpreter yet (M2, see PLAN.md); vm_init() starts an empty
- * object memory (vm/om.c) for it. Until it runs, the
- * frame loop runs the placeholder in vm/demo.c, which draws with BitBlt the
- * way the Smalltalk world will: a gray desktop and a window you can drag.
+ * vm_init() loads the kernel image (build/kernel.image, built from st/kernel
+ * and compiled into this program by tools/embed.py) and sends it its start
+ * message; each frame then runs the interpreter for a while. Transcript
+ * output goes to the host's console. Smalltalk cannot draw yet (M4), so the
+ * Display still shows the placeholder in vm/demo.c: a gray desktop and a
+ * window you can drag, drawn with BitBlt.
  */
 #include "machine.h"
 #include "bitblt.h"
-#include "om.h"
+#include "interp.h"
 #include "demo.h"
+#include "kernel_image.h"
+
+/* bytecodes run per frame, at most: enough to finish the kernel's start in
+ * one frame, few enough to keep the browser responsive in a long loop */
+#define FRAME_BUDGET 2000000
 
 int screen_w, screen_h;
 
@@ -32,7 +39,8 @@ int vm_init(int width, int height)
     if (height < 64) height = 64;
     if (width > SCREEN_MAX_W)  width = SCREEN_MAX_W;
     if (height > SCREEN_MAX_H) height = SCREEN_MAX_H;
-    if (!om_init(OM_MAX_HEAP_WORDS, OM_MAX_OBJECTS)) return 0;
+    if (!image_load(kernel_image, kernel_image_size, OM_MAX_HEAP_WORDS, OM_MAX_OBJECTS)) return 0;
+    interp_start();
     screen_w = width;
     screen_h = height;
     display.bits = display_bits;
@@ -45,6 +53,7 @@ int vm_init(int width, int height)
 }
 
 VM_EXPORT("vm_width")  int vm_width(void)  { return screen_w; }
+VM_EXPORT("vm_state")  int vm_state(void)  { return interp_state(); }
 VM_EXPORT("vm_height") int vm_height(void) { return screen_h; }
 
 VM_EXPORT("vm_event")
@@ -62,6 +71,7 @@ VM_EXPORT("vm_frame")
 int vm_frame(double now_ms)
 {
     (void)now_ms;
+    if (interp_state() == RUN_RUNNING) interp_run(FRAME_BUDGET);
     int d = dirty;
     dirty = 0;
     return d;

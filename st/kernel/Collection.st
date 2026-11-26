@@ -1,0 +1,500 @@
+"Collections: arrays, strings, symbols, sets, dictionaries, associations."!
+
+Object subclass: #Collection
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Collections-Abstract'!
+
+Collection subclass: #SequenceableCollection
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Collections-Abstract'!
+
+SequenceableCollection subclass: #ArrayedCollection
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Collections-Abstract'!
+
+ArrayedCollection variableSubclass: #Array
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Collections-Arrayed'!
+
+ArrayedCollection variableByteSubclass: #String
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Collections-Text'!
+
+String variableByteSubclass: #Symbol
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Collections-Text'!
+
+Collection variableSubclass: #Set
+	instanceVariableNames: 'tally'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Collections-Unordered'!
+
+Set variableSubclass: #Dictionary
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Collections-Unordered'!
+
+Dictionary variableSubclass: #MethodDictionary
+	instanceVariableNames: 'values'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Kernel-Methods'!
+
+Dictionary variableSubclass: #SystemDictionary
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Kernel-System'!
+
+Magnitude subclass: #LookupKey
+	instanceVariableNames: 'key'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Collections-Support'!
+
+LookupKey subclass: #Association
+	instanceVariableNames: 'value'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Collections-Support'!
+
+!Collection methodsFor: 'enumerating'!
+do: aBlock
+	^self subclassResponsibility!
+inject: thisValue into: binaryBlock
+	| result |
+	result := thisValue.
+	self do: [:each | result := binaryBlock value: result value: each].
+	^result!
+detect: aBlock
+	^self detect: aBlock ifNone: [self error: 'no element is suitable']!
+detect: aBlock ifNone: exceptionBlock
+	self do: [:each | (aBlock value: each) ifTrue: [^each]].
+	^exceptionBlock value!
+do: aBlock separatedBy: separatorBlock
+	| first |
+	first := true.
+	self do: [:each |
+		first ifFalse: [separatorBlock value].
+		first := false.
+		aBlock value: each]! !
+
+!Collection methodsFor: 'testing'!
+isEmpty
+	^self size = 0!
+notEmpty
+	^self size > 0!
+includes: anObject
+	self do: [:each | anObject = each ifTrue: [^true]].
+	^false!
+occurrencesOf: anObject
+	| n |
+	n := 0.
+	self do: [:each | anObject = each ifTrue: [n := n + 1]].
+	^n! !
+
+!Collection methodsFor: 'accessing'!
+size
+	| n |
+	n := 0.
+	self do: [:each | n := n + 1].
+	^n! !
+
+!Collection methodsFor: 'printing'!
+printString
+	| s |
+	s := self class name , ' ('.
+	self do: [:each | s := s , each printString , ' '].
+	^s , ')'! !
+
+!SequenceableCollection methodsFor: 'accessing'!
+first
+	^self at: 1!
+last
+	^self at: self size!
+indexOf: anObject
+	1 to: self size do: [:i | (self at: i) = anObject ifTrue: [^i]].
+	^0! !
+
+!SequenceableCollection methodsFor: 'comparing'!
+= aCollection
+	self class == aCollection class ifFalse: [^false].
+	self size = aCollection size ifFalse: [^false].
+	1 to: self size do: [:i | (self at: i) = (aCollection at: i) ifFalse: [^false]].
+	^true!
+hash
+	^self size! !
+
+!SequenceableCollection methodsFor: 'enumerating'!
+do: aBlock
+	1 to: self size do: [:i | aBlock value: (self at: i)]!
+reverseDo: aBlock
+	self size to: 1 by: -1 do: [:i | aBlock value: (self at: i)]!
+keysAndValuesDo: aBlock
+	1 to: self size do: [:i | aBlock value: i value: (self at: i)]!
+collect: aBlock
+	| result |
+	result := self species new: self size.
+	1 to: self size do: [:i | result at: i put: (aBlock value: (self at: i))].
+	^result!
+select: aBlock
+	| n result j |
+	n := 0.
+	self do: [:each | (aBlock value: each) ifTrue: [n := n + 1]].
+	result := self species new: n.
+	j := 0.
+	self do: [:each | (aBlock value: each) ifTrue: [j := j + 1. result at: j put: each]].
+	^result!
+reject: aBlock
+	^self select: [:each | (aBlock value: each) not]!
+with: aCollection collect: aBlock
+	| result |
+	result := self species new: self size.
+	1 to: self size do: [:i |
+		result at: i put: (aBlock value: (self at: i) value: (aCollection at: i))].
+	^result! !
+
+!SequenceableCollection methodsFor: 'copying'!
+, aCollection
+	| result n |
+	n := self size.
+	result := self species new: n + aCollection size.
+	1 to: n do: [:i | result at: i put: (self at: i)].
+	1 to: aCollection size do: [:i | result at: n + i put: (aCollection at: i)].
+	^result!
+copyFrom: start to: stop
+	| result |
+	result := self species new: stop - start + 1.
+	start to: stop do: [:i | result at: i - start + 1 put: (self at: i)].
+	^result!
+copyWith: anObject
+	| result |
+	result := self species new: self size + 1.
+	1 to: self size do: [:i | result at: i put: (self at: i)].
+	result at: result size put: anObject.
+	^result!
+reversed
+	| result n |
+	n := self size.
+	result := self species new: n.
+	1 to: n do: [:i | result at: i put: (self at: n + 1 - i)].
+	^result!
+copy
+	^self copyFrom: 1 to: self size! !
+
+!SequenceableCollection methodsFor: 'private'!
+species
+	^self class! !
+
+!ArrayedCollection class methodsFor: 'instance creation'!
+new
+	^self new: 0!
+with: anObject
+	^(self new: 1) at: 1 put: anObject; yourself!
+with: firstObject with: secondObject
+	^(self new: 2) at: 1 put: firstObject; at: 2 put: secondObject; yourself!
+with: firstObject with: secondObject with: thirdObject
+	^(self new: 3) at: 1 put: firstObject; at: 2 put: secondObject; at: 3 put: thirdObject; yourself! !
+
+!ArrayedCollection methodsFor: 'accessing'!
+size
+	<primitive: 62>
+	^0! !
+
+!Array methodsFor: 'testing'!
+isArray
+	^true! !
+
+!Array methodsFor: 'printing'!
+printString
+	| s |
+	s := '('.
+	self do: [:each | s := s , each printString , ' '].
+	^s , ')'! !
+
+!String methodsFor: 'accessing'!
+at: index
+	<primitive: 63>
+	^self indexError: index!
+at: index put: aCharacter
+	<primitive: 64>
+	aCharacter isCharacter ifFalse: [^self error: 'Strings hold only Characters'].
+	^self indexError: index! !
+
+!String methodsFor: 'comparing'!
+= aString
+	aString isString ifFalse: [^false].
+	self size = aString size ifFalse: [^false].
+	1 to: self size do: [:i | (self at: i) == (aString at: i) ifFalse: [^false]].
+	^true!
+< aString
+	| n |
+	n := self size min: aString size.
+	1 to: n do: [:i |
+		(self at: i) value = (aString at: i) value ifFalse: [
+			^(self at: i) value < (aString at: i) value]].
+	^self size < aString size!
+hash
+	| h |
+	h := self size.
+	1 to: (self size min: 8) do: [:i | h := (h * 31 + (self at: i) value) bitAnd: 16r3FFFFFF].
+	^h! !
+
+!String methodsFor: 'testing'!
+isString
+	^true! !
+
+!String methodsFor: 'converting'!
+asString
+	^self!
+asSymbol
+	^Symbol intern: self!
+asUppercase
+	^self collect: [:c | c asUppercase]!
+asLowercase
+	^self collect: [:c | c asLowercase]! !
+
+!String methodsFor: 'printing'!
+printString
+	| s |
+	s := ''''.
+	self do: [:c |
+		s := s , (String with: c).
+		c == $' ifTrue: [s := s , '''']].
+	^s , ''''!
+displayString
+	^self! !
+
+!Symbol class methodsFor: 'instance creation'!
+intern: aString
+	| sym |
+	SymbolTable do: [:each | (each size = aString size and: [each asString = aString asString]) ifTrue: [^each]].
+	sym := self new: aString size.
+	1 to: aString size do: [:i | sym basicAt: i put: (aString at: i) value].
+	SymbolTable := SymbolTable copyWith: sym.
+	^sym! !
+
+!Symbol methodsFor: 'comparing'!
+= anObject
+	^self == anObject!
+hash
+	^self identityHash! !
+
+!Symbol methodsFor: 'testing'!
+isSymbol
+	^true!
+numArgs
+	| n |
+	(self at: 1) isLetter ifFalse: [^1].
+	n := 0.
+	self do: [:c | c == $: ifTrue: [n := n + 1]].
+	^n! !
+
+!Symbol methodsFor: 'converting'!
+asString
+	| s |
+	s := String new: self size.
+	1 to: self size do: [:i | s at: i put: (self at: i)].
+	^s!
+asSymbol
+	^self! !
+
+!Symbol methodsFor: 'accessing'!
+at: index put: aCharacter
+	^self error: 'Symbols cannot be changed'! !
+
+!Symbol methodsFor: 'printing'!
+printString
+	^'#' , self asString!
+displayString
+	^self asString! !
+
+!Symbol methodsFor: 'private'!
+species
+	^String! !
+
+!Set class methodsFor: 'instance creation'!
+new
+	^self new: 8!
+new: anInteger
+	^(self basicNew: anInteger) setTally! !
+
+!Set methodsFor: 'accessing'!
+size
+	^tally! !
+
+!Set methodsFor: 'enumerating'!
+do: aBlock
+	| each |
+	1 to: self basicSize do: [:i |
+		each := self basicAt: i.
+		each == nil ifFalse: [aBlock value: each]]! !
+
+!Set methodsFor: 'adding'!
+add: anObject
+	| index |
+	index := self findIndex: anObject.
+	(self basicAt: index) == nil ifTrue: [
+		self basicAt: index put: anObject.
+		tally := tally + 1.
+		self growIfFull].
+	^anObject! !
+
+!Set methodsFor: 'testing'!
+includes: anObject
+	^(self basicAt: (self findIndex: anObject)) notNil! !
+
+!Set methodsFor: 'private'!
+setTally
+	tally := 0!
+keyOf: anElement
+	^anElement!
+findIndex: key
+	| size index probe |
+	size := self basicSize.
+	index := key hash \\ size + 1.
+	[(probe := self basicAt: index) == nil or: [(self keyOf: probe) = key]]
+		whileFalse: [index := index \\ size + 1].
+	^index!
+growIfFull
+	| bigger |
+	tally * 2 > self basicSize ifFalse: [^self].
+	bigger := self species new: self basicSize * 2.
+	self do: [:each | bigger add: each].
+	"every reference to the receiver now refers to the bigger copy"
+	self become: bigger!
+species
+	^self class! !
+
+!Dictionary methodsFor: 'accessing'!
+at: key
+	^self at: key ifAbsent: [self error: 'key not found: ' , key printString]!
+at: key ifAbsent: aBlock
+	| assoc |
+	assoc := self basicAt: (self findIndex: key).
+	assoc == nil ifTrue: [^aBlock value].
+	^assoc value!
+at: key put: anObject
+	| index assoc |
+	index := self findIndex: key.
+	assoc := self basicAt: index.
+	assoc == nil
+		ifTrue: [
+			self basicAt: index put: (Association key: key value: anObject).
+			tally := tally + 1.
+			self growIfFull]
+		ifFalse: [assoc value: anObject].
+	^anObject!
+associationAt: key
+	^self basicAt: (self findIndex: key)!
+keys
+	| result i |
+	result := Array new: tally.
+	i := 0.
+	self associationsDo: [:a | i := i + 1. result at: i put: a key].
+	^result! !
+
+!Dictionary methodsFor: 'testing'!
+includesKey: key
+	^(self basicAt: (self findIndex: key)) notNil!
+includes: anObject
+	self do: [:each | anObject = each ifTrue: [^true]].
+	^false! !
+
+!Dictionary methodsFor: 'enumerating'!
+associationsDo: aBlock
+	super do: aBlock!
+do: aBlock
+	self associationsDo: [:a | aBlock value: a value]!
+keysDo: aBlock
+	self associationsDo: [:a | aBlock value: a key]! !
+
+!Dictionary methodsFor: 'adding'!
+add: anAssociation
+	| index |
+	index := self findIndex: anAssociation key.
+	(self basicAt: index) == nil ifTrue: [tally := tally + 1].
+	self basicAt: index put: anAssociation.
+	self growIfFull.
+	^anAssociation! !
+
+!Dictionary methodsFor: 'private'!
+keyOf: anAssociation
+	^anAssociation key!
+growIfFull
+	| bigger |
+	tally * 2 > self basicSize ifFalse: [^self].
+	bigger := self species new: self basicSize * 2.
+	self associationsDo: [:a | bigger add: a].
+	self become: bigger! !
+
+!MethodDictionary methodsFor: 'accessing'!
+at: selector ifAbsent: aBlock
+	| index |
+	index := self findIndex: selector.
+	(self basicAt: index) == nil ifTrue: [^aBlock value].
+	^values at: index!
+keys
+	| result i |
+	result := Array new: tally.
+	i := 0.
+	1 to: self basicSize do: [:k |
+		(self basicAt: k) == nil ifFalse: [i := i + 1. result at: i put: (self basicAt: k)]].
+	^result! !
+
+!MethodDictionary methodsFor: 'testing'!
+includesKey: selector
+	^(self basicAt: (self findIndex: selector)) notNil! !
+
+!MethodDictionary methodsFor: 'private'!
+keyOf: aSymbol
+	^aSymbol! !
+
+!SystemDictionary methodsFor: 'printing'!
+printString
+	^'Smalltalk'! !
+
+!LookupKey methodsFor: 'accessing'!
+key
+	^key!
+key: anObject
+	key := anObject! !
+
+!LookupKey methodsFor: 'comparing'!
+< aLookupKey
+	^key < aLookupKey key!
+= aLookupKey
+	^(aLookupKey isKindOf: LookupKey) and: [key = aLookupKey key]!
+hash
+	^key hash! !
+
+!Association class methodsFor: 'instance creation'!
+key: aKey value: aValue
+	^self new key: aKey value: aValue! !
+
+!Association methodsFor: 'accessing'!
+value
+	^value!
+value: anObject
+	value := anObject!
+key: aKey value: aValue
+	key := aKey.
+	value := aValue! !
+
+!Association methodsFor: 'printing'!
+printString
+	^key printString , '->' , value printString! !

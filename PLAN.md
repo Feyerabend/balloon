@@ -83,12 +83,59 @@ the inspector, and a Star document can be opened in a Smalltalk browser.
     collections, 6 s). Deliberately broken versions of `become:`,
     compaction and root marking are all caught. The stress run found one
     real bug: a collection during `om_init()` marked nil before it existed.
-- **M2 — the interpreter.** The Blue Book bytecodes, contexts, method
-  lookup with a cache, the arithmetic and control primitives.
-  `tools/stc.py` is a bootstrap compiler from Smalltalk source (in chunk
-  format) to a first image; `3 + 4` prints 7.
+- **M2 — done (2026-11-26).** The interpreter and the first image:
+  - `vm/interp.c`: the Blue Book's bytecodes (all of 0–255 that the book
+    uses), contexts as objects for every send and block, BlockContexts that
+    share their home's temporaries (not closures, not re-entrant, as in
+    Smalltalk-80), non-local return with `cannotReturn:`, `mustBeBoolean`,
+    `doesNotUnderstand:` with a Message, `super`, and a method cache.
+    SmallInteger arithmetic and `==`, `class` run inline.
+  - Primitives by the book's numbers: SmallInteger 1–17, `at:` `at:put:`
+    `size` 60–64, `objectAt:` 68–69, `new` `new:` 70–71, `become:` 72,
+    `instVarAt:` 73–74, `identityHash` 75, `newMethod:header:` 79,
+    `blockCopy:` 80, `value…` 81–82, `perform:` 83–84, `flushCache` 89,
+    `==` 110, `class` 111, quit 113, halt 114; and 128, our own, which
+    writes a String on the host's console (the Transcript, for now).
+  - Our own method header, a SmallInteger with the book's fields made
+    wider: primitive (10 bits), arguments, temporaries, large context,
+    literals (8 bits).
+  - `vm/image.c` loads an image: the objects in oop order. The special
+    objects Array (oop 8) is a root, and through it Smalltalk and every
+    global.
+  - `tools/stc.py`, the bootstrap compiler: chunk-format sources, a parser
+    for Smalltalk-80 (with `:=` for the book's left arrow), code generation
+    with `ifTrue:` `and:` `whileTrue:` and the like inlined as the book's
+    compiler does, and the image writer, with method dictionaries hashed
+    the way the interpreter and `Set>>findIndex:` probe them.
+  - `st/kernel`, about 310 methods: Object, Boolean, classes and
+    metaclasses, Magnitude, Number, Integer, SmallInteger, Character,
+    Point, Collection down to Array, String and Symbol (interned through
+    `SymbolTable`), Set and Dictionary (which grow with `become:`),
+    Association, CompiledMethod, the contexts, Message, the Transcript and
+    `System startUp`.
+  - `make run` runs the kernel image natively (`build/balloon`); the
+    browser runs the same image, embedded in `vm.wasm`, and writes the
+    Transcript to the console. About 30 million bytecodes a second natively.
+  - **Tests:** `tests/st/eval.txt`, 145 expressions and the printString of
+    their values, checked in Smalltalk by `TestRunner`: arithmetic and
+    precedence, characters, strings, symbols, literal arrays, blocks,
+    inlined control, non-local return, recursion 2000 deep, `super`, class
+    variables, the metaclass loop, `perform:`, dictionaries, `become:`.
+    They run plainly, under ASan/UBSan, collecting every 50 allocations
+    with the memory verified each time, and in a heap so small that it
+    fills 24 times. Six errors (`doesNotUnderstand:`, `cannotReturn:`,
+    `mustBeBoolean`, SmallInteger overflow, a bad index, a block's
+    argument count) must each stop the machine with its message.
+    `--trace` prints every send.
+  - Found on the way: the special objects were not a root; `blockCopy:`
+    had no method to hold its primitive; and printing the smallest
+    SmallInteger negated it, which overflowed.
+  - **Not yet:** LargeIntegers, Floats and Fractions (the primitives fail
+    and say so), processes, and the debugger: an error stops the machine.
 - **M3 — the compiler in Smalltalk.** Scanner, Parser, Encoder, written in
   `st/kernel`, compile themselves at boot and take over from `tools/stc.py`.
+  LargePositiveInteger and LargeNegativeInteger, so that `20 factorial`
+  works.
 - **M4 — graphics in Smalltalk.** Form, BitBlt (the primitive), Pen,
   Rectangle, Point, a font of our own and CharacterScanner. `vm/demo.c` goes.
 - **M5 — the Smalltalk-80 environment.** MVC: ScheduledControllers,

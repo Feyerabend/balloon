@@ -3,6 +3,8 @@
 #   make          build the browser version into build/web/
 #   make test     run the native checks and write build/shot.png
 #   make stress   the object memory, collecting at every allocation (slow)
+#   make image    build/kernel.image, from st/kernel by tools/stc.py
+#   make run      run the kernel image natively: ./build/balloon build/kernel.image
 #   make serve    serve build/web/ on http://localhost:8743/
 #                 (build/web/balloon.html is the whole machine in one file: open it from disk)
 #   make clean
@@ -13,10 +15,15 @@ PYTHON  ?= python3
 PORT    ?= 8743
 
 # The virtual machine: everything in C. Everything above it is Smalltalk (st/).
-VM_SRC  = vm/vm.c vm/om.c vm/bitblt.c vm/demo.c
-HEADERS = vm/machine.h vm/om.h vm/bitblt.h vm/demo.h
+VM_SRC  = vm/vm.c vm/om.c vm/interp.c vm/image.c vm/bitblt.c vm/demo.c
+HEADERS = vm/machine.h vm/om.h vm/bitblt.h vm/demo.h vm/interp.h
+INTERP_SRC = vm/om.c vm/interp.c vm/image.c
 
-CFLAGS        = -std=c11 -Wall -Wextra -Werror -Ivm -D_DEFAULT_SOURCE
+# The kernel's Smalltalk, in the order it is read.
+KERNEL_ST = st/kernel/Object.st st/kernel/Behavior.st st/kernel/Magnitude.st \
+            st/kernel/Collection.st st/kernel/Methods.st st/kernel/System.st
+
+CFLAGS        = -std=c11 -Wall -Wextra -Werror -Ivm -Ibuild -D_DEFAULT_SOURCE
 WASM_CFLAGS   = $(CFLAGS) --target=wasm32 -O2 -ffreestanding -fno-builtin -nostdlib -mbulk-memory
 NATIVE_CFLAGS = $(CFLAGS) -O1 -g -fsanitize=address,undefined
 
@@ -27,13 +34,16 @@ WASM_LDFLAGS = --no-entry --initial-memory=67108864 --max-memory=268435456 -z st
 
 WASM_OBJ = $(patsubst vm/%.c,build/wasm/%.o,$(VM_SRC) vm/klib.c)
 
-.PHONY: all web test stress serve clean
+.PHONY: all web test stress image run serve clean
 
 all: web
 
 web: build/web/vm.wasm build/web/index.html build/web/host.js build/web/balloon.html
 
-build/wasm/%.o: vm/%.c $(HEADERS)
+build/kernel_image.h: build/kernel.image tools/embed.py
+	$(PYTHON) -I tools/embed.py $< $@ kernel_image
+
+build/wasm/%.o: vm/%.c $(HEADERS) build/kernel_image.h
 	@mkdir -p build/wasm
 	$(CLANG) $(WASM_CFLAGS) -c $< -o $@
 
@@ -48,15 +58,58 @@ build/web/%: host/%
 build/web/balloon.html: build/web/vm.wasm host/index.html host/host.js tools/single.py
 	$(PYTHON) -I tools/single.py host/index.html host/host.js build/web/vm.wasm > $@
 
-build/shot: tests/shot.c $(VM_SRC) $(HEADERS)
+build/shot: tests/shot.c $(VM_SRC) $(HEADERS) build/kernel_image.h
 	@mkdir -p build
 	$(CLANG) $(NATIVE_CFLAGS) tests/shot.c $(VM_SRC) -o $@
+
+image: build/kernel.image
+
+build/kernel.image: $(KERNEL_ST) tools/stc.py
+	@mkdir -p build
+	$(PYTHON) -I tools/stc.py -o $@ --start System:startUp $(KERNEL_ST)
+
+build/test.image: $(KERNEL_ST) tests/st/TestRunner.st tests/st/eval.txt tools/stc.py
+	@mkdir -p build
+	$(PYTHON) -I tools/stc.py -o $@ --eval tests/st/eval.txt $(KERNEL_ST) tests/st/TestRunner.st
+
+build/balloon: host/native.c $(INTERP_SRC) $(HEADERS)
+	@mkdir -p build
+	$(CLANG) $(CFLAGS) -O2 -g host/native.c $(INTERP_SRC) -o $@
+
+build/balloon-asan: host/native.c $(INTERP_SRC) $(HEADERS)
+	@mkdir -p build
+	$(CLANG) $(NATIVE_CFLAGS) host/native.c $(INTERP_SRC) -o $@
+
+run: build/balloon build/kernel.image
+	./build/balloon --stats build/kernel.image
 
 build/omtest: tests/om.c vm/om.c vm/om.h
 	@mkdir -p build
 	$(CLANG) $(NATIVE_CFLAGS) tests/om.c vm/om.c -o $@
 
-test: build/shot build/omtest
+test: build/shot build/omtest build/balloon build/balloon-asan build/kernel.image build/test.image
+	@echo "== the interpreter: the kernel image starts"
+	./build/balloon build/kernel.image
+	@echo "== Smalltalk expressions, checked by TestRunner"
+	./build/balloon --stats build/test.image
+	@echo "== same, with address/UB sanitizers"
+	./build/balloon-asan build/test.image
+	@echo "== same, collecting every 50 allocations and verifying the memory each time"
+	./build/balloon --gc-every 50 --gc-verify build/test.image
+	@echo "== same, in a heap of 80,000 words: collecting when full"
+	./build/balloon --stats --heap 80000 build/test.image
+	@echo "== errors stop the machine with a message"
+	@check() { printf '%s ==> x\n' "$$1" > build/error.txt; \
+	  $(PYTHON) -I tools/stc.py -o build/error.image --eval build/error.txt $(KERNEL_ST) tests/st/TestRunner.st > /dev/null || exit 1; \
+	  ./build/balloon build/error.image > build/error.out; status=$$?; \
+	  if [ $$status = 1 ] && grep -q "$$2" build/error.out; then echo "ok: $$1  -->  $$2"; \
+	  else cat build/error.out; echo "FAIL: $$1 should stop with $$2"; exit 1; fi; }; \
+	check '3 foo' 'Error: 3 does not understand #foo' && \
+	check '(Probe escape) value: 3' 'Error: a block cannot return' && \
+	check '3 ifTrue: [4]' 'Error: 3 is not true or false' && \
+	check '1073741823 + 1' 'needs LargeIntegers' && \
+	check '#(1 2) at: 3' 'Error: index 3 is out of bounds' && \
+	check '[:x | x] value' 'Error: a block of 1 arguments was given 0'
 	@echo "== object memory"
 	./build/omtest
 	@echo "== same, collecting every 100 allocations and verifying the memory each time"

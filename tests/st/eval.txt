@@ -1,0 +1,168 @@
+# Expressions and the printString of their values, checked by TestRunner.
+# Each line is `expression ==> printString`; the expression may declare
+# temporaries and hold several statements, the last one's value is checked.
+
+# SmallInteger arithmetic, and precedence: unary, binary, keyword, left to right
+3 + 4 ==> 7
+3 + 4 * 2 ==> 14
+3 + (4 * 2) ==> 11
+2 - 5 ==> -3
+-5 abs ==> 5
+7 // 2 ==> 3
+-7 // 2 ==> -4
+-7 \\ 2 ==> 1
+-7 rem: 2 ==> -1
+-7 quo: 2 ==> -3
+12 / 4 ==> 3
+1073741823 ==> 1073741823
+-1073741824 ==> -1073741824
+1 bitShift: 10 ==> 1024
+1024 bitShift: -3 ==> 128
+12 bitAnd: 10 ==> 8
+12 bitOr: 3 ==> 15
+12 bitXor: 10 ==> 6
+16r1F ==> 31
+2r1010 ==> 10
+12 factorial ==> 479001600
+12 gcd: 18 ==> 6
+4 lcm: 6 ==> 12
+255 printString: 16 ==> 'FF'
+-42 printString ==> '-42'
+3 < 4 ==> true
+3 >= 4 ==> false
+3 = 3 ==> true
+3 ~= 3 ==> false
+3 max: 9 ==> 9
+5 between: 1 and: 10 ==> true
+7 even ==> false
+3 squared ==> 9
+3 @ 4 ==> 3@4
+(3 @ 4) + 1 ==> 4@5
+(1 @ 2) = (1 @ 2) ==> true
+
+# Characters, strings and symbols
+$a ==> $a
+$a value ==> 97
+Character value: 65 ==> $A
+$a isVowel ==> true
+$a asUppercase ==> $A
+$7 digitValue ==> 7
+'abc' ==> 'abc'
+'it''s' ==> 'it''s'
+'abc' size ==> 3
+'abc' , 'def' ==> 'abcdef'
+'hello' reversed ==> 'olleh'
+'hello' at: 2 ==> $e
+'abc' = 'abc' ==> true
+'abc' = 'abd' ==> false
+'abc' < 'abd' ==> true
+'hello' indexOf: $l ==> 3
+'hello' copyFrom: 2 to: 4 ==> 'ell'
+'hello' asUppercase ==> 'HELLO'
+'hello' includes: $z ==> false
+#foo ==> #foo
+#at:put: ==> #at:put:
+#at:put: numArgs ==> 2
+#+ numArgs ==> 1
+#abc asString ==> 'abc'
+'abc' asSymbol == #abc ==> true
+'brandNew' asSymbol == 'brandNew' asSymbol ==> true
+#abc size ==> 3
+
+# Arrays
+#(1 2 3) ==> (1 2 3 )
+#(1 $a 'b' #c (1 2) foo: true nil) ==> (1 $a 'b' #c (1 2 ) #foo: true nil )
+#(1 2 3) size ==> 3
+#(1 2 3) collect: [:x | x * x] ==> (1 4 9 )
+#(1 2 3 4) select: [:x | x even] ==> (2 4 )
+#(1 2 3 4) reject: [:x | x even] ==> (1 3 )
+#(1 2 3) inject: 0 into: [:a :b | a + b] ==> 6
+#(3 1 2) detect: [:x | x > 2] ==> 3
+#(3 1 2) detect: [:x | x > 5] ifNone: ['none'] ==> 'none'
+#(1 2 3) reversed ==> (3 2 1 )
+Array new: 2 ==> (nil nil )
+#(1 2) , #(3) ==> (1 2 3 )
+Array with: 1 with: 2 with: 3 ==> (1 2 3 )
+#(1 2 3) = #(1 2 3) ==> true
+#(1 2 3) with: #(4 5 6) collect: [:a :b | a + b] ==> (5 7 9 )
+| a | a := Array new: 1000. 1 to: 1000 do: [:i | a at: i put: i printString]. a at: 777 ==> '777'
+
+# Booleans and control
+nil ==> nil
+true & false ==> false
+true | false ==> true
+true not ==> false
+nil isNil ==> true
+3 isNil ==> false
+(3 > 2) ifTrue: ['yes'] ifFalse: ['no'] ==> 'yes'
+(3 < 2) ifTrue: ['yes'] ==> nil
+3 > 2 and: [2 > 1] ==> true
+3 < 2 or: [2 > 1] ==> true
+true xor: false ==> true
+| s | s := 0. 1 to: 10 do: [:i | s := s + i]. s ==> 55
+| s | s := 0. 10 to: 1 by: -2 do: [:i | s := s + i]. s ==> 30
+| i | i := 0. [i < 5] whileTrue: [i := i + 1]. i ==> 5
+| i | i := 10. [i <= 0] whileFalse: [i := i - 3]. i ==> -2
+| n | n := 0. 3 timesRepeat: [n := n + 2]. n ==> 6
+| b | b := [:x | x > 2]. (b value: 3) & (b value: 1) not ==> true
+
+# Blocks, as objects
+[:x :y | x * y] value: 6 value: 7 ==> 42
+[3 + 4] value ==> 7
+[:x | x] numArgs ==> 1
+[:a :b :c | a + b + c] value: 1 value: 2 value: 3 ==> 6
+[:a :b | a - b] valueWithArguments: #(10 4) ==> 6
+[] value ==> nil
+
+# Methods: non-local return, recursion, super, class variables
+Probe find: 2 in: #(1 2 3) ==> 'found'
+Probe find: 5 in: #(1 2 3) ==> 'missing'
+Probe fib: 20 ==> 6765
+Probe deep: 2000 ==> 2000
+SubProbe new name ==> 'two/one'
+Probe new name ==> 'one'
+Probe bump; bump; bump ==> 3
+(Probe new contents: 42; yourself) contents ==> 42
+
+# Classes and metaclasses
+3 class ==> SmallInteger
+3 class class ==> SmallInteger class
+3 class class class ==> Metaclass
+3 class class class class ==> Metaclass class
+3 class class class class class ==> Metaclass
+'a' class ==> String
+#a class ==> Symbol
+nil class ==> UndefinedObject
+Object superclass ==> nil
+SmallInteger superclass ==> Integer
+Object class superclass ==> Class
+Probe class superclass ==> Object class
+3 isKindOf: Integer ==> true
+3 isKindOf: String ==> false
+3 respondsTo: #printString ==> true
+3 respondsTo: #fly ==> false
+SmallInteger inheritsFrom: Magnitude ==> true
+Probe new ==> a Probe
+Object new ==> an Object
+
+# Associations, messages, perform:
+3 -> 4 ==> 3->4
+(3 -> 4) value ==> 4
+3 perform: #+ with: 4 ==> 7
+3 perform: #factorial ==> 6
+3 perform: #between:and: with: 1 with: 5 ==> true
+3 perform: #+ withArguments: #(4) ==> 7
+
+# Dictionaries, and growing one with become:
+(Smalltalk at: #Transcript) class ==> HostTranscript
+Smalltalk includesKey: #Object ==> true
+Smalltalk includesKey: #Nothing ==> false
+| d | d := Dictionary new. d at: #a put: 1. d at: #b put: 2. (d at: #a) + (d at: #b) ==> 3
+| d | d := Dictionary new. 1 to: 20 do: [:i | d at: i put: i * i]. d at: 17 ==> 289
+| d | d := Dictionary new. 1 to: 20 do: [:i | d at: i put: i * i]. d size ==> 20
+| d | d := Dictionary new. d at: #x ifAbsent: ['absent'] ==> 'absent'
+| s | s := Set new. 1 to: 30 do: [:i | s add: i \\ 7]. s size ==> 7
+
+# become:
+| a b | a := Array new: 1. b := 'x'. a become: b. a ==> 'x'
+| a b | a := Array new: 1. b := 'x' copy. a become: b. b ==> (nil )

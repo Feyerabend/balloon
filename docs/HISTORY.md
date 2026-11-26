@@ -129,10 +129,19 @@ contexts that are real objects, so that the debugger can see and change them.
 *Later, perhaps:* contexts kept on a stack until someone asks for them as
 objects (Deutsch and Schiffman's trick), if speed calls for it.
 
+*Different:* the method header. The book packs the argument and
+temporary counts, a large-context flag, the literal count and a few
+special cases into 16 bits, with an extension literal for primitives.
+Balloon keeps the same fields in one 31-bit SmallInteger, wide enough that
+no extension is needed. Assignment in the source is `:=`, not the book's
+left arrow, which no keyboard has now.
+
 ### 5.4 Primitives
 
 *Same:* the book's primitive numbers and their meaning, so that the
-book's class library protocols can be read alongside the source.
+book's class library protocols can be read alongside the source. Balloon
+adds its own above 127, where the book leaves room for an
+implementation's: 128 writes a String on the host's console.
 
 ### 5.5 BitBlt
 

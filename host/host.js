@@ -2,7 +2,7 @@
 //
 // Loads vm.wasm, forwards the mouse and keyboard into it, and once per
 // animation frame asks it to run; when it reports a changed screen, its RGBA
-// buffer is copied to the canvas.
+// buffer is copied to the canvas. The Transcript goes to the console.
 //
 // Keep EV and MOD in sync with vm/machine.h.
 "use strict";
@@ -19,21 +19,34 @@ function mods(e) {
          (e.metaKey ? MOD.COMMAND : 0) | (e.shiftKey ? MOD.SHIFT : 0);
 }
 
+// The machine's console: the Transcript, and the interpreter's complaints,
+// a line at a time to the browser's console.
+let memory = null, line = "";
+function hostWrite(ptr, n) {
+  const bytes = new Uint8Array(memory.buffer, ptr, n);
+  for (const b of bytes) {
+    if (b === 10) { console.log(line); line = ""; }
+    else line += String.fromCharCode(b);     // Latin-1, as the machine's Strings
+  }
+}
+const imports = { env: { host_write: hostWrite } };
+
 async function loadWasm() {
   // the single-file edition carries the module inline, as base64
   if (typeof BALLOON_WASM === "string") {
     const bin = Uint8Array.from(atob(BALLOON_WASM), c => c.charCodeAt(0));
-    return WebAssembly.instantiate(bin, { env: {} });
+    return WebAssembly.instantiate(bin, imports);
   }
-  return WebAssembly.instantiateStreaming(fetch("vm.wasm"), { env: {} });
+  return WebAssembly.instantiateStreaming(fetch("vm.wasm"), imports);
 }
 
 async function main() {
   const canvas = document.getElementById("screen");
   const { instance } = await loadWasm();
   const vm = instance.exports;
+  memory = vm.memory;
 
-  vm.vm_init(WIDTH, HEIGHT);
+  if (!vm.vm_init(WIDTH, HEIGHT)) throw new Error("the kernel image did not load");
   const w = vm.vm_width(), h = vm.vm_height();
   canvas.width = w;
   canvas.height = h;

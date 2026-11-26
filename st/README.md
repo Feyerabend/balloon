@@ -13,6 +13,11 @@ ones above, so that an edition can stop at any layer:
 Sources are in the Blue Book's chunk format: `!`-separated chunks, with
 `!Class methodsFor: 'category'!` introducing a group of methods. The build
 reads the layers in order into one image; an edition is the list of layers
-and the expression that starts it.
+and the expression that starts it. Assignment is written `:=`, for the
+book's left arrow.
 
-(Empty until M2.)
+Until M3, `tools/stc.py` compiles them. At bootstrap it evaluates only
+class definitions and `Smalltalk at: #Name put: nil` (or `put: Class new`).
+
+`kernel/` holds Object.st, Behavior.st, Magnitude.st, Collection.st,
+Methods.st and System.st, read in that order.

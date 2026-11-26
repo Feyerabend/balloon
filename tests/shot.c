@@ -13,6 +13,13 @@
 #include <string.h>
 #include "machine.h"
 #include "bitblt.h"
+#include "interp.h"
+
+/* the kernel's Transcript, which vm_init() starts */
+void host_write(const char *s, uint32_t n)
+{
+    fwrite(s, 1, n, stdout);
+}
 
 /* ---- the model ------------------------------------------------------- */
 
@@ -132,13 +139,14 @@ static int check_bitblt(void)
 
 static int write_screen(const char *path)
 {
-    vm_init(640, 400);
+    if (!vm_init(640, 400)) { fprintf(stderr, "FAIL: vm_init\n"); return 0; }
     /* drag the window by its title bar */
     vm_event(EV_MOUSE_MOVE, 170, 72, 0);
     vm_event(EV_MOUSE_DOWN, BUTTON_RED, 0, 0);
     for (int i = 1; i <= 20; i++) vm_event(EV_MOUSE_MOVE, 170 - i * 4, 72 + i * 3, 0);
     vm_event(EV_MOUSE_UP, BUTTON_RED, 0, 0);
     if (!vm_frame(0)) { fprintf(stderr, "FAIL: the screen did not change\n"); return 0; }
+    if (interp_state() != RUN_FINISHED) { fprintf(stderr, "FAIL: the kernel did not finish its start in a frame\n"); return 0; }
 
     const uint32_t *px = vm_present();
     FILE *f = fopen(path, "wb");

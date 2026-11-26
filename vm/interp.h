@@ -1,0 +1,94 @@
+/* interp.h — the interpreter: the Blue Book's bytecodes, contexts and
+ * primitives (chapters 27–29), over the object memory of om.h.
+ *
+ * The layouts below are shared with the bootstrap compiler, tools/stc.py,
+ * which builds the first image. Keep the two in sync.
+ */
+#ifndef INTERP_H
+#define INTERP_H
+
+#include <stdint.h>
+#include "om.h"
+
+/* ---- object layouts (field indices from 0) ------------------------------ */
+
+/* Behavior, ClassDescription, Class; a Metaclass has thisClass at CLASS_NAME */
+enum { CLASS_SUPERCLASS = 0, CLASS_METHODS = 1, CLASS_FORMAT = 2, CLASS_INST_VARS = 3,
+       CLASS_ORGANIZATION = 4, CLASS_NAME = 5, CLASS_POOL = 6, CLASS_SHARED_POOLS = 7 };
+
+/* A class's format, a SmallInteger: the number of named fields, whether it
+ * is indexable, and the kind of its indexed fields (an om.h FMT_). */
+#define FORMAT_FIXED(f)     ((f) & 0xFFF)
+#define FORMAT_INDEXABLE(f) (((f) >> 12) & 1)
+#define FORMAT_KIND(f)      (((f) >> 13) & 3)
+
+/* MethodDictionary: a tally, the Array of methods, then the selectors in
+ * its indexed fields; a selector's place is its identity hash modulo the
+ * number of selector fields, probing onwards. */
+enum { MDICT_TALLY = 0, MDICT_VALUES = 1, MDICT_SELECTORS = 2 };
+
+/* CompiledMethod: field 0 is the header, then the literals, then the
+ * bytecodes as bytes. The header is a SmallInteger:
+ *   bits 0–9    primitive index (0: none)
+ *   bits 10–14  number of arguments
+ *   bits 15–20  number of temporaries, arguments included
+ *   bit  21     large context
+ *   bits 22–29  number of literals
+ * A method with a super send has, as its last literal, an Association
+ * whose value is the class the method belongs to. */
+#define METHOD_PRIMITIVE(h)  ((h) & 0x3FF)
+#define METHOD_ARGS(h)       (((h) >> 10) & 0x1F)
+#define METHOD_TEMPS(h)      (((h) >> 15) & 0x3F)
+#define METHOD_LARGE(h)      (((h) >> 21) & 1)
+#define METHOD_LITERALS(h)   (((h) >> 22) & 0xFF)
+
+/* Contexts. A MethodContext's field 3 is its method; a BlockContext's is
+ * its argument count, a SmallInteger, which is how the two are told apart
+ * (as in the book). Temporaries live in the home context from field 6;
+ * the stack follows them. A context's sp is the index of its top field. */
+enum { CTX_SENDER = 0, CTX_IP = 1, CTX_SP = 2, CTX_METHOD = 3, CTX_RECEIVER = 5, CTX_TEMPS = 6 };
+enum { BLOCK_CALLER = 0, BLOCK_ARG_COUNT = 3, BLOCK_INITIAL_IP = 4, BLOCK_HOME = 5 };
+#define SMALL_FRAME 16    /* temporaries + stack, in a small context */
+#define LARGE_FRAME 56
+
+enum { ASSOC_KEY = 0, ASSOC_VALUE = 1 };
+enum { MESSAGE_SELECTOR = 0, MESSAGE_ARGUMENTS = 1 };
+enum { CHAR_VALUE = 0 };
+
+/* The special objects Array, the fourth object of every image (oop 8).
+ * It is a root of the collector, and through SO_SMALLTALK, the Association
+ * of Smalltalk, so are all the globals. */
+#define SPECIAL_OBJECTS ((oop_t)8)
+enum {
+    SO_CLASS_SMALLINTEGER = 0, SO_CLASS_STRING, SO_CLASS_ARRAY, SO_CLASS_METHOD_CONTEXT,
+    SO_CLASS_BLOCK_CONTEXT, SO_CLASS_CHARACTER, SO_CLASS_MESSAGE, SO_CLASS_COMPILED_METHOD,
+    SO_CLASS_SYMBOL, SO_SEL_DOES_NOT_UNDERSTAND, SO_SEL_CANNOT_RETURN, SO_SEL_MUST_BE_BOOLEAN,
+    SO_SPECIAL_SELECTORS, SO_CHARACTER_TABLE, SO_START_RECEIVER, SO_START_SELECTOR,
+    SO_SMALLTALK, SO_COUNT
+};
+
+/* ---- running --------------------------------------------------------------- */
+
+enum { RUN_RUNNING = 0, RUN_FINISHED, RUN_QUIT, RUN_HALTED };
+
+/* Load an image (see vm/image.c) into a fresh object memory. Returns 0
+ * and says why on the host's output if it is not a valid image. */
+int  image_load(const uint8_t *data, uint32_t size, uint32_t heap_words, uint32_t max_objects);
+
+/* Send the image's start selector to its start receiver. */
+int  interp_start(void);
+/* Run at most `budget` bytecodes; returns a RUN_ state. */
+int  interp_run(uint32_t budget);
+int  interp_state(void);
+/* Testing: print every message sent, natively, to stderr. */
+extern int interp_trace;
+uint64_t interp_bytecodes(void);
+
+/* The host's console: Transcript output, and the interpreter's own
+ * complaints. host/native.c writes it to stdout; the browser to the console. */
+#ifdef __wasm__
+__attribute__((import_module("env"), import_name("host_write")))
+#endif
+void host_write(const char *s, uint32_t n);
+
+#endif
