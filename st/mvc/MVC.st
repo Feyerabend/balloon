@@ -74,7 +74,7 @@ Object subclass: #PopUpMenu
 	category: 'Interface-Menus'!
 
 Object subclass: #ControlManager
-	instanceVariableNames: 'controllers active screenController recovery'
+	instanceVariableNames: 'controllers active screenController recovery unsaved lastActivity'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'Interface-Framework'!
@@ -663,11 +663,15 @@ yellowButtonActivity
 	choice = 7 ifTrue: [^self accept].
 	choice = 8 ifTrue: [^self contentsChanged]!
 code
-	"The selection, or with none, the line the caret is in."
-	| k |
+	"The selection, or with none, the line the caret is in: from line feed
+	to line feed, however it is wrapped on the screen."
+	| first last |
 	start = stop ifFalse: [^self selection].
-	k := self lineOf: start.
-	^self text copyFrom: (self lineStarts at: k) to: (self lineEnd: k) - 1!
+	first := start.
+	[first > 1 and: [(self text at: first - 1) value ~= 10]] whileTrue: [first := first - 1].
+	last := start.
+	[last <= self text size and: [(self text at: last) value ~= 10]] whileTrue: [last := last + 1].
+	^self text copyFrom: first to: last - 1!
 evaluate
 	"The value of the code, evaluated with the model's doItReceiver as self."
 	^Compiler evaluate: self code for: model doItReceiver!
@@ -684,8 +688,10 @@ printIt
 	| result k |
 	result := Compiler failWith: [:msg | ^self syntaxError: msg] during: [self evaluate].
 	start = stop ifTrue: [
-		k := self lineOf: start.
-		start := stop := self lineEnd: k].
+		"print after the whole line, not after where it wraps"
+		k := start.
+		[k <= self text size and: [(self text at: k) value ~= 10]] whileTrue: [k := k + 1].
+		start := stop := k].
 	start := stop.
 	self replaceSelectionWith: ' ' , result printString.
 	start := stop - result printString size.
@@ -706,11 +712,14 @@ isControlActive
 controlActivity
 	| choice |
 	Sensor redButtonPressed ifTrue: [^Sensor waitNoButton].
-	choice := (PopUpMenu labels: #('open browser' 'open workspace' 'open transcript' 'restore display')) startUp.
+	choice := (PopUpMenu labels: #('open browser' 'open workspace' 'open transcript' 'restore display'
+		'save' 'forget saved image')) startUp.
 	choice = 1 ifTrue: [^Browser open].
 	choice = 2 ifTrue: [^ScheduledControllers openWorkspace].
 	choice = 3 ifTrue: [^ScheduledControllers openTranscript].
-	choice = 4 ifTrue: [^ScheduledControllers restore]! !
+	choice = 4 ifTrue: [^ScheduledControllers restore].
+	choice = 5 ifTrue: [^ScheduledControllers save].
+	choice = 6 ifTrue: [^ScheduledControllers forget]! !
 
 !PopUpMenu class methodsFor: 'instance creation'!
 labels: anArray
@@ -793,8 +802,9 @@ cycle
 	the screen's menu."
 	| c |
 	self checkScreen.
-	(active notNil and: [active isControlWanted]) ifTrue: [^active startUp].
-	Sensor anyButtonPressed ifFalse: [^System yield].
+	(active notNil and: [active isControlWanted]) ifTrue: [self noteActivity. ^active startUp].
+	Sensor anyButtonPressed ifFalse: [self saveIfIdle. ^System yield].
+	self noteActivity.
 	c := self controllerAt: Sensor mousePoint.
 	c == nil ifTrue: [^screenController startUp].
 	self promote: c.
@@ -829,15 +839,19 @@ controllers
 checkScreen
 	"The host's screen has changed size: make a Display to fit it, keep
 	every window's label on it, and draw them all again."
-	| extent limit |
+	| extent |
 	extent := DisplayScreen screenExtent.
 	(extent == nil or: [extent = Display extent]) ifTrue: [^self].
 	DisplayScreen open.
+	self keepOnScreen.
+	self restore!
+keepOnScreen
+	"Keep every window's label on the Display."
+	| limit |
 	limit := Display extent - (60 @ 20).
 	controllers do: [:c |
 		(c view frame origin x > limit x or: [c view frame origin y > limit y]) ifTrue: [
-			c view moveTo: (c view frame origin min: limit)]].
-	self restore!
+			c view moveTo: (c view frame origin min: limit)]]!
 restore
 	Display fill: Display boundingBox mask: Form gray.
 	controllers do: [:c | c view display]! !
@@ -851,6 +865,36 @@ runUntil: aBlock
 openView: aView
 	"Schedule a window, made by a tool."
 	self schedule: aView controller! !
+
+!ControlManager methodsFor: 'snapshots'!
+noteActivity
+	unsaved := true.
+	lastActivity := System millisecondClock!
+saveIfIdle
+	"Save a snapshot a while after the last thing done, if anything was."
+	| now |
+	unsaved == true ifFalse: [^self].
+	now := System millisecondClock.
+	(now - lastActivity) abs < 2500 ifTrue: [^self].
+	unsaved := false.
+	Smalltalk snapshot!
+save
+	unsaved := false.
+	Smalltalk snapshot == false
+		ifTrue: [Transcript show: 'Balloon: saved'; cr]
+		ifFalse: [Transcript show: 'Balloon: there is nowhere to save'; cr]!
+forget
+	Smalltalk forgetSnapshot.
+	unsaved := false.
+	Transcript show: 'Balloon: the saved image is forgotten: the next start is afresh'; cr!
+resumeOnScreen
+	"Resumed from a snapshot: the screen may be another size, and has
+	nothing on it. Make a Display, show the cursor, draw the windows."
+	unsaved := false.
+	DisplayScreen open.
+	Cursor current show.
+	self keepOnScreen.
+	self restore! !
 
 !ControlManager methodsFor: 'errors'!
 protect: aBlock

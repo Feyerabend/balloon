@@ -1,9 +1,12 @@
 /* native.c — run an image from the command line, without a screen.
  *
- *   ./build/balloon [--stats] [--trace] [--gc-every N] [--gc-verify] [--heap WORDS] IMAGE
+ *   ./build/balloon [--stats] [--trace] [--gc-every N] [--gc-verify] [--heap WORDS]
+ *                   [--snapshot FILE] IMAGE
  *
  * Sends the image's start message and runs until it returns; Transcript
- * output goes to stdout. The exit status is 0 if the start method returned
+ * output goes to stdout. With --snapshot, Smalltalk snapshot saves the
+ * machine in FILE, and if FILE holds a snapshot of IMAGE it is resumed
+ * instead of starting IMAGE afresh. The exit status is 0 if the start method returned
  * or the image quit, and 1 if it halted on an error.
  */
 #include <stdio.h>
@@ -13,10 +16,56 @@
 #include "interp.h"
 #include "screen.h"
 
+static uint8_t *read_file(const char *path, uint32_t *size);
+
 void host_write(const char *s, uint32_t n)
 {
     fwrite(s, 1, n, stdout);
     fflush(stdout);
+}
+
+/* --snapshot FILE: where Smalltalk snapshot saves, and what is resumed */
+static const char *snapshot_path;
+
+int host_snapshot(const void *header, uint32_t header_size, const void *table, uint32_t table_size,
+                  const void *heap, uint32_t heap_size)
+{
+    if (!snapshot_path) return 0;
+    FILE *f = fopen(snapshot_path, "wb");
+    if (!f) { perror(snapshot_path); return 0; }
+    int ok = fwrite(header, 1, header_size, f) == header_size
+          && fwrite(table, 1, table_size, f) == table_size
+          && fwrite(heap, 1, heap_size, f) == heap_size;
+    ok &= fclose(f) == 0;
+    return ok;
+}
+
+void host_forget(void)
+{
+    if (snapshot_path) remove(snapshot_path);
+}
+
+/* Resume the snapshot at snapshot_path, if there is one that will do. */
+static int resume_snapshot(void)
+{
+    uint32_t size;
+    FILE *f = snapshot_path ? fopen(snapshot_path, "rb") : 0;
+    if (!f) return 0;
+    fclose(f);
+    uint8_t *data = read_file(snapshot_path, &size);
+    if (!data) return 0;
+    snap_header_t *h = snapshot_header();
+    if (size < sizeof *h) { free(data); host_write("snapshot: truncated\n", 20); return 0; }
+    memcpy(h, data, sizeof *h);
+    uint32_t table = h->om.fresh * 8, rest = size - (uint32_t)sizeof *h;
+    if (rest < table) { free(data); host_write("snapshot: truncated\n", 20); return 0; }
+    if (!snapshot_check_header(table, rest - table)) { free(data); return 0; }
+    memcpy(om_table_bytes(), data + sizeof *h, table);
+    memcpy(om_heap_words(), data + sizeof *h + table, rest - table);
+    free(data);
+    if (!snapshot_restore()) return 0;
+    host_write("snapshot: resumed\n", 18);
+    return 1;
 }
 
 static uint8_t *read_file(const char *path, uint32_t *size)
@@ -43,20 +92,23 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--gc-every") && i + 1 < argc) om_gc_every = (uint32_t)atoi(argv[++i]);
         else if (!strcmp(argv[i], "--gc-verify")) om_gc_verify = 1;
         else if (!strcmp(argv[i], "--trace")) interp_trace = 1;
+        else if (!strcmp(argv[i], "--snapshot") && i + 1 < argc) snapshot_path = argv[++i];
         else if (!strcmp(argv[i], "--heap") && i + 1 < argc) heap = (uint32_t)atoi(argv[++i]);
         else if (argv[i][0] != '-' && !path) path = argv[i];
-        else { fprintf(stderr, "usage: %s [--stats] [--trace] [--gc-every N] [--gc-verify] [--heap WORDS] IMAGE\n", argv[0]); return 2; }
+        else { fprintf(stderr, "usage: %s [--stats] [--trace] [--gc-every N] [--gc-verify] [--heap WORDS] [--snapshot FILE] IMAGE\n", argv[0]); return 2; }
     }
     if (!path) { fprintf(stderr, "usage: %s IMAGE\n", argv[0]); return 2; }
 
     uint32_t size;
     uint8_t *data = read_file(path, &size);
     if (!data) return 2;
-    if (!image_load(data, size, heap, OM_MAX_OBJECTS)) return 2;
+    image_fingerprint = image_fingerprint_of(data, size);
+    int resumed = resume_snapshot();
+    if (!resumed && !image_load(data, size, heap, OM_MAX_OBJECTS)) return 2;
     free(data);
 
     clock_t t0 = clock();
-    int state = interp_start() ? RUN_RUNNING : interp_state();
+    int state = resumed ? RUN_RUNNING : interp_start() ? RUN_RUNNING : interp_state();
     /* no screen here (screen_w is 0): System yield only ends a slice */
     while (state == RUN_RUNNING) state = interp_run(1u << 20);
     double secs = (double)(clock() - t0) / CLOCKS_PER_SEC;

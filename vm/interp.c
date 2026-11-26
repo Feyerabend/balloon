@@ -638,6 +638,21 @@ static void step_trap(void)
     send_selector(trap_selector, 1);
 }
 
+/* Smalltalk snapshot: collect, then save the memory with this context
+ * answering true (as it will when resumed); here it answers false, or nil
+ * if the host keeps no snapshots. */
+static int prim_snapshot(void)
+{
+    om_collect();
+    popn(1);
+    push(TRUE_OOP);
+    store_registers();
+    int ok = snapshot_write(ctx, start_context);
+    popn(1);
+    push(ok ? FALSE_OOP : NIL_OOP);
+    return 1;
+}
+
 static int primitive(int prim, int argc)
 {
     switch (prim) {
@@ -681,6 +696,7 @@ static int primitive(int prim, int argc)
     case 89: flush_cache(); return succeed(argc, peek(argc));
     case 90: return argc == 0 && screen_w && prim_point(mouse_x, mouse_y, 0);
     case 96: return argc == 0 && prim_copy_bits();
+    case 97: return argc == 0 && prim_snapshot();
     case 101: return argc == 0 && prim_be_cursor();
     case 102: return argc == 0 && prim_be_display();
     case 110: return argc == 1 && succeed(1, peek(1) == peek(0) ? TRUE_OOP : FALSE_OOP);
@@ -711,6 +727,7 @@ static int primitive(int prim, int argc)
         step_any = 0;
         step_into = 0;
         return succeed(3, peek(3));
+    case 139: host_forget(); return succeed(argc, peek(argc));   /* forget the saved snapshot */
     case 135:   /* System progress: done of: total */
         if (argc != 2 || !om_is_int(peek(1)) || !om_is_int(peek(0))) return 0;
         progress_done = VALUE(peek(1));
@@ -928,7 +945,7 @@ static void add_roots(void)
     added = 11;
 }
 
-int interp_start(void)
+static void reset_registers(void)
 {
     for (int i = 0; i < SO_COUNT; i++) specials[i] = FIELD(SPECIAL_OBJECTS, (uint32_t)i);
     flush_cache();
@@ -939,6 +956,20 @@ int interp_start(void)
     step_ctx = trap_receiver = trap_selector = discard_ctx = NIL_OOP;
     step_any = into_pending = step_into = 0;
     add_roots();
+}
+
+int interp_resume(oop_t active, oop_t start)
+{
+    reset_registers();
+    start_context = start;
+    new_active(active);
+    state = RUN_RUNNING;
+    return 1;
+}
+
+int interp_start(void)
+{
+    reset_registers();
 
     /* a context to send from: no method, no sender, a stack of two */
     oop_t receiver = specials[SO_START_RECEIVER], sel = specials[SO_START_SELECTOR];

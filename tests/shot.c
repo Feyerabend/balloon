@@ -23,6 +23,14 @@
 static char console[1 << 16];
 static size_t console_len;
 
+/* no snapshots here */
+int host_snapshot(const void *h, uint32_t hn, const void *t, uint32_t tn, const void *p, uint32_t pn)
+{
+    (void)h; (void)hn; (void)t; (void)tn; (void)p; (void)pn;
+    return 0;
+}
+void host_forget(void) {}
+
 void host_write(const char *s, uint32_t n)
 {
     if (console_len + n < sizeof console - 1) {

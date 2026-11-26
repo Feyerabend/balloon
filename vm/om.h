@@ -96,6 +96,20 @@ uint32_t om_collect(void);
  * and returns 0. */
 int   om_verify(void);
 
+/* Snapshots (see vm/snapshot.c): the memory's own state, and where its
+ * table and heap are, to be written out as they are and read back in. */
+typedef struct {
+    uint32_t heap_limit, table_limit, heap_top, fresh, free_head, live;
+} om_state_t;
+om_state_t om_state(void);
+void     *om_table_bytes(void);       /* fresh entries of 8 bytes */
+uint32_t *om_heap_words(void);        /* heap_top words */
+uint32_t  om_table_capacity(void);    /* in bytes */
+uint32_t  om_heap_capacity(void);     /* in bytes */
+/* Take a state whose table and heap have been copied into place; check it
+ * all (om_verify). Returns 0 if it is not a consistent memory. */
+int       om_restore(const om_state_t *s);
+
 typedef struct {
     uint32_t heap_words, heap_used;
     uint32_t objects, max_objects;

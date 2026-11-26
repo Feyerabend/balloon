@@ -401,3 +401,33 @@ int om_verify(void)
     if (objects != live) BAD("%u objects in the heap, %u entries", (unsigned)objects, (unsigned)live);
     return 1;
 }
+
+/* ---- snapshots ------------------------------------------------------------------ */
+
+om_state_t om_state(void)
+{
+    om_state_t s = { heap_limit, table_limit, heap_top, fresh, free_head, live };
+    return s;
+}
+
+void *om_table_bytes(void) { return table; }
+uint32_t *om_heap_words(void) { return heap; }
+uint32_t om_table_capacity(void) { return (uint32_t)sizeof table; }
+uint32_t om_heap_capacity(void) { return (uint32_t)sizeof heap; }
+
+int om_restore(const om_state_t *s)
+{
+    if (s->heap_limit < 64 || s->heap_limit > OM_MAX_HEAP_WORDS) return 0;
+    if (s->table_limit < 8 || s->table_limit > OM_MAX_OBJECTS) return 0;
+    if (s->heap_top > s->heap_limit || s->fresh > s->table_limit || s->fresh < 4) return 0;
+    heap_limit = s->heap_limit;
+    table_limit = s->table_limit;
+    heap_top = s->heap_top;
+    fresh = s->fresh;
+    free_head = s->free_head;
+    live = s->live;
+    nroots = 0;
+    alloc_count = 0;
+    stats = (om_stats_t){ 0 };
+    return om_verify();
+}

@@ -15,9 +15,9 @@ PYTHON  ?= python3
 PORT    ?= 8743
 
 # The virtual machine: everything in C. Everything above it is Smalltalk (st/).
-VM_SRC  = vm/vm.c vm/om.c vm/interp.c vm/image.c vm/bitblt.c vm/screen.c
+VM_SRC  = vm/vm.c vm/om.c vm/interp.c vm/image.c vm/snapshot.c vm/bitblt.c vm/screen.c
 HEADERS = vm/machine.h vm/om.h vm/bitblt.h vm/interp.h vm/screen.h
-INTERP_SRC = vm/om.c vm/interp.c vm/image.c vm/bitblt.c vm/screen.c
+INTERP_SRC = vm/om.c vm/interp.c vm/image.c vm/snapshot.c vm/bitblt.c vm/screen.c
 
 # The image's Smalltalk, in the order it is read: the kernel, graphics (with
 # the font, made from fonts/5x9.txt by tools/mkfont.py), then MVC.
@@ -104,6 +104,28 @@ test: build/shot build/omtest build/balloon build/balloon-asan build/kernel.imag
 	./build/balloon --gc-every 50 --gc-verify build/test.image
 	@echo "== same, in a heap of 200,000 words: collecting when full"
 	./build/balloon --stats --heap 200000 build/test.image
+	@echo "== snapshots: save, resume, and refuse damaged ones"
+	@$(PYTHON) -I tools/stc.py -o build/snap.image --start SnapshotTest:run $(KERNEL_ST) tests/st/Snapshot.st > /dev/null
+	@rm -f build/test.snapshot build/bad.snapshot
+	@./build/balloon --snapshot build/test.snapshot build/snap.image > build/snap.out; \
+	  if grep -qx "snapshot saved" build/snap.out; then echo "ok: a snapshot saved"; \
+	  else cat build/snap.out; echo "FAIL: snapshot"; exit 1; fi
+	@./build/balloon --gc-every 50 --gc-verify --snapshot build/test.snapshot build/snap.image > build/snap.out; \
+	  if grep -q "snapshot: resumed" build/snap.out && grep -qx "resumed: 42 ('kept' 265252859812191058636308480000000 )" build/snap.out; \
+	  then echo "ok: resumed, with the class, the method and the global made before it"; \
+	  else cat build/snap.out; echo "FAIL: resume"; exit 1; fi
+	@cp build/test.snapshot build/bad.snapshot; printf 'X' | dd of=build/bad.snapshot bs=1 seek=40000 conv=notrunc 2>/dev/null; \
+	  ./build/balloon --snapshot build/bad.snapshot build/snap.image > build/snap.out; \
+	  if grep -q "snapshot: damaged" build/snap.out && grep -qx "snapshot saved" build/snap.out; \
+	  then echo "ok: a damaged snapshot is refused, and the image starts afresh"; \
+	  else cat build/snap.out; echo "FAIL: damaged snapshot"; exit 1; fi
+	@head -c 3000 build/test.snapshot > build/bad.snapshot; \
+	  ./build/balloon --snapshot build/bad.snapshot build/snap.image > build/snap.out; \
+	  if grep -q "snapshot: truncated" build/snap.out; then echo "ok: a truncated snapshot is refused"; \
+	  else cat build/snap.out; echo "FAIL: truncated snapshot"; exit 1; fi
+	@./build/balloon --snapshot build/test.snapshot build/kernel.image > build/snap.out; \
+	  if grep -q "snapshot: of another image" build/snap.out; then echo "ok: a snapshot of another image is refused"; \
+	  else cat build/snap.out; echo "FAIL: another image's snapshot"; exit 1; fi
 	@echo "== errors stop the machine with a message"
 	@check() { printf '%s ==> x\n' "$$1" > build/error.txt; \
 	  $(PYTHON) -I tools/stc.py -o build/error.image --eval build/error.txt $(KERNEL_ST) tests/st/TestRunner.st > /dev/null || exit 1; \

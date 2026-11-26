@@ -313,8 +313,34 @@ the inspector, and a Star document can be opened in a Smalltalk browser.
       subclasses made at run time, tab columns); the screen test steps
       from the first debugger into a second (`docs/step.png`).
   - **Not yet:** changing the shape of a class with instances; processes.
-- **M6 — snapshots.** Save and resume the image (IndexedDB in the browser,
-  a file natively), with a fingerprint and checksum as in Lantern.
+- **M6 — done (2026-11-26).** Snapshots:
+  - `Smalltalk snapshot` (primitive 97, as in the book) collects and
+    compacts, then saves the object table and the heap as they are
+    (`vm/snapshot.c`): pointers are indices, so it is a copy, with the
+    active context's stack answering true. It answers false when saved,
+    true when resumed, nil where the host keeps none. Resumed, Smalltalk
+    makes a Display to fit the screen, shows the cursor and redraws the
+    windows, which are where they were, with what was in them.
+  - A header guards it: a fingerprint of the image the machine started
+    from and of the VM's sizes (a snapshot of another image or build is
+    refused), and a checksum of the table and heap; the memory is also
+    verified as it comes back. A snapshot refused, the machine starts
+    afresh from its image, and says why.
+  - The page keeps the snapshot in IndexedDB. It saves when the user has
+    done something and then left the machine alone for 2.5 seconds; the
+    background menu has save and forget saved image; `?fresh` in the
+    address starts afresh without forgetting. The start screen says it is
+    resuming, and does not wait for the compiler. Natively,
+    `--snapshot FILE`.
+  - **Tests:** `make test` saves a snapshot of an image that has made a
+    class, a method and a global, resumes it (collecting every 50
+    allocations, verifying the memory each time) and finds them; refuses
+    a damaged one, a truncated one, and one of another image. In the
+    browser: saved after a doIt, refused after a rebuild, and after a
+    reload `Smalltalk at: #Hello` was still 42.
+  - Found on the way, in the browser: do it, with no selection, did the
+    line as wrapped on the screen, not the whole line.
+
 - **S1 — the Star desktop.** Icons for documents, folders and the
   wastebasket; the generic keys Move, Copy, Delete, Props, Again, Undo
   (on function keys); property sheets. **The `star` edition.**

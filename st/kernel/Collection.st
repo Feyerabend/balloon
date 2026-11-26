@@ -659,6 +659,28 @@ growIfFull
 	self keysAndValuesDo: [:selector :method | bigger at: selector put: method].
 	self become: bigger! !
 
+!SystemDictionary methodsFor: 'snapshots'!
+snapshot
+	"Save the whole machine, as it is now: its objects, its windows, the
+	methods that are running. Answer false here, and true when the
+	snapshot is resumed (the machine has started again from it), or nil
+	if the host keeps no snapshots."
+	| resumed |
+	resumed := self primitiveSnapshot.
+	resumed == true ifTrue: [self resumed].
+	^resumed!
+primitiveSnapshot
+	<primitive: 97>
+	^nil!
+resumed
+	"The machine has started again from a snapshot."
+	Transcript show: 'Balloon: the saved image is back'; cr.
+	ScheduledControllers == nil ifFalse: [ScheduledControllers resumeOnScreen]!
+forgetSnapshot
+	"Have the host forget the snapshot it keeps: the next start is afresh."
+	<primitive: 139>
+	^nil! !
+
 !SystemDictionary methodsFor: 'printing'!
 printString
 	^'Smalltalk'! !

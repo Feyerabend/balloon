@@ -89,6 +89,39 @@ int  interp_state(void);
 extern int interp_trace;
 uint64_t interp_bytecodes(void);
 
+/* ---- snapshots (vm/snapshot.c) ------------------------------------------- */
+
+typedef struct {
+    uint32_t magic, version, fingerprint, checksum;
+    om_state_t om;
+    oop_t active, start;
+} snap_header_t;
+
+extern uint32_t image_fingerprint;     /* of the image loaded (image_load sets it) */
+uint32_t image_fingerprint_of(const uint8_t *image, uint32_t size);
+snap_header_t *snapshot_header(void);
+/* Write the memory, as it is now, through host_snapshot. */
+int  snapshot_write(oop_t active, oop_t start);
+/* Restoring: the host fills in the header, and copies the table and the
+ * heap into om_table_bytes() and om_heap_words(); then the header is
+ * checked against what was copied, and the memory against its checksum,
+ * and the interpreter goes on from the snapshot's active context. Each
+ * answers 0, saying why on the console, if the snapshot will not do. */
+int  snapshot_check_header(uint32_t table_bytes, uint32_t heap_bytes);
+int  snapshot_restore(void);
+/* Go on from a context of a restored memory (snapshot.c calls it). */
+int  interp_resume(oop_t active, oop_t start);
+
+#ifdef __wasm__
+__attribute__((import_module("env"), import_name("host_snapshot")))
+#endif
+int host_snapshot(const void *header, uint32_t header_size, const void *table, uint32_t table_size,
+                  const void *heap, uint32_t heap_size);
+#ifdef __wasm__
+__attribute__((import_module("env"), import_name("host_forget")))
+#endif
+void host_forget(void);
+
 /* The host's console: Transcript output, and the interpreter's own
  * complaints. host/native.c writes it to stdout; the browser to the console. */
 #ifdef __wasm__

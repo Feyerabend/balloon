@@ -218,9 +218,16 @@ font, where Smalltalk-80 had Paragraphs of proportional fonts and styles.
 ### 5.10 Persistence, files and network
 
 The original saved the image to the Alto's disk, and the Star kept
-documents on the workstation and on file servers over Ethernet. Balloon saves
-the image to the browser's storage (IndexedDB) in M6, as Lantern does; there
-is no network.
+documents on the workstation and on file servers over Ethernet.
+
+*Same:* the snapshot, primitive 97: the whole memory, saved so that the
+machine goes on, when resumed, from inside the very message that saved it,
+which answers true there and false here.
+
+*Different:* Balloon saves to the browser's storage (IndexedDB), as
+Lantern does, and on its own a moment after the user stops; there is no
+sources file and no changes file (sources live in the image), and no
+network.
 
 ---
 

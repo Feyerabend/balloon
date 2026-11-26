@@ -22,20 +22,19 @@ images, fonts or artwork.
 
 ## Status
 
-M5b: the `smalltalk` edition. A first image, built from `st/` by a
-bootstrap compiler in Python, holds a compiler written in Smalltalk; at
-boot it compiles all of the image's methods again, itself included, and
-checks that every one is the same as the bootstrap compiler's. Then it
-opens Smalltalk-80's environment on a Display it makes: windows,
-Model-View-Controller as in Smalltalk-80, the red, yellow and blue
-buttons, a Transcript and a Workspace, and the tools: the System Browser,
-the Inspector, and the Debugger, which opens on the methods that were
-running when an error happened, shows where each one stands, and
-proceeds, steps, sends, restarts or abandons. Below: the Blue
-Book's bytecode interpreter, BitBlt, LargeIntegers, and the object memory
-with the book's object table.
-
-![The Transcript and a Workspace, in which expressions have been typed, done and printed](docs/desktop.png)
+M6: the `smalltalk` edition, kept between visits. A first image, built
+from `st/` by a bootstrap compiler in Python, holds a compiler written in
+Smalltalk; at boot it compiles all of the image's methods again, itself
+included, and checks that every one is the same as the bootstrap
+compiler's. Then it opens Smalltalk-80's environment on a Display it
+makes: windows, Model-View-Controller as in Smalltalk-80, the red, yellow
+and blue buttons, a Transcript and a Workspace, and the tools: the System
+Browser (classes can be defined in it), the Inspector, and the Debugger,
+which opens on the methods that were running when an error happened,
+shows where each one stands, and proceeds, steps, sends, restarts or
+abandons. `Smalltalk snapshot` saves it all, and it is resumed at the next
+visit. Below: the Blue Book's bytecode interpreter, BitBlt, LargeIntegers,
+and the object memory with the book's object table. Next: the Star.
 
 ![The Debugger, after 3 foo: the frames, the source of the one chosen with the message it is in selected, its variables](docs/debugger.png)
 
@@ -54,6 +53,12 @@ make serve      # http://localhost:8743/
 ```
 
 Or open `build/web/balloon.html`: the whole machine in one file.
+
+What you do is kept: a snapshot of the whole machine, its objects, its
+windows, the methods that are running, is saved in the browser a moment
+after you stop, and the next time the page opens it goes on from there.
+The background menu has save and forget saved image; `balloon.html?fresh`
+starts afresh. Natively, `./build/balloon --snapshot FILE IMAGE`.
 
 The screen is the window, in pixels of 2 by 2 by default, as in Lantern:
 Cmd (or Ctrl) with + and - makes them larger or smaller, and the screen

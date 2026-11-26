@@ -44,6 +44,7 @@ int image_load(const uint8_t *data, uint32_t size, uint32_t heap_words, uint32_t
 {
     p = data;
     end = data + size;
+    image_fingerprint = image_fingerprint_of(data, size);
     if (!need(12) || p[0] != 'B' || p[1] != 'L' || p[2] != 'N' || p[3] != '0') return fail("not a Balloon image");
     p += 4;
     if (u32() != 1) return fail("unknown version");

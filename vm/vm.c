@@ -33,6 +33,33 @@ int vm_init(int width, int height)
     return 1;
 }
 
+/* Resuming a snapshot: the host copies its header to vm_snapshot_header(),
+ * its table to vm_table_ptr() and its heap to vm_heap_ptr(), each no larger
+ * than the capacities, then calls vm_restore() in place of vm_init(). It
+ * answers 0, having said why on the console, if the snapshot will not do;
+ * the host then calls vm_init(). */
+VM_EXPORT("vm_snapshot_header") void *vm_snapshot_header(void) { return snapshot_header(); }
+VM_EXPORT("vm_snapshot_header_size") int vm_snapshot_header_size(void) { return (int)sizeof(snap_header_t); }
+VM_EXPORT("vm_table_ptr") void *vm_table_ptr(void) { return om_table_bytes(); }
+VM_EXPORT("vm_heap_ptr")  void *vm_heap_ptr(void)  { return om_heap_words(); }
+VM_EXPORT("vm_table_capacity") int vm_table_capacity(void) { return (int)om_table_capacity(); }
+VM_EXPORT("vm_heap_capacity")  int vm_heap_capacity(void)  { return (int)om_heap_capacity(); }
+
+VM_EXPORT("vm_restore")
+int vm_restore(int width, int height, int table_bytes, int heap_bytes)
+{
+    if (width < 320)  width = 320;
+    if (height < 240) height = 240;
+    if (width > SCREEN_MAX_W)  width = SCREEN_MAX_W;
+    if (height > SCREEN_MAX_H) height = SCREEN_MAX_H;
+    screen_w = width;
+    screen_h = height;
+    screen_reset();
+    image_fingerprint = image_fingerprint_of(kernel_image, kernel_image_size);
+    if (!snapshot_check_header((uint32_t)table_bytes, (uint32_t)heap_bytes)) return 0;
+    return snapshot_restore();
+}
+
 /* The host's window changed size: the screen is now this large. Smalltalk
  * sees it (DisplayScreen screenExtent) and makes a new Display to fit. */
 VM_EXPORT("vm_resize")

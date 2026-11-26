@@ -31,7 +31,68 @@ function hostWrite(ptr, n) {
     else line += String.fromCharCode(b);     // Latin-1, as the machine's Strings
   }
 }
-const imports = { env: { host_write: hostWrite } };
+// ---- snapshots ------------------------------------------------------------------
+//
+// Smalltalk snapshot hands over the object memory: a header, the object
+// table and the heap, which go into IndexedDB as one buffer. At the next
+// start they are copied back into the machine's memory and resumed, unless
+// the page's address has ?fresh. The machine checks that the snapshot is
+// of the image it carries, and whole; if not, it starts afresh.
+
+const DB_NAME = "balloon", DB_STORE = "snapshots", DB_KEY = "image";
+let vmExports = null;
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const r = indexedDB.open(DB_NAME, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(DB_STORE);
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+}
+
+async function withStore(mode, f) {
+  try {
+    const db = await openDB();
+    return await new Promise(resolve => {
+      const req = f(db.transaction(DB_STORE, mode).objectStore(DB_STORE));
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    });
+  } catch (e) { return null; }
+}
+
+function hostSnapshot(hp, hn, tp, tn, pp, pn) {
+  const bytes = new Uint8Array(hn + tn + pn);
+  bytes.set(new Uint8Array(memory.buffer, hp, hn), 0);
+  bytes.set(new Uint8Array(memory.buffer, tp, tn), hn);
+  bytes.set(new Uint8Array(memory.buffer, pp, pn), hn + tn);
+  withStore("readwrite", s => s.put(bytes.buffer, DB_KEY))
+    .then(() => showStatus(`saved  -  ${(bytes.length / 1048576).toFixed(1)} MB`));
+  return 1;
+}
+
+function hostForget() {
+  withStore("readwrite", s => s.delete(DB_KEY));
+}
+
+const imports = { env: { host_write: hostWrite, host_snapshot: hostSnapshot, host_forget: hostForget } };
+
+// Copy a saved snapshot into the machine and resume it; false if there is
+// none, or it will not do.
+function resume(vm, saved, w, h) {
+  const hn = vm.vm_snapshot_header_size();
+  if (saved.byteLength < hn) return false;
+  const all = new Uint8Array(saved);
+  const header = new DataView(saved, 0, hn);
+  const tn = header.getUint32(28, true) * 8;     // fresh entries of 8 bytes
+  const pn = all.length - hn - tn;
+  if (pn < 0 || tn > vm.vm_table_capacity() || pn > vm.vm_heap_capacity()) return false;
+  new Uint8Array(memory.buffer, vm.vm_snapshot_header(), hn).set(all.subarray(0, hn));
+  new Uint8Array(memory.buffer, vm.vm_table_ptr(), tn).set(all.subarray(hn, hn + tn));
+  new Uint8Array(memory.buffer, vm.vm_heap_ptr(), pn).set(all.subarray(hn + tn));
+  return vm.vm_restore(w, h, tn, pn) === 1;
+}
 
 async function loadWasm() {
   // the single-file edition carries the module inline, as base64
@@ -82,7 +143,14 @@ async function main() {
   memory = vm.memory;
 
   const [w0, h0] = wantedSize();
-  if (!vm.vm_init(w0, h0)) throw new Error("the kernel image did not load");
+  const fresh = new URLSearchParams(location.search).has("fresh");
+  const saved = fresh ? null : await withStore("readonly", s => s.get(DB_KEY));
+  let resumed = false;
+  if (saved) {
+    what.textContent = "resuming the saved image";
+    resumed = resume(vm, saved, w0, h0);
+  }
+  if (!resumed && !vm.vm_init(w0, h0)) throw new Error("the kernel image did not load");
 
   // The machine's screen is drawn at its own size into `back`, then copied
   // to the canvas, W*zoom by H*zoom device pixels, with no smoothing.
@@ -199,7 +267,7 @@ async function main() {
         start.classList.add("gone");
         setTimeout(() => {
           start.remove();
-          showStatus(`screen ${W} x ${H}  -  zoom with Cmd +  Cmd -  Cmd 0`);
+          showStatus(`${resumed ? "the saved image  -  " : ""}screen ${W} x ${H}  -  zoom with Cmd +  Cmd -  Cmd 0`);
         }, 1000);
       }, 250);
       canvas.focus();

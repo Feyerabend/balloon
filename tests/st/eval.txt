@@ -296,6 +296,10 @@ Probe stepIntoDemo ==> ('Probe class>>seven' 7 )
 | b | b := Browser new. b categoryIndex: (b categoryList indexOf: #'Tests-Made'). b classIndex: 0. (b text copyFrom: 1 to: 29) ==> 'Object subclass: #NameOfClass'
 'one two  three' substrings ==> ('one' 'two' 'three' )
 
+# Doing a line: the whole of it, however it wraps
+| v c | v := TextView on: (StringHolder on: '1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10'). v frame: (0 @ 0 extent: 64 @ 50). c := v controller. c lineStarts size > 1 ==> true
+| v c | v := TextView on: (StringHolder on: '1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10'). v frame: (0 @ 0 extent: 64 @ 50). c := v controller. c selectFrom: 30 to: 29. c doIt ==> 55
+
 # Tab stops in text
 | v c | v := TextView on: (StringHolder on: (String with: Character tab) , 'ab'). v frame: (0 @ 0 extent: 200 @ 50). c := v controller. c columnOf: 2 ==> 4
 | v c | v := TextView on: (StringHolder on: (String with: Character tab) , 'ab'). v frame: (0 @ 0 extent: 200 @ 50). c := v controller. c expanded: c text ==> '    ab'
