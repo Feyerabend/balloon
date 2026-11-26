@@ -22,19 +22,18 @@ images, fonts or artwork.
 
 ## Status
 
-M3: Smalltalk compiles itself. A first image, built from `st/kernel` by a
-bootstrap compiler in Python, holds a compiler written in Smalltalk; at
-boot it compiles all of the image's methods again, itself included, checks
-that every one is the same as the bootstrap compiler's, byte for byte, and
-the image runs on them from then on. Integers go past SmallInteger into
-LargeIntegers (`100 factorial`). It runs natively and in the browser,
-where the Transcript goes to the console. Below: the Blue Book's bytecode
-interpreter; the object memory, with the book's object table and 32-bit
-pointers, a mark-compact collector and `become:`; BitBlt with all sixteen
-rules; and the Display, which still shows a placeholder desktop until
-Smalltalk draws on it (M4).
+M4: Smalltalk draws. A first image, built from `st/` by a bootstrap
+compiler in Python, holds a compiler written in Smalltalk; at boot it
+compiles all of the image's methods again, itself included, and checks
+that every one is the same as the bootstrap compiler's, byte for byte.
+Then it makes a Display, a 1-bit Form, and opens a desktop on it: windows
+drawn with BitBlt and a font of its own, which the mouse brings forward
+and drags by their title bars. Integers go past SmallInteger into
+LargeIntegers. Below: the Blue Book's bytecode interpreter, and the object
+memory with the book's object table, 32-bit pointers, a mark-compact
+collector and `become:`. Next is MVC: the Smalltalk-80 environment.
 
-![M0: a gray desktop and a window, drawn with BitBlt](docs/m0.png)
+![The desktop, drawn by Smalltalk: the Transcript, a BitBlt drawing and the font, in windows](docs/desktop.png)
 
 ## Try it
 
@@ -56,8 +55,9 @@ Needs clang with the WebAssembly target and `wasm-ld` (on macOS:
 
 | Directory | Holds |
 |-----------|-------|
-| `vm/`     | the virtual machine, in C: object memory, interpreter, image loader, BitBlt, Display |
+| `vm/`     | the virtual machine, in C: object memory, interpreter, image loader, BitBlt, the screen and input |
 | `host/`   | the browser page and `host.js` |
-| `st/`     | the Smalltalk sources, in layers: kernel (now), graphics, mvc, star (to come) |
+| `st/`     | the Smalltalk sources, in layers: kernel and graphics (now), mvc and star (to come) |
 | `tests/`  | native checks, and Smalltalk expressions with their expected values |
-| `tools/`  | build tools: the bootstrap compiler `stc.py`, the single-file page, PNG output |
+| `tools/`  | build tools: the bootstrap compiler `stc.py`, the font, the single-file page, PNG output |
+| `fonts/`  | the 5x9 font, from Lantern |

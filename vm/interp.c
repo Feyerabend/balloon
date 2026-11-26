@@ -25,6 +25,9 @@
  *   208–255 send literal selector, with 0, 1 or 2 arguments
  */
 #include "interp.h"
+#include "bitblt.h"
+#include "screen.h"
+#include "machine.h"
 
 static oop_t ctx, home, method, rcvr;
 static int32_t ip, sp;
@@ -465,6 +468,107 @@ static int prim_host_write(void)
     return succeed(1, peek(1));
 }
 
+/* ---- graphics and input -------------------------------------------------------- */
+
+static int int_field(oop_t o, uint32_t i, int32_t *out)
+{
+    oop_t v = FIELD(o, i);
+    if (!om_is_int(v)) return 0;
+    *out = VALUE(v);
+    return 1;
+}
+
+/* A Form's bits as a form_t, for BitBlt: a Bitmap of 16-bit words, big
+ * enough for its width and height. */
+static int form_of(oop_t f, form_t *out, oop_t *bits)
+{
+    int32_t w, h;
+    if (!om_is_object(f) || om_format(f) != FMT_POINTERS || om_pointer_count(f) < 3) return 0;
+    oop_t b = FIELD(f, FORM_BITS);
+    if (!om_is_object(b) || om_format(b) != FMT_WORDS) return 0;
+    if (!int_field(f, FORM_WIDTH, &w) || !int_field(f, FORM_HEIGHT, &h) || w < 0 || h < 0) return 0;
+    int raster = (w + 15) / 16;
+    if (om_word_count(b) < (uint32_t)(raster * h)) return 0;
+    out->bits = om_words(b);
+    out->width = w;
+    out->height = h;
+    out->raster = raster;
+    *bits = b;
+    return 1;
+}
+
+static int prim_copy_bits(void)
+{
+    oop_t bb = peek(0);
+    if (!om_is_object(bb) || om_format(bb) != FMT_POINTERS || om_pointer_count(bb) < BB_FIELDS) return 0;
+    form_t dest, source;
+    oop_t dest_bits, source_bits;
+    uint16_t halftone[16];
+    bitblt_t b;
+    if (!form_of(FIELD(bb, BB_DEST), &dest, &dest_bits) || dest.width > SCREEN_MAX_W) return 0;
+    b.dest = &dest;
+    b.source = 0;
+    if (FIELD(bb, BB_SOURCE) != NIL_OOP) {
+        if (!form_of(FIELD(bb, BB_SOURCE), &source, &source_bits)) return 0;
+        b.source = &source;
+    }
+    b.halftone = 0;
+    if (FIELD(bb, BB_HALFTONE) != NIL_OOP) {
+        form_t ht;
+        oop_t ht_bits;
+        if (!form_of(FIELD(bb, BB_HALFTONE), &ht, &ht_bits) || ht.width < 16 || ht.height < 16) return 0;
+        for (int i = 0; i < 16; i++) halftone[i] = ht.bits[i * ht.raster];
+        b.halftone = halftone;
+    }
+    int32_t v[11];
+    for (int i = 0; i < 11; i++)
+        if (!int_field(bb, (uint32_t)(BB_RULE + i), &v[i])) return 0;
+    if (v[0] < 0 || v[0] > 15) return 0;
+    b.rule = v[0];
+    b.dest_x = v[1]; b.dest_y = v[2]; b.width = v[3]; b.height = v[4];
+    b.source_x = v[5]; b.source_y = v[6];
+    b.clip_x = v[7]; b.clip_y = v[8]; b.clip_width = v[9]; b.clip_height = v[10];
+    copy_bits(&b);
+    if (display_form != NIL_OOP && FIELD(display_form, FORM_BITS) == dest_bits) screen_dirty = 1;
+    return succeed(0, bb);
+}
+
+static int prim_point(int32_t x, int32_t y, int argc)
+{
+    oop_t p = om_alloc(specials[SO_CLASS_POINT], FMT_POINTERS, 2);
+    if (!p) return 0;
+    SET(p, POINT_X, INT(x));
+    SET(p, POINT_Y, INT(y));
+    return succeed(argc, p);
+}
+
+static int prim_be_cursor(void)
+{
+    form_t f;
+    oop_t bits;
+    if (!form_of(peek(0), &f, &bits) || f.width < 16 || f.height < 16) return 0;
+    for (int i = 0; i < 16; i++) cursor_bits[i] = f.bits[i * f.raster];
+    screen_dirty = 1;
+    return succeed(0, peek(0));
+}
+
+static int prim_be_display(void)
+{
+    form_t f;
+    oop_t bits;
+    if (screen_w == 0 || !form_of(peek(0), &f, &bits)) return 0;
+    display_form = peek(0);
+    screen_dirty = 1;
+    return succeed(0, peek(0));
+}
+
+static int prim_keyboard_next(void)
+{
+    uint32_t ch;
+    if (!key_pop(&ch)) return succeed(0, NIL_OOP);
+    return succeed(0, FIELD(specials[SO_CHARACTER_TABLE], ch & 255));
+}
+
 static int primitive(int prim, int argc)
 {
     switch (prim) {
@@ -506,11 +610,20 @@ static int primitive(int prim, int argc)
     case 83: return argc >= 1 && prim_perform(argc);
     case 84: return argc == 2 && prim_perform_with_arguments();
     case 89: flush_cache(); return succeed(argc, peek(argc));
+    case 90: return argc == 0 && screen_w && prim_point(mouse_x, mouse_y, 0);
+    case 96: return argc == 0 && prim_copy_bits();
+    case 101: return argc == 0 && prim_be_cursor();
+    case 102: return argc == 0 && prim_be_display();
     case 110: return argc == 1 && succeed(1, peek(1) == peek(0) ? TRUE_OOP : FALSE_OOP);
     case 111: return argc == 0 && succeed(0, class_of(peek(0)));
     case 113: state = RUN_QUIT; return 1;
     case 114: state = RUN_HALTED; return 1;
     case 128: return argc == 1 && prim_host_write();
+    case 130: return argc == 0 && screen_w && prim_point(screen_w, screen_h, 0);
+    case 131: return argc == 0 && succeed(0, INT(mouse_buttons));
+    case 132: return argc == 0 && prim_keyboard_next();
+    case 133: return argc == 0 && succeed(0, INT((int32_t)clock_ms));
+    case 134: yield_requested = 1; return succeed(argc, peek(argc));
     default:  return 0;
     }
 }
@@ -701,7 +814,8 @@ static void add_roots(void)
     om_push_root(&rcvr);
     om_push_root(&start_context);
     om_push_root(&special_objects);
-    added = 6;
+    om_push_root(&display_form);
+    added = 7;
 }
 
 int interp_start(void)
@@ -711,6 +825,7 @@ int interp_start(void)
     cache_collections = om_stats().collections;
     bytecodes = 0;
     ctx = home = method = rcvr = start_context = NIL_OOP;
+    display_form = NIL_OOP;
     add_roots();
 
     /* a context to send from: no method, no sender, a stack of two */
@@ -735,7 +850,8 @@ int interp_start(void)
 
 int interp_run(uint32_t budget)
 {
-    while (state == RUN_RUNNING && budget--) {
+    yield_requested = 0;
+    while (state == RUN_RUNNING && budget-- && !yield_requested) {
         step();
         /* back in the start context: the start method has returned */
         if (state == RUN_RUNNING && ctx == start_context) state = RUN_FINISHED;

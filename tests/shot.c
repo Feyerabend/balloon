@@ -5,8 +5,9 @@
  * 1. BitBlt: every combination rule, with and without source and halftone,
  *    random rectangles, clipping, and overlapping copies within one Form,
  *    against a bit-at-a-time model of the Blue Book's definition.
- * 2. The screen: boots the machine, drags the window, and writes the
- *    Display (with the cursor) as a PPM for tools/ppm2png.py.
+ * 2. The screen: boots the machine with a screen, waits for Smalltalk to
+ *    open its desktop, drags the Transcript window by its title bar, and
+ *    writes the Display (with the cursor) as a PPM for tools/ppm2png.py.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,11 +15,19 @@
 #include "machine.h"
 #include "bitblt.h"
 #include "interp.h"
+#include "screen.h"
 
-/* the kernel's Transcript, which vm_init() starts */
+/* the kernel's Transcript, which vm_init() starts: kept, to wait on */
+static char console[1 << 16];
+static size_t console_len;
+
 void host_write(const char *s, uint32_t n)
 {
-    fwrite(s, 1, n, stdout);
+    if (console_len + n < sizeof console - 1) {
+        memcpy(console + console_len, s, n);
+        console_len += n;
+        console[console_len] = 0;
+    }
 }
 
 /* ---- the model ------------------------------------------------------- */
@@ -137,21 +146,24 @@ static int check_bitblt(void)
 
 /* ---- the screen ------------------------------------------------------ */
 
-static int write_screen(const char *path)
+/* Run frames until the Transcript has said `text`, or give up. */
+static int frames_until(const char *text, int max)
 {
-    if (!vm_init(640, 400)) { fprintf(stderr, "FAIL: vm_init\n"); return 0; }
-    /* drag the window by its title bar */
-    vm_event(EV_MOUSE_MOVE, 170, 72, 0);
-    vm_event(EV_MOUSE_DOWN, BUTTON_RED, 0, 0);
-    for (int i = 1; i <= 20; i++) vm_event(EV_MOUSE_MOVE, 170 - i * 4, 72 + i * 3, 0);
-    vm_event(EV_MOUSE_UP, BUTTON_RED, 0, 0);
-    if (!vm_frame(0)) { fprintf(stderr, "FAIL: the screen did not change\n"); return 0; }
-    /* the kernel's start (it compiles every method again) takes some frames */
-    int frames = 1;
-    while (interp_state() == RUN_RUNNING && frames < 1000) { vm_frame(0); frames++; }
-    if (interp_state() != RUN_FINISHED) { fprintf(stderr, "FAIL: the kernel did not finish its start\n"); return 0; }
-    printf("ok: the kernel started in %d frames\n", frames);
+    for (int frames = 1; frames <= max; frames++) {
+        vm_frame(frames * 16.0);
+        if (strstr(console, text)) return frames;
+        if (interp_state() != RUN_RUNNING) return 0;
+    }
+    return 0;
+}
 
+static void frames(int n)
+{
+    for (int i = 0; i < n; i++) vm_frame(i * 16.0);
+}
+
+static int write_ppm(const char *path)
+{
     const uint32_t *px = vm_present();
     FILE *f = fopen(path, "wb");
     if (!f) { perror(path); return 0; }
@@ -161,7 +173,43 @@ static int write_screen(const char *path)
         fwrite(rgb, 1, 3, f);
     }
     fclose(f);
-    printf("ok: the Display, after dragging the window, in %s\n", path);
+    return 1;
+}
+
+static int black_at(int x, int y)
+{
+    return (vm_present()[y * screen_w + x] & 0xFFFFFF) == 0;
+}
+
+static int write_screen(const char *path)
+{
+    if (!vm_init(640, 480)) { fprintf(stderr, "FAIL: vm_init\n"); return 0; }
+    int n = frames_until("the desktop is open", 2000);
+    if (!n) { fprintf(stderr, "FAIL: the desktop did not open\n%s", console); return 0; }
+    printf("ok: the kernel started and opened the desktop in %d frames\n", n);
+    frames(2);
+
+    /* the Transcript window's title bar is black at its top left (24, 28);
+     * drag it by (60, 40), with the mouse a frame at a time */
+    if (!black_at(30, 31)) { fprintf(stderr, "FAIL: no title bar at (30, 31)\n"); write_ppm(path); return 0; }
+    vm_event(EV_MOUSE_MOVE, 40, 32, 0);
+    frames(1);
+    vm_event(EV_MOUSE_DOWN, 0, 0, 0);
+    frames(2);
+    for (int i = 1; i <= 10; i++) {
+        vm_event(EV_MOUSE_MOVE, 40 + i * 6, 32 + i * 4, 0);
+        frames(1);
+    }
+    vm_event(EV_MOUSE_UP, 0, 0, 0);
+    frames(3);
+    if (!black_at(90, 71) || black_at(30, 31)) {
+        fprintf(stderr, "FAIL: the window did not move by (60, 40)\n");
+        write_ppm(path);
+        return 0;
+    }
+    if (interp_state() != RUN_RUNNING) { fprintf(stderr, "FAIL: the desktop stopped\n%s", console); return 0; }
+    if (!write_ppm(path)) return 0;
+    printf("ok: the Transcript window dragged by its title bar; the Display in %s\n", path);
     return 1;
 }
 

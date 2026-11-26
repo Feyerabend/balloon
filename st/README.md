@@ -24,4 +24,6 @@ them all again, and must make the same methods.
 Sources are ASCII: the image's Strings are bytes.
 
 `kernel/` holds Object.st, Behavior.st, Magnitude.st, Collection.st,
-Methods.st, Compiler.st and System.st, read in that order.
+Methods.st, Compiler.st and System.st; `graphics/` holds Graphics.st,
+then the font (build/Font.st, made by tools/mkfont.py), then Desktop.st,
+the desktop until there is MVC. They are read in that order.

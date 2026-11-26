@@ -1116,7 +1116,7 @@ class Builder:
             c["Symbol"].obj, self.symbol("doesNotUnderstand:"), self.symbol("cannotReturn:"),
             self.symbol("mustBeBoolean"), self.array([self.symbol(s) for s in SPECIAL_SELECTORS]),
             self.globals["CharacterTable"].fields[1], c[cname].obj, self.symbol(sel),
-            smalltalk_assoc,
+            smalltalk_assoc, c["Point"].obj,
         ]
         # every method's source, in its class's organization (see Behavior>>sources)
         for name in self.order:

@@ -174,10 +174,12 @@ the two definitions agree on 20,000 random operations.
 
 | | Alto / Smalltalk-80 | Star | Balloon |
 |---|---|---|---|
-| Display | 606x808, portrait, 1 bit | 1024x808 (*approx.*), 1 bit | a 1-bit Form, 1024x720 by default |
+| Display | 606x808, portrait, 1 bit | 1024x808 (*approx.*), 1 bit | a 1-bit Form that Smalltalk makes and shows with `beDisplay`, 640x480, scaled up in the page |
 | Cursor | 16x16, drawn by hardware | 16x16 | a 16x16 Form drawn over the Display |
 | Mouse | three buttons: **red** (select), **yellow** (operate menu), **blue** (window menu) | two buttons | the three Smalltalk names; left, middle, right in the browser |
 | Keys | the Alto keyboard | dedicated keys for Move, Copy, Delete, Props, Again, Undo, Help | function keys, to be assigned in S1 |
+| Fonts | Xerox's fonts, as StrikeFonts | Xerox's | one of our own, 5x9 in cells of 6x11, from Lantern, as a StrikeFont |
+| Input | event words through `inputSemaphore:` and processes | | polled: `Sensor` reads the mouse and the next key; `System yield` waits for the next frame (processes come later) |
 
 ### 5.8 Language of the system
 

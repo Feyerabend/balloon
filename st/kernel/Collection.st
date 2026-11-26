@@ -99,6 +99,19 @@ do: aBlock separatedBy: separatorBlock
 		first := false.
 		aBlock value: each]! !
 
+!Collection methodsFor: 'converting'!
+asOrderedCollection
+	| result |
+	result := OrderedCollection new.
+	self do: [:each | result add: each].
+	^result!
+asArray
+	| result i |
+	result := Array new: self size.
+	i := 0.
+	self do: [:each | i := i + 1. result at: i put: each].
+	^result! !
+
 !Collection methodsFor: 'testing'!
 isEmpty
 	^self size = 0!
@@ -216,7 +229,10 @@ with: anObject
 with: firstObject with: secondObject
 	^(self new: 2) at: 1 put: firstObject; at: 2 put: secondObject; yourself!
 with: firstObject with: secondObject with: thirdObject
-	^(self new: 3) at: 1 put: firstObject; at: 2 put: secondObject; at: 3 put: thirdObject; yourself! !
+	^(self new: 3) at: 1 put: firstObject; at: 2 put: secondObject; at: 3 put: thirdObject; yourself!
+with: firstObject with: secondObject with: thirdObject with: fourthObject
+	^(self new: 4) at: 1 put: firstObject; at: 2 put: secondObject; at: 3 put: thirdObject;
+		at: 4 put: fourthObject; yourself! !
 
 !ArrayedCollection methodsFor: 'accessing'!
 size

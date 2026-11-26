@@ -1,7 +1,7 @@
 "The host's console, and the start of the image."!
 
 Object subclass: #HostTranscript
-	instanceVariableNames: ''
+	instanceVariableNames: 'lines current'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'System-Support'!
@@ -17,9 +17,11 @@ Smalltalk at: #SymbolTable put: nil!
 
 !HostTranscript methodsFor: 'output'!
 show: aString
-	"Write aString on the host's console (stdout, or the browser's console)."
-	<primitive: 128>
-	^self show: aString printString!
+	"Write aString on the host's console (stdout, or the browser's console),
+	and keep it, a line at a time, for a window to show."
+	aString isString ifFalse: [^self show: aString printString].
+	self record: aString.
+	self write: aString!
 cr
 	self show: (String with: Character lf)!
 space
@@ -31,6 +33,30 @@ print: anObject
 display: anObject
 	self show: anObject displayString! !
 
+!HostTranscript methodsFor: 'accessing'!
+lines
+	"The lines shown so far, the last ones, and the one being shown."
+	lines == nil ifTrue: [^Array with: self currentLine].
+	^lines asArray copyWith: self currentLine!
+currentLine
+	current == nil ifTrue: [^''].
+	^current! !
+
+!HostTranscript methodsFor: 'private'!
+write: aString
+	<primitive: 128>
+	^self primitiveFailed!
+record: aString
+	lines == nil ifTrue: [lines := OrderedCollection new].
+	current == nil ifTrue: [current := ''].
+	aString do: [:c |
+		c value = 10
+			ifTrue: [
+				lines add: current.
+				current := ''.
+				lines size > 40 ifTrue: [lines := (lines copyFrom: lines size - 29 to: lines size) asOrderedCollection]]
+			ifFalse: [current := current , (String with: c)]]! !
+
 !HostTranscript methodsFor: 'printing'!
 printString
 	^'a HostTranscript'! !
@@ -38,15 +64,26 @@ printString
 !System class methodsFor: 'starting'!
 startUp
 	"The compiler written in Smalltalk compiles every method again, the
-	compiler's own too, and the image runs on its methods from then on."
+	compiler's own too, and the image runs on its methods from then on.
+	Then, if the host has a screen, the desktop opens on it."
 	| result |
 	result := Compiler recompileAll.
 	Transcript show: 'Balloon: compiled '; print: (result at: 1); show: ' methods in Smalltalk, ';
 		show: ((result at: 2) = 0
 			ifTrue: ['each the same as the bootstrap compiler''s']
 			ifFalse: [(result at: 2) printString , ' different from the bootstrap compiler''s']); cr.
-	Transcript show: 'Balloon: '; show: (Compiler evaluate: '3 + 4') printString;
-		show: ', '; show: (Compiler evaluate: '30 factorial') printString; cr.
-	(result at: 2) = 0 ifFalse: [^self error: 'the compilers differ']!
+	(result at: 2) = 0 ifFalse: [^self error: 'the compilers differ'].
+	Transcript show: 'Balloon: 3 + 4 = '; show: (Compiler evaluate: '3 + 4') printString; cr.
+	Transcript show: 'Balloon: 30 factorial ='; cr; show: '  '; show: (Compiler evaluate: '30 factorial') printString; cr.
+	Desktop open! !
+
+!System class methodsFor: 'host'!
+yield
+	"Let the host have the rest of this frame: the machine goes on at the
+	next. Where there is no screen, it goes on at once."
+	<primitive: 134>!
+millisecondClock
+	<primitive: 133>
+	^0!
 quit
 	<primitive: 113>! !

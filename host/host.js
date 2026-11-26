@@ -10,9 +10,13 @@
 const EV = { MOUSE_MOVE: 1, MOUSE_DOWN: 2, MOUSE_UP: 3, KEY_DOWN: 4, KEY_UP: 5 };
 const MOD = { CONTROL: 0x01, META: 0x02, COMMAND: 0x04, SHIFT: 0x10 };
 
-// The Display's size in pixels. The Star's screen was 1024x808; this one is
-// a little smaller, to fit an ordinary window at 1:1.
-const WIDTH = 1024, HEIGHT = 720;
+// The screen's size in pixels: Smalltalk makes its Display this large.
+// The page scales it up by a whole number, to fit the window.
+const WIDTH = 640, HEIGHT = 480;
+
+// Keys that are not characters, as the control characters Smalltalk-80
+// reads for them.
+const CONTROL = { Enter: 13, Backspace: 8, Tab: 9, Escape: 27, Delete: 127 };
 
 function mods(e) {
   return (e.ctrlKey ? MOD.CONTROL : 0) | (e.altKey ? MOD.META : 0) |
@@ -71,15 +75,30 @@ async function main() {
   window.addEventListener("mouseup", e => post(EV.MOUSE_UP, e.button, 0, mods(e)));
   canvas.addEventListener("contextmenu", e => e.preventDefault());
   canvas.addEventListener("keydown", e => {
-    if (e.key.length === 1) { post(EV.KEY_DOWN, e.key.codePointAt(0), 0, mods(e)); e.preventDefault(); }
+    if (e.metaKey || (e.ctrlKey && (e.key === "r" || e.key === "R"))) return;   // the browser's own keys
+    const code = e.key.length === 1 ? e.key.codePointAt(0) : CONTROL[e.key];
+    if (code && code < 256) { post(EV.KEY_DOWN, code, 0, mods(e)); e.preventDefault(); }
   });
 
+  function fit() {
+    const k = Math.max(1, Math.floor(Math.min(window.innerWidth / w, window.innerHeight / h)));
+    canvas.style.width = (w * k) + "px";
+    canvas.style.height = (h * k) + "px";
+  }
+  window.addEventListener("resize", fit);
+  fit();
+
+  function present() {
+    const ptr = vm.vm_present();
+    image.data.set(new Uint8ClampedArray(vm.memory.buffer, ptr, w * h * 4));
+    ctx.putImageData(image, 0, 0);
+  }
+  // for poking at the machine from the browser's console
+  window.balloon = { vm, present, frames: 0, presents: 0 };
+
   function frame(now) {
-    if (vm.vm_frame(now)) {
-      const ptr = vm.vm_present();
-      image.data.set(new Uint8ClampedArray(vm.memory.buffer, ptr, w * h * 4));
-      ctx.putImageData(image, 0, 0);
-    }
+    window.balloon.frames++;
+    if (vm.vm_frame(now)) { present(); window.balloon.presents++; }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

@@ -54,6 +54,11 @@ enum { BLOCK_CALLER = 0, BLOCK_ARG_COUNT = 3, BLOCK_INITIAL_IP = 4, BLOCK_HOME =
 enum { ASSOC_KEY = 0, ASSOC_VALUE = 1 };
 enum { MESSAGE_SELECTOR = 0, MESSAGE_ARGUMENTS = 1 };
 enum { CHAR_VALUE = 0 };
+enum { POINT_X = 0, POINT_Y = 1 };
+enum { FORM_BITS = 0, FORM_WIDTH = 1, FORM_HEIGHT = 2 };
+/* BitBlt's fields, in the book's order */
+enum { BB_DEST = 0, BB_SOURCE, BB_HALFTONE, BB_RULE, BB_DEST_X, BB_DEST_Y, BB_WIDTH, BB_HEIGHT,
+       BB_SOURCE_X, BB_SOURCE_Y, BB_CLIP_X, BB_CLIP_Y, BB_CLIP_WIDTH, BB_CLIP_HEIGHT, BB_FIELDS };
 
 /* The special objects Array, the fourth object of every image (oop 8).
  * It is a root of the collector, and through SO_SMALLTALK, the Association
@@ -64,7 +69,7 @@ enum {
     SO_CLASS_BLOCK_CONTEXT, SO_CLASS_CHARACTER, SO_CLASS_MESSAGE, SO_CLASS_COMPILED_METHOD,
     SO_CLASS_SYMBOL, SO_SEL_DOES_NOT_UNDERSTAND, SO_SEL_CANNOT_RETURN, SO_SEL_MUST_BE_BOOLEAN,
     SO_SPECIAL_SELECTORS, SO_CHARACTER_TABLE, SO_START_RECEIVER, SO_START_SELECTOR,
-    SO_SMALLTALK, SO_COUNT
+    SO_SMALLTALK, SO_CLASS_POINT, SO_COUNT
 };
 
 /* ---- running --------------------------------------------------------------- */

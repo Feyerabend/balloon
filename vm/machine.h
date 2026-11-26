@@ -5,8 +5,8 @@
  * display frame. When vm_frame() returns 1 the screen changed, and the host
  * copies vm_present() (RGBA, screen_w x screen_h) to its canvas.
  *
- * The screen is the Display: a 1-bit Form, as on the Alto and the Star.
- * Everything on it is drawn with BitBlt (vm/bitblt.c).
+ * The screen is the Display: a 1-bit Form, as on the Alto and the Star,
+ * which Smalltalk makes and draws on with BitBlt (vm/screen.h).
  *
  * Keep the EV_ and MOD_ constants in sync with host/host.js.
  */
@@ -42,9 +42,6 @@ enum { BUTTON_RED = 0, BUTTON_YELLOW = 1, BUTTON_BLUE = 2 };
 #define MOD_META    0x02
 #define MOD_COMMAND 0x04
 #define MOD_SHIFT   0x10
-
-extern int screen_w, screen_h;
-extern int mouse_x, mouse_y;
 
 int       vm_init(int width, int height);
 void      vm_event(uint32_t type, int32_t a, int32_t b, uint32_t mods);

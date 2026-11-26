@@ -11,6 +11,7 @@
 #include <string.h>
 #include <time.h>
 #include "interp.h"
+#include "screen.h"
 
 void host_write(const char *s, uint32_t n)
 {
@@ -56,6 +57,7 @@ int main(int argc, char **argv)
 
     clock_t t0 = clock();
     int state = interp_start() ? RUN_RUNNING : interp_state();
+    /* no screen here (screen_w is 0): System yield only ends a slice */
     while (state == RUN_RUNNING) state = interp_run(1u << 20);
     double secs = (double)(clock() - t0) / CLOCKS_PER_SEC;
 

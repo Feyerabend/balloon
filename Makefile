@@ -15,13 +15,15 @@ PYTHON  ?= python3
 PORT    ?= 8743
 
 # The virtual machine: everything in C. Everything above it is Smalltalk (st/).
-VM_SRC  = vm/vm.c vm/om.c vm/interp.c vm/image.c vm/bitblt.c vm/demo.c
-HEADERS = vm/machine.h vm/om.h vm/bitblt.h vm/demo.h vm/interp.h
-INTERP_SRC = vm/om.c vm/interp.c vm/image.c
+VM_SRC  = vm/vm.c vm/om.c vm/interp.c vm/image.c vm/bitblt.c vm/screen.c
+HEADERS = vm/machine.h vm/om.h vm/bitblt.h vm/interp.h vm/screen.h
+INTERP_SRC = vm/om.c vm/interp.c vm/image.c vm/bitblt.c vm/screen.c
 
-# The kernel's Smalltalk, in the order it is read.
+# The image's Smalltalk, in the order it is read: the kernel, then graphics
+# (with the font, made from fonts/5x9.txt by tools/mkfont.py).
 KERNEL_ST = st/kernel/Object.st st/kernel/Behavior.st st/kernel/Magnitude.st \
-            st/kernel/Collection.st st/kernel/Methods.st st/kernel/Compiler.st st/kernel/System.st
+            st/kernel/Collection.st st/kernel/Methods.st st/kernel/Compiler.st st/kernel/System.st \
+            st/graphics/Graphics.st build/Font.st st/graphics/Desktop.st
 
 CFLAGS        = -std=c11 -Wall -Wextra -Werror -Ivm -Ibuild -D_DEFAULT_SOURCE
 WASM_CFLAGS   = $(CFLAGS) --target=wasm32 -O2 -ffreestanding -fno-builtin -nostdlib -mbulk-memory
@@ -63,6 +65,10 @@ build/shot: tests/shot.c $(VM_SRC) $(HEADERS) build/kernel_image.h
 	$(CLANG) $(NATIVE_CFLAGS) tests/shot.c $(VM_SRC) -o $@
 
 image: build/kernel.image
+
+build/Font.st: fonts/5x9.txt tools/mkfont.py
+	@mkdir -p build
+	$(PYTHON) -I tools/mkfont.py $< $@
 
 build/kernel.image: $(KERNEL_ST) tools/stc.py
 	@mkdir -p build

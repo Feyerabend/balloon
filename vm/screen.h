@@ -1,0 +1,31 @@
+/* screen.h — what the machine shows and senses: the Display Form that
+ * Smalltalk chose with beDisplay, the cursor, the mouse, the keyboard and
+ * the clock. The host (vm/vm.c) fills in the input and presents the
+ * Display; the primitives (vm/interp.c) read and set it. A host with no
+ * screen (host/native.c) leaves screen_w at 0, and the screen primitives
+ * fail there.
+ */
+#ifndef SCREEN_H
+#define SCREEN_H
+
+#include <stdint.h>
+#include "om.h"
+
+extern int screen_w, screen_h;      /* 0: no screen */
+extern int mouse_x, mouse_y;
+extern int mouse_buttons;           /* the book's bits: red 4, yellow 2, blue 1 */
+extern oop_t display_form;          /* nil until beDisplay; a root of the collector */
+extern uint16_t cursor_bits[16];
+extern int screen_dirty;            /* the Display changed since the last present */
+extern uint32_t clock_ms;           /* the host's clock, at the start of this frame */
+extern int yield_requested;         /* Smalltalk asked to wait for the next frame */
+
+void screen_reset(void);
+void key_push(uint32_t ch);
+int  key_pop(uint32_t *ch);
+
+/* Copy the Display, and the cursor over it, into an RGBA buffer of
+ * screen_w x screen_h pixels. */
+void screen_present(uint32_t *rgba);
+
+#endif

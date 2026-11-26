@@ -213,6 +213,35 @@ Probe compile: 'name ^''changed'''. SubProbe new name ==> 'two/changed'
 (Integer sourceCodeAt: #factorial) size > 0 ==> true
 Compiler evaluate: '100 factorial / 98 factorial' ==> 9900
 
+# Graphics, without a screen: Forms, BitBlt, pens, the font, rectangles
+(Form extent: 20 @ 10) extent ==> 20@10
+(Form extent: 20 @ 10) bits size ==> 20
+| f | f := Form extent: 16 @ 16. f fillBlack. f valueAt: 3 @ 4 ==> 1
+| f | f := Form extent: 16 @ 16. f valueAt: 3 @ 4 ==> 0
+| f | f := Form extent: 40 @ 8. f fillBlack: (2 @ 2 extent: 30 @ 4). (f valueAt: 31 @ 5) - (f valueAt: 32 @ 5) ==> 1
+| f n | f := Form extent: 32 @ 32. (Pen on: f) place: 0 @ 0; goto: 31 @ 31. n := 0. 0 to: 31 do: [:i | n := n + (f valueAt: i @ i)]. n ==> 32
+| f n | f := Form extent: 32 @ 32. (Pen on: f) place: 31 @ 0; goto: 0 @ 9. n := 0. 0 to: 31 do: [:x | 0 to: 31 do: [:y | n := n + (f valueAt: x @ y)]]. n ==> 32
+| f n | f := Form extent: 12 @ 11. n := 0. 'Hi' displayOn: f at: 0 @ 0. 0 to: 11 do: [:x | 0 to: 10 do: [:y | n := n + (f valueAt: x @ y)]]. n ==> 26
+| f | f := Form extent: 60 @ 11. 'Hi' displayOn: f at: 0 @ 0 ==> 12@0
+StrikeFont default height ==> 11
+StrikeFont default widthOf: 'abc' ==> 18
+| f g | f := Form extent: 16 @ 16. g := Form extent: 16 @ 16. f fillBlack. g copy: (4 @ 4 extent: 2 @ 2) from: 0 @ 0 in: f rule: Form store. (g valueAt: 5 @ 5) + (g valueAt: 6 @ 6) ==> 1
+| f | f := Form extent: 16 @ 2. f fill: f boundingBox mask: Form gray. (f valueAt: 0 @ 0) + (f valueAt: 1 @ 0) + (f valueAt: 1 @ 1) ==> 2
+| f | f := Form extent: 16 @ 1. f fillBlack. f reverse: f boundingBox. f valueAt: 9 @ 0 ==> 0
+(1 @ 2 corner: 5 @ 7) extent ==> 4@5
+(0 @ 0 extent: 10 @ 10) containsPoint: 5 @ 5 ==> true
+(0 @ 0 extent: 10 @ 10) containsPoint: 10 @ 5 ==> false
+(0 @ 0 corner: 10 @ 10) intersect: (5 @ 5 corner: 20 @ 20) ==> 5@5 corner: 10@10
+((0 @ 0 corner: 10 @ 10) insetBy: 2) extent ==> 6@6
+(3 @ 4) + (1 @ 1) ==> 4@5
+Cursor normal extent ==> 16@16
+Display ==> nil
+DisplayScreen screenExtent ==> nil
+Sensor buttons ==> 0
+Sensor keyboard ==> nil
+Desktop open ==> nil
+Transcript lines size > 0 ==> true
+
 # become:
 | a b | a := Array new: 1. b := 'x'. a become: b. a ==> 'x'
 | a b | a := Array new: 1. b := 'x' copy. a become: b. b ==> (nil )

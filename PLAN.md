@@ -173,8 +173,36 @@ the inspector, and a Star document can be opened in a Smalltalk browser.
     it; and `stringHash` overflowing a SmallInteger.
   - **Not yet:** Floats and Fractions; the compiler reports errors by
     stopping the machine.
-- **M4 — graphics in Smalltalk.** Form, BitBlt (the primitive), Pen,
-  Rectangle, Point, a font of our own and CharacterScanner. `vm/demo.c` goes.
+- **M4 — done (2026-11-26).** Graphics in Smalltalk:
+  - `st/graphics/Graphics.st`: Rectangle, Bitmap, Form (with halftones and
+    the combination rules by name), BitBlt over the book's fields, Pen
+    (lines by Bresenham's steps, any nib), Cursor, DisplayScreen,
+    StrikeFont and InputSensor.
+  - Primitives by the book's numbers: `mousePoint` 90, `copyBits` 96,
+    `beCursor` 101, `beDisplay` 102; and our own: the screen's extent 130,
+    the mouse buttons 131 (red 4, yellow 2, blue 1, as in the book), the
+    next key typed 132, the clock 133, and `System yield` 134, which ends
+    the frame so that a loop waiting for the mouse costs nothing.
+  - The machine shows whichever Form Smalltalk made the Display with
+    `beDisplay`, at 640 by 480, scaled up by a whole number in the page;
+    the cursor is a 16 by 16 Form drawn over it, as on the Alto.
+    `vm/screen.c` holds the Display, the cursor and the input queue;
+    `vm/demo.c` is gone.
+  - The font is Lantern's 5x9 (fonts/5x9.txt), made into a StrikeFont by
+    `tools/mkfont.py`: 95 glyphs in cells of 6 by 11, in one strip.
+  - `st/graphics/Desktop.st`, the world until M5: a gray desktop with
+    three windows, the Transcript (HostTranscript now keeps its lines), the
+    font and a BitBlt drawing; the red button brings a window to the front
+    and drags it by its title bar. Without a screen (natively) the start
+    ends after the compiler's check, as before.
+  - **Tests:** 27 more expressions on Forms, BitBlt, pens, the font and
+    rectangles, natively, with no screen (218 in all, each through both
+    compilers); `tests/shot.c` boots the machine with a screen, waits for
+    the desktop, drags the Transcript window by its title bar with the
+    mouse, a frame at a time, checks where it went and writes the picture
+    (`docs/desktop.png`).
+  - **Not yet:** the keyboard is read (`Sensor keyboard`) but nothing
+    edits text yet; menus, scrolling and MVC are M5.
 - **M5 — the Smalltalk-80 environment.** MVC: ScheduledControllers,
   StandardSystemView, the yellow- and blue-button menus, Workspace,
   Transcript, the System Browser, the Inspector, the Debugger.
