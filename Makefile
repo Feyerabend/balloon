@@ -29,6 +29,8 @@ KERNEL_ST = st/kernel/Object.st st/kernel/Behavior.st st/kernel/Magnitude.st st/
 CFLAGS        = -std=c11 -Wall -Wextra -Werror -Ivm -Ibuild -D_DEFAULT_SOURCE
 WASM_CFLAGS   = $(CFLAGS) --target=wasm32 -O2 -ffreestanding -fno-builtin -nostdlib -mbulk-memory
 NATIVE_CFLAGS = $(CFLAGS) -O1 -g -fsanitize=address,undefined
+# the native builds' maths (trunc, for Floats): in libc on macOS, apart on Linux
+NATIVE_LIBS   = -lm
 
 # 64 MiB of linear memory: the object memory (a 32 MiB heap and an 8 MiB
 # object table), and the Display and its RGBA copy for up to 2048x1600
@@ -67,7 +69,7 @@ build/web/star.html: build/web/balloon.html
 
 build/shot: tests/shot.c $(VM_SRC) $(HEADERS) build/kernel_image.h
 	@mkdir -p build
-	$(CLANG) $(NATIVE_CFLAGS) tests/shot.c $(VM_SRC) -o $@
+	$(CLANG) $(NATIVE_CFLAGS) tests/shot.c $(VM_SRC) -o $@ $(NATIVE_LIBS)
 
 image: build/kernel.image
 
@@ -85,11 +87,11 @@ build/test.image: $(KERNEL_ST) tests/st/TestRunner.st tests/st/eval.txt tools/st
 
 build/balloon: host/native.c $(INTERP_SRC) $(HEADERS)
 	@mkdir -p build
-	$(CLANG) $(CFLAGS) -O2 -g host/native.c $(INTERP_SRC) -o $@
+	$(CLANG) $(CFLAGS) -O2 -g host/native.c $(INTERP_SRC) -o $@ $(NATIVE_LIBS)
 
 build/balloon-asan: host/native.c $(INTERP_SRC) $(HEADERS)
 	@mkdir -p build
-	$(CLANG) $(NATIVE_CFLAGS) host/native.c $(INTERP_SRC) -o $@
+	$(CLANG) $(NATIVE_CFLAGS) host/native.c $(INTERP_SRC) -o $@ $(NATIVE_LIBS)
 
 run: build/balloon build/kernel.image
 	./build/balloon --stats build/kernel.image
