@@ -491,14 +491,33 @@ the inspector, and a Star document can be opened in a Smalltalk browser.
   folder or basket, to the printer, or to a place on the desktop; DELETE
   and UNDO; AGAIN repeats the last command on the new selection; OPEN
   opens a document as editable text and a folder as a list (open, to
-  the desktop); PROPS renames (the sheet comes in S1b). No wastebasket:
+  the desktop); PROPS renames (the sheet came in S1b). No wastebasket:
   the Star had none (DELETE deletes). **Tests:** a screen test of the
   Star edition (select, DELETE, UNDO, MOVE into a folder and UNDO, COPY,
   MOVE to the printer, OPEN from the keys), into build/star.png.
-- **S1b — windows and property sheets.** Star-style document and folder
-  windows (non-overlapping, as Star 1 had them, with their commands in
-  the header), property sheets with Done, Apply and Cancel, UNDO and
-  AGAIN in windows too.
+- **S1b — windows and property sheets.** **StarWindows**: windows on
+  Star things do not overlap, as Star 1's did not, but share the right of
+  the screen one above another (at most three; a fourth closes the
+  oldest), and cannot be moved or framed. The header holds the name and
+  the commands in boxes (a document: Again, Undo, Props, Close; a folder:
+  Open, Props, Undo, Close); the blue button gives the same. **Focus**:
+  the window last used has its header reversed, and the keys on the
+  left, F1 to F8 and what is typed go to it, until the desktop is
+  clicked. A thing whose window is open is shown gray on the desktop; OPEN
+  on it again gives its window the focus. **Documents** keep their text
+  as it is typed (no accept); AGAIN, UNDO and DELETE work on the text.
+  **Folders**: choose a line, then OPEN, PROPS, DELETE (UNDO and AGAIN
+  too), or MOVE and COPY it out onto the desktop (a MOVE then asks where,
+  as on the desktop); with a MOVE or COPY waiting, a click in a folder's
+  window puts the thing in it. **Property sheets** (StarPropertySheet,
+  in a StarWindow): a row a property, a box to type in, boxes to choose
+  from, or what it is; Done (or Return), Apply, Cancel (or Escape);
+  UNDO puts the old values back. Documents have Name, Font (Regular,
+  Bold, as shown in their window) and Size; folders and baskets Name,
+  Order (as filed, by name) and Holds; the printer Name, Paper and
+  Printed. **Tests:** the Star screen test goes on: DELETE in a folder
+  and UNDO from the key on the left, typing and UNDO in a document, a
+  property sheet that renames by typing and Return, and UNDO of it.
 - **S2 — documents.** A WYSIWYG text editor with fonts and paragraphs,
   and frames for graphics in the text.
 - **S3 — and then.** A record file, or the Star's graphics editor, or

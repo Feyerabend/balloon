@@ -14,7 +14,14 @@ same windows, with the browser and the debugger a menu away (the yellow
 or blue button on the desktop). Our own drawings and words throughout.
 
 StarManager is the ControlManager of the Star edition (System edition
-1): the desktop is where the Smalltalk-80 screen had its gray."!
+1): the desktop is where the Smalltalk-80 screen had its gray.
+
+Windows on Star things (S1b) are StarWindows: they do not overlap, as
+Star 1's did not, but share the right of the screen, one above another,
+and their commands are in the header. The window last used has the
+focus (its header reversed): the keys on the left, and what is typed,
+go to it until the desktop is clicked. PROPS opens a property sheet:
+change it, then Done (or Apply, to keep it open), or Cancel."!
 
 Object subclass: #StarObject
 	instanceVariableNames: 'name'
@@ -23,13 +30,13 @@ Object subclass: #StarObject
 	category: 'Star-Objects'!
 
 StarObject subclass: #StarDocument
-	instanceVariableNames: 'text'
+	instanceVariableNames: 'text font'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'Star-Objects'!
 
 StarObject subclass: #StarFolder
-	instanceVariableNames: 'contents index'
+	instanceVariableNames: 'contents index order'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'Star-Objects'!
@@ -41,10 +48,64 @@ StarFolder subclass: #StarBasket
 	category: 'Star-Objects'!
 
 StarObject subclass: #StarPrinter
-	instanceVariableNames: 'printed'
+	instanceVariableNames: 'printed paper'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'Star-Objects'!
+
+Object subclass: #StarPropertySheet
+	instanceVariableNames: 'object values field'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Star-Objects'!
+
+StandardSystemView subclass: #StarWindow
+	instanceVariableNames: 'commands'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Star-Windows'!
+
+StandardSystemController subclass: #StarWindowController
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Star-Windows'!
+
+TextView subclass: #StarTextView
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Star-Windows'!
+
+TextController subclass: #StarTextController
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Star-Windows'!
+
+ListView subclass: #StarListView
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Star-Windows'!
+
+ListController subclass: #StarListController
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Star-Windows'!
+
+View subclass: #StarSheetView
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Star-Windows'!
+
+Controller subclass: #StarSheetController
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Star-Windows'!
 
 Object subclass: #DesktopIcon
 	instanceVariableNames: 'object location'
@@ -59,7 +120,7 @@ Object subclass: #StarDesktop
 	category: 'Star-Desktop'!
 
 ControlManager subclass: #StarManager
-	instanceVariableNames: 'desktop'
+	instanceVariableNames: 'desktop tiles starFocus'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'Star-Desktop'!
@@ -147,10 +208,47 @@ canHold: aStarObject
 isDeletable
 	^true! !
 
-!StarObject methodsFor: 'operations'!
+!StarObject methodsFor: 'properties'!
+properties
+	"The rows of the receiver's property sheet: label, selector, and
+	#text (it can be typed), #info (it is shown), or #choice with the
+	choices."
+	^#(('Name' #name #text) ('Kind' #kindName #info))!
+propertyAt: aSymbol
+	^self perform: aSymbol!
+propertyAt: aSymbol put: aValue
+	^self perform: (aSymbol asString , ':') asSymbol with: aValue! !
+
+!StarObject methodsFor: 'windows'!
 open
-	"Open a window on the receiver."
+	"Open a window on the receiver, or give the focus to the one open."
+	| v |
+	v := ScheduledControllers tileWhere: [:m | m == self].
+	v == nil ifFalse: [^ScheduledControllers focusTile: v].
+	ScheduledControllers openStarWindow: self window!
+window
+	"A new StarWindow on the receiver."
 	^self subclassResponsibility!
+windowLabel
+	^name!
+desktop
+	^ScheduledControllers desktop! !
+
+!StarObject methodsFor: 'commands in windows'!
+starOpenIn: aController
+	self desktop say: name , ' is open.'!
+starPropsIn: aController
+	StarPropertySheet openOn: self!
+starMove: isMove in: aController
+	self desktop say: 'MOVE and COPY work on things: select one on the desktop or in a folder.'!
+starDeleteIn: aController
+	self desktop say: 'Select ' , name , ' on the desktop to DELETE it.'!
+starAgainIn: aController
+	self desktop say: 'There is nothing to do again here.'!
+starUndoIn: aController
+	self desktop undo! !
+
+!StarObject methodsFor: 'operations'!
 receive: aStarObject on: aDesktop
 	"aStarObject has been moved or copied here; answer what to say."
 	^nil!
@@ -160,15 +258,7 @@ duplicate
 
 !StarObject methodsFor: 'private'!
 setName: aString
-	name := aString!
-windowFrame
-	"Where a window on the receiver opens: cascaded, right of the first
-	two columns of icons and below the message line."
-	| n w |
-	n := ScheduledControllers controllers size \\ 6.
-	w := (Display width - 300 - (n * 22)) min: 520.
-	w < 240 ifTrue: [^(80 + (n * 16)) @ (30 + (n * 16)) extent: ((Display width - 88 - (n * 16)) min: 440) @ ((Display height - 40 - (n * 16)) min: 300)].
-	^(288 + (n * 22)) @ (34 + (n * 22)) extent: w @ ((Display height - 60 - (n * 22)) min: 340)! !
+	name := aString! !
 
 !StarDocument methodsFor: 'accessing'!
 text
@@ -176,20 +266,36 @@ text
 	^text!
 acceptText: aString
 	text := aString!
+font
+	"'Regular' or 'Bold': the face the text is shown in."
+	font == nil ifTrue: [^'Regular'].
+	^font!
+font: aString
+	font := aString.
+	self changed: #text!
+sizeString
+	^self text size printString , ' characters'!
 iconKind
 	^#Document!
 kindName
 	^'document'! !
 
-!StarDocument methodsFor: 'operations'!
-open
+!StarDocument methodsFor: 'properties'!
+properties
+	^#(('Name' #name #text) ('Kind' #kindName #info) ('Font' #font #choice ('Regular' 'Bold')) ('Size' #sizeString #info))! !
+
+!StarDocument methodsFor: 'windows'!
+window
+	"The text, which is kept as it is typed: a Star document has no
+	accept."
 	| v |
-	v := StandardSystemView label: name frame: self windowFrame.
-	v model: self.
-	v addSubView: (TextView on: self aspect: #text change: #acceptText:).
-	ScheduledControllers openView: v!
+	v := StarWindow on: self commands: #(('Again' #again) ('Undo' #undo) ('Props' #props) ('Close' #close)).
+	v addSubView: (StarTextView on: self aspect: #text change: #acceptText:).
+	^v! !
+
+!StarDocument methodsFor: 'operations'!
 duplicate
-	^(StarDocument named: name) acceptText: self text copy; yourself! !
+	^(StarDocument named: name) acceptText: self text copy; font: self font; yourself! !
 
 !StarFolder methodsFor: 'accessing'!
 contents
@@ -205,21 +311,80 @@ remove: aStarObject
 iconKind
 	^#Folder!
 kindName
-	^'folder'! !
+	^'folder'!
+order
+	"'As filed' or 'By name': the order the folder shows its things in."
+	order == nil ifTrue: [^'As filed'].
+	^order!
+order: aString
+	order := aString.
+	self changed: #list!
+holdsString
+	^self contents size printString , (self contents size = 1 ifTrue: [' thing'] ifFalse: [' things'])!
+items
+	"What the folder holds, in its order."
+	| a j x |
+	a := self contents asArray.
+	self order = 'By name' ifFalse: [^a].
+	2 to: a size do: [:i |
+		x := a at: i.
+		j := i - 1.
+		[j >= 1 and: [x name < (a at: j) name]] whileTrue: [
+			a at: j + 1 put: (a at: j).
+			j := j - 1].
+		a at: j + 1 put: x].
+	^a! !
+
+!StarFolder methodsFor: 'properties'!
+properties
+	^#(('Name' #name #text) ('Kind' #kindName #info) ('Order' #order #choice ('As filed' 'By name')) ('Holds' #holdsString #info))! !
 
 !StarFolder methodsFor: 'testing'!
 canHold: aStarObject
 	^aStarObject ~~ self and: [(aStarObject isKindOf: StarDocument) or: [aStarObject isKindOf: StarFolder]]! !
 
-!StarFolder methodsFor: 'operations'!
-open
-	"A window listing what the folder holds; its menu opens one, or takes
-	it out onto the desktop."
+!StarFolder methodsFor: 'windows'!
+window
+	"A list of what the folder holds. Choose a line: OPEN opens it,
+	PROPS shows its properties, DELETE deletes it, MOVE and COPY take it
+	out onto the desktop."
 	| v |
-	v := StandardSystemView label: name frame: self windowFrame.
-	v model: self.
-	v addSubView: (ListView on: self list: #list selected: #index changeSelected: #index: menu: #menu).
-	ScheduledControllers openView: v!
+	v := StarWindow on: self commands: #(('Open' #open) ('Props' #props) ('Undo' #undo) ('Close' #close)).
+	v addSubView: (StarListView on: self list: #list selected: #index changeSelected: #index: menu: #menu).
+	^v! !
+
+!StarFolder methodsFor: 'commands in windows'!
+starOpenIn: aController
+	| o |
+	o := self chosen.
+	o == nil ifTrue: [^self desktop say: 'Choose a thing in ' , name , ' to OPEN it.'].
+	self desktop say: 'Opened ' , o name , '.'.
+	o open!
+starPropsIn: aController
+	| o |
+	o := self chosen.
+	StarPropertySheet openOn: (o == nil ifTrue: [self] ifFalse: [o])!
+starMove: isMove in: aController
+	| o |
+	o := self chosen.
+	o == nil ifTrue: [^self desktop say: 'Choose a thing in ' , name , ' to MOVE or COPY it.'].
+	isMove ifTrue: [self remove: o] ifFalse: [o := o duplicate].
+	ScheduledControllers starFocus: nil.
+	self desktop takeOut: o from: self moving: isMove!
+starDeleteIn: aController
+	| o d |
+	o := self chosen.
+	d := self desktop.
+	o == nil ifTrue: [^d say: 'Choose a thing in ' , name , ' to DELETE it.'].
+	self remove: o.
+	d remember: #delete.
+	d setUndo: [self add: o].
+	d say: 'Deleted ' , o name , ' from ' , name , '. UNDO brings it back.'!
+starAgainIn: aController
+	(self desktop lastCommandIs: #delete) ifTrue: [^self starDeleteIn: aController].
+	self desktop say: 'AGAIN, in a folder, is DELETE again.'! !
+
+!StarFolder methodsFor: 'operations'!
 receive: aStarObject on: aDesktop
 	self add: aStarObject.
 	^aStarObject name , ' is in ' , name!
@@ -231,7 +396,7 @@ duplicate
 
 !StarFolder methodsFor: 'list'!
 list
-	^(self contents collect: [:o | o name , '   (' , o kindName , ')']) asArray!
+	^self items collect: [:o | o name , '   (' , o kindName , ')']!
 index
 	(index == nil or: [index > self contents size]) ifTrue: [^0].
 	^index!
@@ -243,11 +408,9 @@ menu
 chosen
 	"The thing on the line chosen in the list."
 	self index = 0 ifTrue: [^nil].
-	^self contents at: self index!
+	^self items at: self index!
 openChosen
-	| o |
-	o := self chosen.
-	o == nil ifFalse: [o open]!
+	self starOpenIn: nil!
 chosenToDesktop
 	| o |
 	o := self chosen.
@@ -279,7 +442,19 @@ receive: aStarObject on: aDesktop
 iconKind
 	^#Printer!
 kindName
-	^'printer'! !
+	^'printer'!
+paper
+	paper == nil ifTrue: [^'Letter'].
+	^paper!
+paper: aString
+	paper := aString!
+printedString
+	printed == nil ifTrue: [^'nothing'].
+	^printed printString , (printed = 1 ifTrue: [' document'] ifFalse: [' documents'])! !
+
+!StarPrinter methodsFor: 'properties'!
+properties
+	^#(('Name' #name #text) ('Kind' #kindName #info) ('Paper' #paper #choice ('Letter' 'A4')) ('Printed' #printedString #info))! !
 
 !StarPrinter methodsFor: 'testing'!
 canHold: aStarObject
@@ -289,12 +464,422 @@ isDeletable
 
 !StarPrinter methodsFor: 'operations'!
 open
-	ScheduledControllers desktop say: name , ': ' , (printed == nil ifTrue: ['nothing printed yet'] ifFalse: [printed printString , ' printed'])!
+	self desktop say: name , ': ' , self printedString , ' printed, on ' , self paper , ' paper.'!
 receive: aStarObject on: aDesktop
 	"Printing: the document is not kept here, but goes back where it
 	was (on the Star it went back once printed)."
 	printed := (printed == nil ifTrue: [0] ifFalse: [printed]) + 1.
 	^nil! !
+
+!StarPropertySheet class methodsFor: 'instance creation'!
+openOn: aStarObject
+	"The property sheet of aStarObject, in a window; or the one open."
+	| v |
+	v := ScheduledControllers tileWhere: [:m | (m isKindOf: StarPropertySheet) and: [m object == aStarObject]].
+	v == nil ifFalse: [^ScheduledControllers focusTile: v].
+	^self new setObject: aStarObject; open! !
+
+!StarPropertySheet methodsFor: 'accessing'!
+object
+	^object!
+rows
+	^object properties!
+valueAt: aSymbol
+	^values at: aSymbol!
+valueAt: aSymbol put: aValue
+	values at: aSymbol put: aValue!
+field
+	"The selector of the text being typed into."
+	^field!
+field: aSymbol
+	field := aSymbol!
+windowLabel
+	^object name , ' properties'!
+desktop
+	^ScheduledControllers desktop! !
+
+!StarPropertySheet methodsFor: 'commands'!
+apply
+	"Give the thing the values on the sheet; UNDO puts the old ones back.
+	Answer whether it could."
+	| old |
+	(values at: #name) isEmpty ifTrue: [self desktop say: 'A name cannot be empty.'. ^false].
+	old := OrderedCollection new.
+	self rows do: [:r |
+		((r at: 3) ~~ #info and: [(object propertyAt: (r at: 2)) ~= (values at: (r at: 2))]) ifTrue: [
+			old add: (Array with: (r at: 2) with: (object propertyAt: (r at: 2))).
+			object propertyAt: (r at: 2) put: (values at: (r at: 2))]].
+	old isEmpty ifTrue: [self desktop say: 'Nothing was changed.'. ^true].
+	self desktop setUndo: [
+		old do: [:p | object propertyAt: (p at: 1) put: (p at: 2)].
+		self reload].
+	self reload.
+	self desktop say: 'Changed the properties of ' , object name , '.'.
+	^true!
+apply: aController
+	self apply!
+done: aController
+	self apply ifTrue: [aController close]!
+cancel: aController
+	aController close.
+	self desktop say: 'Cancelled: ' , object name , ' is as it was.'! !
+
+!StarPropertySheet methodsFor: 'commands in windows'!
+starOpenIn: aController
+	self desktop say: 'A property sheet: Done keeps the changes, Cancel forgets them.'!
+starPropsIn: aController
+	self starOpenIn: aController!
+starMove: isMove in: aController
+	self starOpenIn: aController!
+starDeleteIn: aController
+	self starOpenIn: aController!
+starAgainIn: aController
+	self starOpenIn: aController!
+starUndoIn: aController
+	self desktop undo! !
+
+!StarPropertySheet methodsFor: 'private'!
+setObject: aStarObject
+	object := aStarObject.
+	self reload!
+reload
+	values := Dictionary new.
+	self rows do: [:r | values at: (r at: 2) put: (object propertyAt: (r at: 2))].
+	field := nil.
+	self rows do: [:r | (field == nil and: [(r at: 3) == #text]) ifTrue: [field := r at: 2]]!
+open
+	| v |
+	v := StarWindow on: self commands: #(('Done' #done:) ('Apply' #apply:) ('Cancel' #cancel:)).
+	v addSubView: (StarSheetView new model: self; yourself).
+	ScheduledControllers openStarWindow: v.
+	self desktop say: 'The properties of ' , object name , ': change them, then Done (or Return), or Cancel.'! !
+
+!StarWindow class methodsFor: 'instance creation'!
+on: aModel commands: anArray
+	"A window on aModel with anArray of commands in its header: label and
+	selector pairs. #open, #props, #again, #undo and #close are the
+	Star's own; any other is sent to the model with the window's
+	controller."
+	| v |
+	v := self label: '' frame: (0 @ 0 extent: 200 @ 100).
+	v model: aModel.
+	v setCommands: anArray.
+	^v! !
+
+!StarWindow methodsFor: 'accessing'!
+label
+	^model windowLabel!
+commands
+	^commands!
+defaultControllerClass
+	^StarWindowController!
+labelHeight
+	^StrikeFont default height + 9!
+labelFrame
+	"The header: the width of the window."
+	^frame origin extent: frame width @ self labelHeight!
+commandBoxes
+	"The boxes of the commands, at the header's right."
+	| boxes x w |
+	boxes := OrderedCollection new.
+	x := frame right - 4.
+	commands reverseDo: [:c |
+		w := (StrikeFont default widthOf: (c at: 1)) + 10.
+		boxes addFirst: (((x - w) @ (frame top + 3)) extent: w @ (self labelHeight - 6)).
+		x := x - w - 4].
+	^boxes! !
+
+!StarWindow methodsFor: 'testing'!
+isFocus
+	controller == nil ifTrue: [^false].
+	(ScheduledControllers respondsTo: #starFocus) ifFalse: [^false].
+	^ScheduledControllers starFocus == controller! !
+
+!StarWindow methodsFor: 'displaying'!
+displayLabel
+	"The header: the name, and the commands in boxes; reversed for the
+	window with the focus."
+	| tab boxes clip |
+	tab := self labelFrame.
+	boxes := self commandBoxes.
+	Display fillWhite: tab.
+	clip := tab origin corner: (boxes isEmpty ifTrue: [tab right] ifFalse: [boxes first left - 4]) @ tab bottom.
+	StrikeFont bold displayString: self label on: Display at: tab origin + (8 @ 4)
+		clippingBox: (clip insetBy: 2) rule: Form store.
+	boxes doWithIndex: [:b :i |
+		Display border: b width: 1.
+		StrikeFont default displayString: ((commands at: i) at: 1) on: Display at: b origin + (5 @ 2)
+			clippingBox: b rule: Form store].
+	Display border: tab width: 2.
+	self isFocus ifTrue: [Display reverse: (tab insetBy: 2)]! !
+
+!StarWindow methodsFor: 'subviews'!
+reframe: aRectangle
+	| w |
+	w := frame width.
+	super reframe: aRectangle.
+	w = frame width ifFalse: [
+		self subViews do: [:v | (v controller respondsTo: #relayOut) ifTrue: [v controller relayOut]]]! !
+
+!StarWindow methodsFor: 'private'!
+setCommands: anArray
+	commands := anArray! !
+
+!StarWindowController methodsFor: 'control'!
+controlActivity
+	| sub key |
+	(Sensor anyButtonPressed and: [self starButton]) ifTrue: [^self].
+	Sensor blueButtonPressed ifTrue: [^self blueButtonActivity].
+	(Sensor redButtonPressed and: [view labelFrame containsPoint: Sensor mousePoint]) ifTrue: [
+		^self headerActivity].
+	sub := view subViewAt: Sensor mousePoint.
+	sub == nil ifFalse: [^sub controller startUp].
+	key := Sensor keyboard.
+	key == nil ifFalse: [self keyTyped: key]!
+starButton
+	"A button pressed in the window: with a MOVE or COPY waiting, the
+	red button puts the thing here (into a folder, say), and the press is
+	used; else the window has the focus now."
+	| d |
+	d := ScheduledControllers desktop.
+	(d isPending and: [Sensor redButtonPressed]) ifTrue: [
+		Sensor waitNoButton.
+		d finishInto: model.
+		^true].
+	self takeFocus.
+	^false!
+takeFocus
+	ScheduledControllers starFocus: self!
+headerActivity
+	"A command in the header: done when the button is let go on it."
+	| boxes i |
+	boxes := view commandBoxes.
+	i := 0.
+	boxes doWithIndex: [:b :k | (b containsPoint: Sensor mousePoint) ifTrue: [i := k]].
+	i = 0 ifTrue: [^Sensor waitNoButton].
+	Display reverse: ((boxes at: i) insetBy: 1).
+	Sensor waitNoButton.
+	Display reverse: ((boxes at: i) insetBy: 1).
+	((boxes at: i) containsPoint: Sensor mousePoint) ifTrue: [self command: ((view commands at: i) at: 2)]!
+blueButtonActivity
+	"The blue button gives the header's commands; a Star window does not
+	move or change its size."
+	| choice |
+	choice := (PopUpMenu labels: (view commands collect: [:c | c at: 1])) startUp.
+	choice = 0 ifFalse: [self command: ((view commands at: choice) at: 2)]! !
+
+!StarWindowController methodsFor: 'commands'!
+command: aSymbol
+	aSymbol == #close ifTrue: [^self close].
+	aSymbol == #open ifTrue: [^self starKey: 128].
+	aSymbol == #props ifTrue: [^self starKey: 129].
+	aSymbol == #again ifTrue: [^self starKey: 133].
+	aSymbol == #undo ifTrue: [^self starKey: 134].
+	model perform: aSymbol with: self!
+keyTyped: aCharacter
+	"A key, while the window has the focus: the Star's keys are commands,
+	the others go to what the window shows."
+	| c |
+	(aCharacter value between: 128 and: 135) ifTrue: [^self starKey: aCharacter value].
+	view subViews isEmpty ifTrue: [^self].
+	c := view subViews first controller.
+	(c respondsTo: #typed:) ifTrue: [c typed: aCharacter]!
+starKey: code
+	"One of the Star's keys, F1 to F8, or from the left of the screen: in
+	a document, AGAIN, UNDO and DELETE work on its text; else the model
+	says what the key does."
+	| t d |
+	self takeFocus.
+	d := ScheduledControllers desktop.
+	t := self textController.
+	code = 128 ifTrue: [^model starOpenIn: self].
+	code = 129 ifTrue: [^model starPropsIn: self].
+	code = 130 ifTrue: [^model starMove: true in: self].
+	code = 131 ifTrue: [^model starMove: false in: self].
+	code = 132 ifTrue: [
+		t == nil ifTrue: [^model starDeleteIn: self].
+		t deleteSelection ifFalse: [^d say: 'Select some text to DELETE.'].
+		^d say: 'Deleted the text selected in ' , view label , '. UNDO brings it back.'].
+	code = 133 ifTrue: [
+		t == nil ifTrue: [^model starAgainIn: self].
+		t canAgain ifFalse: [^d say: 'There is no change to the text to do again.'].
+		t again.
+		^d say: 'Made the last change to the text again, in ' , view label , '.'].
+	code = 134 ifTrue: [
+		t == nil ifTrue: [^model starUndoIn: self].
+		t canUndo ifFalse: [^d say: 'There is no change to the text to undo.'].
+		t undo.
+		^d say: 'Took back the last change to the text of ' , view label , '.'].
+	code = 135 ifTrue: [^d stop]!
+textController
+	view subViews do: [:v | (v controller isKindOf: TextController) ifTrue: [^v controller]].
+	^nil! !
+
+!StarTextView methodsFor: 'accessing'!
+defaultControllerClass
+	^StarTextController! !
+
+!StarTextController methodsFor: 'control'!
+controlActivity
+	(Sensor anyButtonPressed and: [view topView controller starButton]) ifTrue: [^self].
+	^super controlActivity!
+typed: aCharacter
+	(aCharacter value between: 128 and: 135) ifTrue: [^view topView controller starKey: aCharacter value].
+	view topView controller takeFocus.
+	^super typed: aCharacter! !
+
+!StarTextController methodsFor: 'editing'!
+replaceSelectionWith: aString
+	"As in a TextController, and the document has the text at once."
+	super replaceSelectionWith: aString.
+	view acceptText: self text!
+undo
+	super undo.
+	view acceptText: self text!
+deleteSelection
+	"DELETE: the selection is gone. Answer whether there was one."
+	start = stop ifTrue: [^false].
+	typing := false.
+	self replaceSelectionWith: ''.
+	^true!
+canAgain
+	^FindText notNil and: [ReplaceText notNil]!
+canUndo
+	^undoText notNil! !
+
+!StarTextController methodsFor: 'layout'!
+font
+	(model isKindOf: StarDocument) ifFalse: [^super font].
+	model font = 'Bold' ifTrue: [^StrikeFont bold].
+	^StrikeFont default!
+relayOut
+	"The window is another width: the lines wrap anew."
+	starts := nil! !
+
+!StarListView methodsFor: 'accessing'!
+defaultControllerClass
+	^StarListController! !
+
+!StarListController methodsFor: 'control'!
+controlActivity
+	| key |
+	(Sensor anyButtonPressed and: [view topView controller starButton]) ifTrue: [^self].
+	(self scrollBarHasCursor and: [Sensor redButtonPressed]) ifTrue: [^self scrollActivity].
+	Sensor redButtonPressed ifTrue: [^self redButtonActivity].
+	Sensor yellowButtonPressed ifTrue: [^self yellowButtonActivity].
+	Sensor blueButtonPressed ifTrue: [^view topView controller blueButtonActivity].
+	key := Sensor keyboard.
+	key == nil ifFalse: [self typed: key]!
+typed: aCharacter
+	"Return opens the line chosen, Backspace deletes it; the Star's keys
+	are commands."
+	| code |
+	code := aCharacter value.
+	code = 17 ifTrue: [^view scroll: -3].
+	code = 18 ifTrue: [^view scroll: 3].
+	code = 13 ifTrue: [^view topView controller starKey: 128].
+	(code = 8 or: [code = 127]) ifTrue: [^view topView controller starKey: 132].
+	(code between: 128 and: 135) ifTrue: [^view topView controller starKey: code]! !
+
+!StarSheetView methodsFor: 'accessing'!
+defaultControllerClass
+	^StarSheetController! !
+
+!StarSheetView methodsFor: 'layout'!
+rowTop: i
+	^frame top + 10 + (i - 1 * 24)!
+rowAt: aPoint
+	1 to: model rows size do: [:i |
+		(aPoint y between: (self rowTop: i) - 5 and: (self rowTop: i) + 18) ifTrue: [^i]].
+	^0!
+valueLeft
+	^frame left + 72!
+fieldBox: i
+	^(self valueLeft @ ((self rowTop: i) - 3)) corner: ((frame right - 12) max: self valueLeft + 40) @ ((self rowTop: i) + 14)!
+choiceBoxes: i
+	| x w boxes |
+	boxes := OrderedCollection new.
+	x := self valueLeft.
+	(((model rows at: i) at: 4)) do: [:c |
+		w := (StrikeFont default widthOf: c) + 14.
+		boxes add: ((x @ ((self rowTop: i) - 3)) extent: w @ 17).
+		x := x + w + 6].
+	^boxes! !
+
+!StarSheetView methodsFor: 'displaying'!
+displayView
+	"A row for each property: its name, and its value: a box to type in,
+	boxes to choose from (the one chosen reversed), or what it is."
+	| y |
+	model rows doWithIndex: [:r :i |
+		y := self rowTop: i.
+		StrikeFont bold displayString: (r at: 1) on: Display at: (frame left + 10) @ y
+			clippingBox: self insideFrame rule: Form store.
+		(r at: 3) == #text ifTrue: [self displayField: i].
+		(r at: 3) == #choice ifTrue: [self displayChoices: i].
+		(r at: 3) == #info ifTrue: [
+			StrikeFont default displayString: (model valueAt: (r at: 2)) on: Display at: self valueLeft @ y
+				clippingBox: self insideFrame rule: Form store]]!
+displayField: i
+	| r box v |
+	r := model rows at: i.
+	box := (self fieldBox: i) intersect: self insideFrame.
+	v := model valueAt: (r at: 2).
+	Display fillWhite: box.
+	Display border: box width: 1.
+	StrikeFont default displayString: v on: Display at: box origin + (4 @ 3)
+		clippingBox: (box insetBy: 1) rule: Form store.
+	model field == (r at: 2) ifTrue: [
+		Display reverse: ((box left + 5 + (StrikeFont default widthOf: v)) @ (box top + 3) extent: 1 @ 11)]!
+displayChoices: i
+	| r v c |
+	r := model rows at: i.
+	v := model valueAt: (r at: 2).
+	(self choiceBoxes: i) doWithIndex: [:box :k |
+		c := (r at: 4) at: k.
+		Display fillWhite: box.
+		Display border: box width: 1.
+		StrikeFont default displayString: c on: Display at: box origin + (7 @ 3)
+			clippingBox: (box insetBy: 1) rule: Form store.
+		c = v ifTrue: [Display reverse: (box insetBy: 2)]]! !
+
+!StarSheetController methodsFor: 'control'!
+controlActivity
+	| key |
+	(Sensor anyButtonPressed and: [view topView controller starButton]) ifTrue: [^self].
+	Sensor blueButtonPressed ifTrue: [^view topView controller blueButtonActivity].
+	Sensor redButtonPressed ifTrue: [^self redButtonActivity].
+	Sensor yellowButtonPressed ifTrue: [^Sensor waitNoButton].
+	key := Sensor keyboard.
+	key == nil ifFalse: [self typed: key]!
+redButtonActivity
+	"A click in a box to type in puts the typing there; in a choice,
+	chooses it."
+	| p i r |
+	p := Sensor mousePoint.
+	Sensor waitNoButton.
+	i := view rowAt: p.
+	i = 0 ifTrue: [^self].
+	r := model rows at: i.
+	(r at: 3) == #text ifTrue: [model field: (r at: 2)].
+	(r at: 3) == #choice ifTrue: [
+		(view choiceBoxes: i) doWithIndex: [:b :k |
+			(b containsPoint: p) ifTrue: [model valueAt: (r at: 2) put: ((r at: 4) at: k)]]].
+	view display!
+typed: aCharacter
+	"Typing goes into the box chosen; Return is Done, Escape Cancel."
+	| code f v |
+	code := aCharacter value.
+	(code between: 128 and: 135) ifTrue: [^view topView controller starKey: code].
+	code = 13 ifTrue: [^model done: view topView controller].
+	code = 27 ifTrue: [^model cancel: view topView controller].
+	f := model field.
+	f == nil ifTrue: [^self].
+	v := model valueAt: f.
+	(code = 8 or: [code = 127])
+		ifTrue: [v isEmpty ifFalse: [model valueAt: f put: (v copyFrom: 1 to: v size - 1)]]
+		ifFalse: [(code between: 32 and: 126) ifTrue: [model valueAt: f put: v , (String with: aCharacter)]].
+	view display! !
 
 !DesktopIcon class methodsFor: 'instance creation'!
 on: aStarObject at: aPoint
@@ -325,6 +910,9 @@ displaySelected: aBoolean
 	Display fillWhite: box.
 	StrikeFont default displayString: object name on: Display at: box origin + (3 @ 1)
 		clippingBox: box rule: Form store.
+	"a thing with a window open is shown ghosted, as the Star showed it"
+	((ScheduledControllers respondsTo: #isOpen:) and: [ScheduledControllers isOpen: object]) ifTrue: [
+		Display fill: (self pictureOrigin extent: 48 @ 48) rule: Form and mask: Form gray].
 	aBoolean ifTrue: [
 		Display reverse: (self pictureOrigin extent: 48 @ 48).
 		Display reverse: box]! !
@@ -359,13 +947,15 @@ welcomeText
 Each picture is a thing in the office: a document, a folder, the baskets for mail in and out, a printer. Click one to select it, then press a key on the left of the screen (or F1 to F8) to say what to do with it:
 
 OPEN (F1, or Return): a window on it, as this one.
-PROPS (F2): its name, and what it is.
+PROPS (F2): its property sheet: its name, and more. Change it, then Done (or Return), Apply, or Cancel.
 MOVE (F3): then click where it is to go: a folder, the printer (to print it), a basket, or a place on the desktop.
 COPY (F4): the same, keeping the first.
 DELETE (F5, or Backspace): it is gone; UNDO brings it back.
 AGAIN (F6): the last command again, on what is selected now.
 UNDO (F7): take back the last command.
 STOP (F8, or Escape): forget a MOVE or COPY not yet done.
+
+Windows open on the right, one above another, as the Star''s did: they do not overlap. Their commands are in the header. The window you last used has its header black: the keys on the left, and what you type, go to it, until you click the desktop. In a document, AGAIN, UNDO and DELETE work on the text; in a folder, choose a line, then OPEN, PROPS, DELETE, or MOVE or COPY it out onto the desktop. A thing whose window is open is shown gray. With a MOVE or COPY waiting, a click in a folder''s window puts the thing in it.
 
 The line at the top says what is going on. The yellow or blue button on the desktop (Option- or Ctrl-click) gives the Smalltalk-80 menu: a browser, a workspace, the files, the clock. The desktop is made of Smalltalk objects: StarDesktop, StarDocument, StarFolder, in the category Star.'! !
 
@@ -387,10 +977,35 @@ add: aStarObject at: aPoint
 	^icon!
 place: aStarObject near: aFolder
 	"Put aStarObject on the desktop, by the icon of aFolder if it is there."
+	self add: aStarObject at: (self placeNear: aFolder).
+	self say: aStarObject name , ' is on the desktop'!
+placeNear: aFolder
 	| by |
 	by := self icons detect: [:i | i object == aFolder] ifNone: [nil].
-	self add: aStarObject at: (by == nil ifTrue: [self gridOrigin] ifFalse: [by location + (24 @ 24)]).
-	self say: aStarObject name , ' is on the desktop'! !
+	by == nil ifTrue: [^self gridOrigin].
+	^self keepInArea: by location + (24 @ 24)!
+takeOut: aStarObject from: aFolder moving: isMove
+	"MOVE or COPY of a thing in a folder's window: it comes onto the
+	desktop, selected; a MOVE then asks where to, as on the desktop."
+	| icon |
+	icon := self add: aStarObject at: (self placeNear: aFolder).
+	selection := icon.
+	isMove ifFalse: [
+		undo := [self removeIcon: icon].
+		^self say: 'Copied ' , aStarObject name , ' out of ' , aFolder name , ' onto the desktop.'].
+	undo := [self removeIcon: icon. aFolder add: aStarObject].
+	pending := #move.
+	self say: 'MOVE ' , aStarObject name , ' to where? Click a folder, a basket, the printer, or a place on the desktop.'!
+isPending
+	^pending notNil!
+lastCommandIs: aSymbol
+	^lastCommand notNil and: [(lastCommand at: 1) == aSymbol]!
+setUndo: aBlock
+	undo := aBlock!
+deselect
+	selection == nil ifTrue: [^self].
+	selection := nil.
+	ScheduledControllers restore! !
 
 !StarDesktop methodsFor: 'layout'!
 keys
@@ -406,7 +1021,12 @@ area
 	"Where the icons are."
 	^72 @ 18 corner: Display extent!
 gridOrigin
-	^96 @ 34! !
+	^96 @ 34!
+windowArea
+	"Where the Star's windows are, one above another: right of the first
+	two columns of icons, or on a narrow screen, of the keys."
+	Display width >= 560 ifTrue: [^256 @ 18 corner: Display extent].
+	^72 @ 18 corner: Display extent! !
 
 !StarDesktop methodsFor: 'displaying'!
 display
@@ -448,6 +1068,7 @@ redButtonAt: aPoint
 	| i |
 	self keys doWithIndex: [:k :n | ((self keyBox: n) containsPoint: aPoint) ifTrue: [^self key: (k at: 2)]].
 	pending notNil ifTrue: [^self finish: pending at: aPoint].
+	ScheduledControllers starFocus: nil.
 	i := self iconAt: aPoint.
 	selection := i.
 	self say: (i == nil
@@ -460,7 +1081,11 @@ iconAt: aPoint
 !StarDesktop methodsFor: 'keys'!
 key: code
 	"A key: the Star's commands, from the keys on the left, F1 to F8, and
-	Return, Backspace and Escape."
+	Return, Backspace and Escape. With a window in focus, the Star's keys
+	are its."
+	| f |
+	f := ScheduledControllers starFocus.
+	f notNil ifTrue: [(code between: 128 and: 135) ifTrue: [f starKey: code]. ^self].
 	(code = 128 or: [code = 13]) ifTrue: [^self open].
 	code = 129 ifTrue: [^self props].
 	code = 130 ifTrue: [^self start: #move].
@@ -474,12 +1099,8 @@ open
 	self say: 'Opened ' , selection object name , '.'.
 	selection object open!
 props
-	"S1a's property sheet: the name, asked for, and what the thing is."
-	| name |
 	selection == nil ifTrue: [^self say: 'Select something first: PROPS shows its properties.'].
-	name := Prompter request: 'Name of this ' , selection object kindName initialAnswer: selection object name.
-	(name isEmpty or: [name = selection object name]) ifTrue: [^self say: selection object printString].
-	self rename: selection to: name!
+	StarPropertySheet openOn: selection object!
 start: aSymbol
 	selection == nil ifTrue: [^self say: 'Select something to ' , (aSymbol == #move ifTrue: ['MOVE'] ifFalse: ['COPY']) , ' first.'].
 	pending := aSymbol.
@@ -516,6 +1137,15 @@ finish: aSymbol at: aPoint
 	target := self iconAt: aPoint.
 	target == selection ifTrue: [target := nil].
 	^self do: aSymbol to: (target == nil ifTrue: [nil] ifFalse: [target object]) at: aPoint!
+finishInto: aStarObject
+	"The second half of MOVE or COPY, by a click in a window: into what
+	it shows."
+	| sym |
+	sym := pending.
+	pending := nil.
+	(aStarObject isKindOf: StarObject) ifFalse: [^self say: 'Stopped: nothing can go there.'].
+	(selection == nil or: [selection object == aStarObject]) ifTrue: [^self say: 'Stopped: a thing cannot go into itself.'].
+	^self do: sym to: aStarObject at: nil!
 do: aSymbol to: aStarObject at: aPoint
 	"MOVE or COPY the selection into aStarObject, or with none, to aPoint
 	on the desktop."
@@ -554,12 +1184,6 @@ deleteIcon: anIcon
 removeIcon: anIcon
 	icons := (self icons reject: [:i | i == anIcon]) asOrderedCollection.
 	selection == anIcon ifTrue: [selection := nil]!
-rename: anIcon to: aString
-	| old |
-	old := anIcon object name.
-	anIcon object name: aString.
-	undo := [anIcon object name: old].
-	self say: old , ' is now called ' , aString , '.'!
 keepInArea: aPoint
 	| a |
 	a := self area.
@@ -578,6 +1202,8 @@ start
 	screenController := ScreenController new.
 	uiProcess := Processor activeProcess.
 	pending := OrderedCollection new.
+	tiles := OrderedCollection new.
+	starFocus := nil.
 	desktop := StarDesktop standard.
 	Cursor normal show.
 	self restore.
@@ -599,7 +1225,10 @@ cycle
 desktopActivity
 	| key |
 	key := Sensor keyboard.
-	key notNil ifTrue: [self noteActivity. ^desktop key: key value].
+	key notNil ifTrue: [
+		self noteActivity.
+		starFocus notNil ifTrue: [^starFocus keyTyped: key].
+		^desktop key: key value].
 	Sensor redButtonPressed ifTrue: [
 		self noteActivity.
 		desktop redButtonAt: Sensor mousePoint.
@@ -608,7 +1237,56 @@ desktopActivity
 	self saveIfIdle.
 	System yield!
 restore
+	self tile.
 	desktop display.
 	controllers do: [:c | c view display]!
+unschedule: aController
+	tiles == nil ifFalse: [tiles := (tiles reject: [:v | v == aController view]) asOrderedCollection].
+	starFocus == aController ifTrue: [starFocus := nil].
+	^super unschedule: aController!
 desktop
 	^desktop! !
+
+!StarManager methodsFor: 'Star windows'!
+openStarWindow: aView
+	"Open a Star window. They share the right of the screen, one above
+	another; with three open, the oldest closes."
+	tiles == nil ifTrue: [tiles := OrderedCollection new].
+	tiles size >= 3 ifTrue: [tiles first controller close].
+	tiles addLast: aView.
+	self tile.
+	self schedule: aView controller.
+	self starFocus: aView controller.
+	self restore!
+tile
+	"Lay the Star windows out, one above another, in the window area."
+	| area n h y |
+	(tiles == nil or: [tiles isEmpty]) ifTrue: [^self].
+	area := desktop windowArea.
+	n := tiles size.
+	h := area height // n.
+	tiles doWithIndex: [:v :i |
+		y := area top + (i - 1 * h).
+		v reframe: ((area left @ y) corner: area right @ (i = n ifTrue: [area bottom] ifFalse: [y + h]))]!
+tileWhere: aBlock
+	"The Star window whose model aBlock answers true for, or nil."
+	tiles == nil ifTrue: [^nil].
+	^tiles detect: [:v | aBlock value: v model] ifNone: [nil]!
+focusTile: aView
+	self promote: aView controller.
+	self starFocus: aView controller.
+	desktop say: aView label , ' is open already.'!
+isOpen: aStarObject
+	^(self tileWhere: [:m | m == aStarObject]) notNil!
+starFocus
+	"The controller of the Star window the keys go to, or nil for the
+	desktop."
+	^starFocus!
+starFocus: aController
+	| old |
+	old := starFocus.
+	starFocus := aController.
+	aController == nil ifFalse: [desktop deselect].
+	old == aController ifTrue: [^self].
+	(old notNil and: [controllers includes: old]) ifTrue: [old view displayLabel].
+	aController == nil ifFalse: [aController view displayLabel]! !

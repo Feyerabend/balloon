@@ -211,10 +211,21 @@ Disk fileIn: 'Counter.st'
 Star desktop: documents, folders, the baskets and a printer as
 pictures, the Star's keys down the left, and a line at the top that
 says what is going on. Click a thing to select it, then press a key
-(or F1 to F8): **OPEN**, **PROPS** (its name), **MOVE** and **COPY**
-(then click where: a folder, a basket, the printer, or a place on the
-desktop), **DELETE**, **AGAIN**, **UNDO**, **STOP**. Return opens,
-Backspace deletes, Escape stops. The yellow or blue button on the
+(or F1 to F8): **OPEN**, **PROPS**, **MOVE** and **COPY** (then click
+where: a folder, a basket, the printer, a place on the desktop, or a
+folder's window), **DELETE**, **AGAIN**, **UNDO**, **STOP**. Return
+opens, Backspace deletes, Escape stops.
+
+Windows open on the right, one above another, as the Star's did: they
+do not overlap, and the oldest of three closes for a fourth. Their
+commands are in the header. The window you last used has a black
+header: the keys, and what you type, go to it until you click the
+desktop. A document keeps its text as you type it; in it, AGAIN, UNDO
+and DELETE work on the text. In a folder, choose a line, then OPEN,
+PROPS, DELETE, or MOVE or COPY it out onto the desktop. **PROPS** opens
+a property sheet: type in its box, click a choice (a document's font,
+a folder's order, the printer's paper), then **Done** (or Return),
+**Apply**, or **Cancel** (or Escape); UNDO takes it back. The yellow or blue button on the
 desktop gives the Smalltalk-80 menu, so the browser and the rest are
 there too; the desktop is made of Smalltalk objects (category Star).
 Each edition keeps its own saved image; the files are shared.

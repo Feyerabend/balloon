@@ -268,6 +268,19 @@ static int expect(const char *text)
     return 0;
 }
 
+/* expect, in what the Transcript has said since since() */
+static size_t since_at;
+static void since(void) { since_at = console_len; }
+static int expect_since(const char *text)
+{
+    for (int f = 0; f < 400; f++) {
+        if (strstr(console + since_at, text)) return 1;
+        vm_frame(now_ms += 16.0);
+    }
+    fprintf(stderr, "FAIL: the Transcript did not say \"%s\" again; it said:\n%s", text, console + since_at);
+    return 0;
+}
+
 static int write_ppm(const char *path)
 {
     const uint32_t *px = vm_present();
@@ -582,6 +595,43 @@ static int write_star(const char *path)
     ok &= expect("Opened Reports.");
     frames(10);
     if (ok) printf("ok: the Star desktop: select, DELETE, UNDO, MOVE to a folder and the printer, COPY, OPEN\n");
+
+    /* S1b: the windows share the right of the screen, from x 256 below
+     * the message line; a header is 20 high, and a folder's first line
+     * is 39 to 50 down. The keys on the left are 40 apart from y 30. */
+    click(300, 44);                                    /* Quarterly report, in Reports */
+    key(132);                                          /* DELETE, in the folder */
+    ok &= expect("Deleted Quarterly report from Reports.");
+    since();
+    click(36, 30 + 6 * 40 + 16);                       /* the UNDO key: the folder has the focus */
+    ok &= expect_since("Undone.");
+    click(icon_x(1), icon_y(2));                       /* Notes, on the desktop */
+    key(128);                                          /* OPEN */
+    ok &= expect("Opened Notes.");
+    type("Hi");                                        /* into Notes, which has the focus */
+    key(134);                                          /* UNDO: of the text */
+    ok &= expect("Took back the last change to the text of Notes.");
+    key(129);                                          /* PROPS: Notes's property sheet */
+    ok &= expect("The properties of Notes:");
+    for (int i = 0; i < 5; i++) key(8);
+    type("Memo");
+    key(13);                                           /* Return: Done */
+    ok &= expect("Changed the properties of Memo.");
+    since();
+    key(134);                                          /* UNDO, on the desktop: the old name */
+    ok &= expect_since("Undone.");
+    click(400, 250);                                   /* into Notes's window, the second of two */
+    type("Shown in bold, as its property sheet says.");
+    key(129);                                          /* PROPS: the sheet is the third window, from y 326 */
+    since();
+    click(400, 408);                                   /* Font: Bold, the second choice */
+    key(13);
+    ok &= expect_since("Changed the properties of Notes.");
+    click(icon_x(1), icon_y(1));                       /* Welcome */
+    key(128);
+    ok &= expect("Opened Welcome.");
+    frames(10);
+    if (ok) printf("ok: Star windows: a folder's DELETE and UNDO, typing and UNDO in a document, a property sheet, a choice in it, and UNDO\n");
     return ok && write_ppm(path);
 }
 
