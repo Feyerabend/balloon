@@ -341,6 +341,7 @@ static int clock_goes_on(void)
 
 static int saves_seldom(void);
 static int reframe_leaves_nothing(void);
+static int menu_stays_in_front(void);
 static void click(int x, int y);
 
 static int write_screen(const char *path)
@@ -352,6 +353,7 @@ static int write_screen(const char *path)
     frames(2);
     if (!clock_goes_on()) return 0;
     if (!reframe_leaves_nothing()) return 0;
+    if (!menu_stays_in_front()) return 0;
     write_ppm("build/start.ppm");
 
     /* the Transcript window's title bar is black at its top left (24, 28);
@@ -642,6 +644,33 @@ static int reframe_leaves_nothing(void)
     if (!frame_and_compare(400, 380, 120, 60, 470, 420, 600, 300)) return 0;
     if (!frame_and_compare(300, 300, 190, 214, 610, 454, 420, 120)) return 0;
     printf("ok: framing a window while its scroll bar shows leaves nothing behind\n");
+    return 1;
+}
+
+/* A menu held open over the clock while the second changes: the clock,
+ * drawn by its own process, must not be drawn over the menu; once the
+ * menu has gone, it shows the new time. */
+static int menu_stays_in_front(void)
+{
+    size_t n = (size_t)screen_w * screen_h;
+    vm_event(EV_MOUSE_MOVE, 470, 40, 0); frames(3);
+    vm_event(EV_MOUSE_DOWN, 1, 0, 0); frames(10);       /* the gray's menu, over the clock */
+    uint32_t *menu = malloc(n * sizeof *menu);
+    memcpy(menu, vm_present(), n * sizeof *menu);
+    vm_set_time(10 * 3600 + 8 * 60 + 40);                /* ten seconds on */
+    frames(40);
+    int diff = 0;
+    for (size_t i = 0; i < n; i++) diff += menu[i] != vm_present()[i];
+    vm_event(EV_MOUSE_MOVE, 470, 300, 0); frames(3);     /* off the menu, and let go: nothing */
+    vm_event(EV_MOUSE_UP, 1, 0, 0); frames(20);
+    int clock = 0;
+    for (int y = 60; y < 160; y++) for (int x = 500; x < 620; x++) clock += menu[y * screen_w + x] != vm_present()[y * screen_w + x];
+    free(menu);
+    vm_set_time(10 * 3600 + 8 * 60 + 30);                /* back, for the pictures */
+    frames(30);
+    if (diff) { fprintf(stderr, "FAIL: %d pixels changed under an open menu\n", diff); return 0; }
+    if (!clock) { fprintf(stderr, "FAIL: the clock was not drawn again after the menu\n"); return 0; }
+    printf("ok: a menu stays in front while the clock goes on behind it, and the clock catches up after\n");
     return 1;
 }
 

@@ -264,7 +264,7 @@ async function loadWasm() {
 // A bigger zoom gives bigger pixels and a smaller screen. Cmd (or Ctrl)
 // with + - 0 changes it, and it is remembered.
 
-const ZOOM_KEY = "balloon.zoom";
+const ZOOM_KEY = "balloon.zoom", RIGHT_KEY = "balloon.right";
 const dpr = () => window.devicePixelRatio || 1;
 const defaultZoom = () => Math.max(1, Math.round(2 * dpr()));   // 2 CSS pixels a pixel
 let zoom = defaultZoom();
@@ -296,6 +296,10 @@ async function main() {
   const canvas = document.getElementById("screen");
   const panel = document.getElementById("panel");
   const full = document.getElementById("full");
+  const right = document.getElementById("right");
+  // what the right button is: 1 yellow (the start's) or 2 blue; kept
+  let rightButton = 1;
+  try { if (localStorage.getItem(RIGHT_KEY) === "blue") rightButton = 2; } catch (e) { /* ignore */ }
   const start = document.getElementById("start");
   const bar = document.querySelector("#bar div");
   const what = document.getElementById("what");
@@ -374,15 +378,19 @@ async function main() {
             Math.floor((e.clientY - r.top) * H / r.height)];
   }
   canvas.addEventListener("mousemove", e => { const [x, y] = where(e); post(EV.MOUSE_MOVE, x, y, mods(e)); });
-  // Smalltalk's three buttons: red (left), yellow (middle, or Option and
-  // the left, for trackpads), blue (right, or Control and the left)
+  // Smalltalk's three buttons: red is the left; the right is yellow (the
+  // menu of the selection, the one most used, as Squeak has it) or, if
+  // chosen in the panel, blue (the window's); the middle is the other.
+  // With a trackpad: Control-click is the right button (as the Mac has
+  // it), Option-click the middle.
   const held = new Map();
+  const other = b => b === 1 ? 2 : 1;
   canvas.addEventListener("mousedown", e => {
     canvas.focus();
     const [x, y] = where(e);
-    let b = e.button;
-    if (b === 0 && e.altKey) b = 1;
-    else if (b === 0 && e.ctrlKey) b = 2;
+    let b = e.button === 2 ? rightButton : e.button === 1 ? other(rightButton) : 0;
+    if (e.button === 0 && e.ctrlKey) b = rightButton;
+    else if (e.button === 0 && e.altKey) b = other(rightButton);
     held.set(e.button, b);
     post(EV.MOUSE_MOVE, x, y, mods(e));
     post(EV.MOUSE_DOWN, b, 0, mods(e));
@@ -455,6 +463,7 @@ async function main() {
   // the start.
 
   function updatePanel() {
+    right.textContent = rightButton === 1 ? "yellow" : "blue";
     for (const b of panel.querySelectorAll("button[data-scale]"))
       b.classList.toggle("on", Math.max(1, Math.round(+b.dataset.scale * dpr())) === zoom);
     panel.querySelector(".size").textContent = `${W} x ${H}`;
@@ -470,7 +479,7 @@ async function main() {
     }, ms);
   }
   addEventListener("mousemove", e => {
-    const near = innerWidth - e.clientX < 220 && innerHeight - e.clientY < 70;
+    const near = innerWidth - e.clientX < 360 && innerHeight - e.clientY < 70;
     if (near) showPanel(0);
     else if (panel.classList.contains("shown")) showPanel(600);
   });
@@ -478,6 +487,12 @@ async function main() {
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.scale) setZoom(Math.max(1, Math.round(+b.dataset.scale * dpr())));
+    else if (b === right) {
+      rightButton = rightButton === 1 ? 2 : 1;
+      try { localStorage.setItem(RIGHT_KEY, rightButton === 1 ? "yellow" : "blue"); } catch (e) { /* ignore */ }
+      updatePanel();
+      showStatus(`the right button is ${rightButton === 1 ? "yellow, the selection's menu" : "blue, the window's menu"}; the middle (or Option-click) the other`);
+    }
     else if (b === full) {
       if (document.fullscreenElement) document.exitFullscreen();
       else document.documentElement.requestFullscreen?.().catch(() => showStatus("full screen is not allowed here"));

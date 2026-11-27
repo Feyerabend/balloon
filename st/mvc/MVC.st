@@ -3,9 +3,10 @@ Krasner and Pope's description of 1988): a model holds the data, a view
 shows it, a controller reads the mouse and keyboard for the view. A
 StandardSystemView is a window, with a label bar; ScheduledControllers,
 the ControlManager, gives the mouse to the window under it, a frame at a
-time. The red (left) button selects, the yellow (middle, or Option with
+time. The red (left) button selects, the yellow (right, or Control with
 the left) brings up a menu of what to do with the selection, the blue
-(right, or Control with the left) a menu of what to do with the window."!
+(middle, or Option with the left) a menu of what to do with the window;
+the page's panel can swap yellow and blue."!
 
 Object subclass: #StringHolder
 	instanceVariableNames: 'contents'
@@ -74,7 +75,7 @@ Object subclass: #PopUpMenu
 	category: 'Interface-Menus'!
 
 Object subclass: #ControlManager
-	instanceVariableNames: 'controllers active screenController recovery unsaved lastActivity uiProcess pending seenEvents lastSave drawings'
+	instanceVariableNames: 'controllers active screenController recovery unsaved lastActivity uiProcess pending seenEvents lastSave drawings holding held'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'Interface-Framework'!
@@ -1099,6 +1100,7 @@ startUp
 	while a button is down (if none is, until one is pressed and let go),
 	and answer the item it was let go on, or 0."
 	| began |
+	ScheduledControllers == nil ifFalse: [ScheduledControllers holdDrawing].
 	self layoutAt: Sensor mousePoint.
 	saved := Form extent: frame extent.
 	saved copy: saved boundingBox from: frame origin in: Display rule: Form store.
@@ -1114,6 +1116,7 @@ startUp
 		[Sensor anyButtonPressed] whileFalse: [System yield].
 		self track].
 	Display copy: frame from: 0 @ 0 in: saved rule: Form store.
+	ScheduledControllers == nil ifFalse: [ScheduledControllers resumeDrawing].
 	^selection!
 track
 	"Follow the mouse while a button is down, the item under it reversed."
@@ -1243,6 +1246,7 @@ redisplay: aView
 	i := 0.
 	controllers doWithIndex: [:c :k | c view == aView topView ifTrue: [i := k]].
 	i = 0 ifTrue: [^self].
+	holding == true ifTrue: [^held := true].
 	self noteDrawing.
 	aView display.
 	i + 1 to: controllers size do: [:k |
@@ -1272,6 +1276,20 @@ drawings
 	^drawings!
 noteDrawing
 	drawings := self drawings + 1!
+holdDrawing
+	"A menu is up: what is drawn in the background (the clock, a
+	process's window) would be drawn over it. Hold it until the menu goes."
+	holding := true.
+	held := false!
+resumeDrawing
+	"The menu has gone: draw again what was held, all of it."
+	| h |
+	holding := false.
+	h := held.
+	held := false.
+	h == true ifTrue: [self restore]!
+isHolding
+	^holding == true!
 restore
 	self noteDrawing.
 	Display fill: Display boundingBox mask: Form gray.
@@ -1393,12 +1411,12 @@ systemWorkspaceText
 	| s |
 	s := ''.
 	#(
-	  '"Smalltalk-80, in Balloon. Each line below is something to try: put the caret in it (a click), and press the yellow button (the middle one, or Option and the left) for a menu: do it, print it, inspect it. Ctrl-D does it and Ctrl-P prints its value, from the keyboard. docs/GUIDE.md tells more."'
+	  '"Smalltalk-80, in Balloon. Each line below is something to try: put the caret in it (a click), and press the yellow button (the right one, or Control and the left) for a menu: do it, print it, inspect it. Ctrl-D does it and Ctrl-P prints its value, from the keyboard. docs/GUIDE.md tells more."'
 	  ''
 	  '"--- The mouse ---"'
 	  '"Red (left): select; drag a window by its label."'
-	  '"Yellow (middle, or Option-click): what to do with the selection."'
-	  '"Blue (right, or Ctrl-click): what to do with the window: move, frame (draw its new size), collapse, under, close."'
+	  '"Yellow (right, or Ctrl-click): what to do with the selection."'
+	  '"Blue (middle, or Option-click): what to do with the window: move, frame (draw its new size), collapse, under, close. The panel at the bottom right of the page can swap yellow and blue."'
 	  '"On the gray: open a browser, a workspace, the transcript; save."'
 	  ''
 	  '"--- Evaluating ---"'
@@ -1456,8 +1474,8 @@ workspaceText
 	| s |
 	s := ''.
 	#('"A Workspace. Put the caret in a line, or select some'
-	  'text, and press the yellow button (the middle one, or'
-	  'Option with the left) for a menu: do it, print it,'
+	  'text, and press the yellow button (the right one, or'
+	  'Control with the left) for a menu: do it, print it,'
 	  'inspect it. The gray background has a menu too."'
 	  ''
 	  '3 + 4'

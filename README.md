@@ -83,7 +83,9 @@ start screen shows how far it has come, and fades when the Display is
 ready.
 
 The mouse has Smalltalk's three buttons: red is the left, yellow the
-middle (or Option and the left), blue the right (or Control and the left).
+right (or Control and the left, as a Mac's right click), blue the middle
+(or Option and the left); the page's panel, bottom right, can swap yellow
+and blue.
 In a Workspace, Ctrl-D does the line or the selection and Ctrl-P prints its
 value. The Transcript also goes to the browser's console.
 

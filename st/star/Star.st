@@ -1567,7 +1567,7 @@ welcomeText
 		('and this one is underlined.' 8 0)
 		('' 0 0)
 		('Underneath' 5 0)
-		('The line at the top says what is going on. The yellow or blue button on the desktop (Option- or Ctrl-click) gives the Smalltalk-80 menu: a browser, a workspace, the files, the clock. The desktop is made of Smalltalk objects: StarDesktop, StarDocument, StarText, in the categories Star.' 0 3)));
+		('The line at the top says what is going on. The yellow or blue button on the desktop (the right or middle button, or Ctrl- or Option-click) gives the Smalltalk-80 menu: a browser, a workspace, the files, the clock. The desktop is made of Smalltalk objects: StarDesktop, StarDocument, StarText, in the categories Star.' 0 3)));
 		yourself!
 welcome
 	"The Welcome document: what the desktop is, and how to use it, with a

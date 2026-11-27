@@ -28,8 +28,12 @@ Smalltalk-80's mouse had three buttons, named by colour:
 | Button | Which | What it does |
 |---|---|---|
 | red | left | select: put the caret, drag a selection, choose in a list, drag a window by its label |
-| yellow | middle, or **Option**-click | a menu of what to do with the selection |
-| blue | right, or **Ctrl**-click | a menu of what to do with the window |
+| yellow | right, or **Ctrl**-click | a menu of what to do with the selection |
+| blue | middle, or **Option**-click | a menu of what to do with the window |
+
+The panel at the bottom right of the page (**right**: yellow or blue)
+swaps yellow and blue, if you would rather have the window's menu on the
+right button; the choice is kept.
 
 The window in front has its label reversed, white on black. A click in
 another window brings it to the front.

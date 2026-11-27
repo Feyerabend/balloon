@@ -668,7 +668,7 @@ show
 	"Draw the receiver: at once if its window is in front, else behind
 	those in front of it; not if it is collapsed."
 	(Display == nil or: [frame == nil or: [self topView isCollapsed]]) ifTrue: [^self].
-	self isVisible
+	(self isVisible and: [ScheduledControllers isHolding not])
 		ifTrue: [self display]
 		ifFalse: [ScheduledControllers redisplay: self]! !
 

@@ -635,6 +635,17 @@ the inspector, and a Star document can be opened in a Smalltalk browser.
   its view now is. **Tests:** the screen test frames the System
   Workspace, larger and back, with its bar showing, and compares the
   screen with one drawn afresh.
+- **Menus in front; the right button.** A menu held open while a
+  process drew in the background (the clock, and the windows in front
+  of it) was drawn over; now the ControlManager holds such drawing while
+  a menu is up (`holdDrawing`, `resumeDrawing`), and draws the screen
+  again once it has gone if anything was held. The right button is
+  yellow, as in Squeak (the selection's menu, the one most used), and the
+  middle blue; on a Mac, Control-click is the right button and
+  Option-click the middle; the page's panel can swap yellow and blue,
+  and keeps the choice. **Tests:** the screen test holds the gray's menu
+  open over the clock while ten seconds go by: nothing under it
+  changes, and the clock shows the new time after.
 - **S3b — record files.** (`st/star/Records.st`) A **StarRecordFile**:
   the names of its fields, and records, each an Array of Strings, a
   value as it was typed; where a number is wanted, one that reads as a
