@@ -24,7 +24,7 @@ INTERP_SRC = vm/om.c vm/interp.c vm/image.c vm/snapshot.c vm/bitblt.c vm/screen.
 KERNEL_ST = st/kernel/Object.st st/kernel/Behavior.st st/kernel/Magnitude.st st/kernel/Numbers.st \
             st/kernel/Collection.st st/kernel/Streams.st st/kernel/Files.st st/kernel/Methods.st st/kernel/Processes.st st/kernel/Compiler.st st/kernel/System.st \
             st/graphics/Graphics.st build/Font.st st/mvc/MVC.st st/mvc/Tools.st \
-            st/star/Text.st st/star/Star.st st/star/Records.st st/star/Paint.st
+            st/star/Text.st st/star/Star.st st/star/Records.st st/star/Paint.st st/star/Cards.st
 
 CFLAGS        = -std=c11 -Wall -Wextra -Werror -Ivm -Ibuild -D_DEFAULT_SOURCE
 WASM_CFLAGS   = $(CFLAGS) --target=wasm32 -O2 -ffreestanding -fno-builtin -nostdlib -mbulk-memory
@@ -107,8 +107,8 @@ test: build/shot build/omtest build/balloon build/balloon-asan build/kernel.imag
 	./build/balloon-asan build/test.image
 	@echo "== same, collecting every 50 allocations and verifying the memory each time"
 	./build/balloon --gc-every 50 --gc-verify build/test.image
-	@echo "== same, in a heap of 250,000 words: collecting when full"
-	./build/balloon --stats --heap 300000 build/test.image
+	@echo "== same, in a heap of 360,000 words: collecting when full"
+	./build/balloon --stats --heap 360000 build/test.image
 	@echo "== snapshots: save, resume, and refuse damaged ones"
 	@$(PYTHON) -I tools/stc.py -o build/snap.image --start SnapshotTest:run $(KERNEL_ST) tests/st/Snapshot.st > /dev/null
 	@rm -f build/test.snapshot build/bad.snapshot
@@ -138,6 +138,11 @@ test: build/shot build/omtest build/balloon build/balloon-asan build/kernel.imag
 	  grep "^ok: \|^FAIL" build/files.out; \
 	  if grep -qx "files: all ok" build/files.out && test -f build/files/FiledIn.st; then echo "ok: the files"; \
 	  else cat build/files.out; echo "FAIL: files"; exit 1; fi
+	@echo "== the tutorial's examples"
+	@$(PYTHON) -I tools/stc.py -o build/tutorial.image --start TutorialTest:run $(KERNEL_ST) docs/tutorial/Counter.st docs/tutorial/StarNote.st tests/st/Tutorial.st > /dev/null
+	@./build/balloon build/tutorial.image > build/tutorial.out; \
+	  if grep -qx "tutorial: all ok" build/tutorial.out; then echo "ok: the tutorial's examples"; \
+	  else cat build/tutorial.out; echo "FAIL: the tutorial"; exit 1; fi
 	@echo "== errors stop the machine with a message"
 	@check() { printf '%s ==> x\n' "$$1" > build/error.txt; \
 	  $(PYTHON) -I tools/stc.py -o build/error.image --eval build/error.txt $(KERNEL_ST) tests/st/TestRunner.st > /dev/null || exit 1; \

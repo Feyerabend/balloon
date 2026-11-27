@@ -914,6 +914,28 @@ static int write_star(const char *path)
     ok &= expect("A copy of Sketch is at the end of Notes.");
     frames(10);
     if (ok) printf("ok: a painting: a tool and a pattern chosen, a box painted, UNDO, and a copy into a document\n");
+
+    /* S4b: the History stack: a button pressed goes to its card */
+    click(icon_x(1), icon_y(6));
+    key(128);
+    ok &= expect("Opened History.");
+    since();
+    click(461, 335);                                   /* > in the header: the next card */
+    ok &= expect_since("History: The Alto");
+    vm_event(EV_MOUSE_MOVE, 450, 420, 0); frames(3);
+    key(18); key(18);                                  /* scroll down to its buttons */
+    since();
+    click(475, 412);                                   /* the button Smalltalk-80 */
+    ok &= expect_since("History: Smalltalk-80");
+    click(545, 335);                                   /* Map, in the header */
+    ok &= expect("The map of History");
+    since();
+    click(330, 352);                                   /* the map's first line, in the third window: Index */
+    ok &= expect_since("History: Index");
+    click(578, 181);                                   /* Edit, in the History's header, now the second window */
+    ok &= expect("Editing History");
+    frames(10);
+    if (ok) printf("ok: a card stack: > to the next card, a button pressed, the map, a card chosen in it, Edit\n");
     return ok && write_ppm(path);
 }
 

@@ -727,3 +727,12 @@ setSeconds: anInteger
 twoDigits: anInteger
 	anInteger < 10 ifTrue: [^'0' , anInteger printString].
 	^anInteger printString! !
+
+!SmallInteger methodsFor: 'copying'!
+shallowCopy
+	^self! !
+
+!Character methodsFor: 'copying'!
+shallowCopy
+	"There is one of each Character."
+	^self! !

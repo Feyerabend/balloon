@@ -36,7 +36,7 @@ abandons. Processes as in the Blue Book run in the background while the
 windows wait for the next frame; an error in one stops it and opens a
 debugger on it. `Smalltalk snapshot` saves it all, and it is resumed at
 the next visit. Below: the Blue Book's bytecode interpreter, BitBlt, LargeIntegers,
-and the object memory with the book's object table. Begun: the Star desktop, with its keys, windows that do not overlap, property sheets, and documents shown as their pages, in bold, italic and large, their paragraphs aligned, with pictures drawn in frames and fields worked out from formulas in the text, record files to fill them in from, paintings, and a printer that prints them a page a second, onto your own printer if you like.
+and the object memory with the book's object table. Begun: the Star desktop, with its keys, windows that do not overlap, property sheets, and documents shown as their pages, in bold, italic and large, their paragraphs aligned, with pictures drawn in frames and fields worked out from formulas in the text, record files to fill them in from, paintings, card stacks linked by buttons, and a printer that prints them a page a second, onto your own printer if you like.
 
 ![A notifier, after 3 foo: proceed, debug or abandon](docs/notifier.png)
 
@@ -55,6 +55,9 @@ and their menus, text and the keys, trying things, changing the system in
 the Browser (methods and classes), the notifier and the debugger,
 processes, and keeping what you did. The same is in the System Workspace,
 the window open when Balloon starts, as lines to do.
+[docs/TUTORIAL.md](docs/TUTORIAL.md) is a tutorial in programming it: from
+a first expression to a class, a window, and a new kind of thing on the
+Star desktop, with its examples in `docs/tutorial/` to file in.
 
 ## Try it
 

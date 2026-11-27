@@ -293,3 +293,25 @@ not
 !False methodsFor: 'printing'!
 printString
 	^'false'! !
+
+!Object methodsFor: 'copying'!
+shallowCopy
+	"A new object of the receiver's class, with the same fields, and the
+	same indexed ones if it has them: not copies of them."
+	| c n |
+	n := self class isVariable ifTrue: [self basicSize] ifFalse: [0].
+	c := self class isVariable ifTrue: [self class basicNew: n] ifFalse: [self class basicNew].
+	1 to: self class instSize do: [:i | c instVarAt: i put: (self instVarAt: i)].
+	1 to: n do: [:i | c basicAt: i put: (self basicAt: i)].
+	^c!
+copy
+	^self shallowCopy! !
+
+!UndefinedObject methodsFor: 'copying'!
+shallowCopy
+	"There is one nil."
+	^self! !
+
+!Boolean methodsFor: 'copying'!
+shallowCopy
+	^self! !

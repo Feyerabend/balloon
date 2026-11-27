@@ -266,6 +266,8 @@ size: aString
 !StarFrame methodsFor: 'in the text'!
 isField
 	^false!
+isFrame
+	^true!
 lineAscent
 	"It sits on the line's baseline."
 	^form height!
@@ -487,6 +489,10 @@ setMessage: aString
 
 !Object methodsFor: 'testing'!
 isFieldError
+	^false!
+isFrame
+	^false!
+isButton
 	^false! !
 
 !StarTextLine methodsFor: 'accessing'!
@@ -889,7 +895,7 @@ selectWordAt: index
 yellowButtonActivity
 	| choice |
 	typing := false.
-	choice := (PopUpMenu labels: #('again' 'undo' 'copy' 'cut' 'paste' 'select all' 'new frame' 'new field')) startUp.
+	choice := (PopUpMenu labels: #('again' 'undo' 'copy' 'cut' 'paste' 'select all' 'new frame' 'new field' 'new button')) startUp.
 	choice = 1 ifTrue: [^self again].
 	choice = 2 ifTrue: [^self undo].
 	choice = 3 ifTrue: [^self copySelection].
@@ -897,7 +903,8 @@ yellowButtonActivity
 	choice = 5 ifTrue: [^self paste].
 	choice = 6 ifTrue: [^self selectAll].
 	choice = 7 ifTrue: [^self insertFrame].
-	choice = 8 ifTrue: [^self insertField]!
+	choice = 8 ifTrue: [^self insertField].
+	choice = 9 ifTrue: [^self insertButton]!
 typed: aCharacter
 	"A key: the Star's are commands; the rest edit."
 	| code |
@@ -1124,6 +1131,7 @@ frameButton: k
 	typing := false.
 	typingLook := nil.
 	(text frameAt: k) isField ifTrue: [^self fieldButton: k].
+	(text frameAt: k) isButton ifTrue: [^self buttonButton: k].
 	drawing = k ifTrue: [^self drawIn: k].
 	(start = k and: [stop = (k + 1)]) ifTrue: [
 		drawing := k.
@@ -1190,7 +1198,7 @@ drawingFrame
 selectedFrame
 	"The frame being drawn in, or the one selected alone, or nil."
 	drawing == nil ifFalse: [^text frameAt: drawing].
-	(stop = (start + 1) and: [(text isFrameAt: start) and: [(text frameAt: start) isField not]]) ifTrue: [
+	(stop = (start + 1) and: [(text isFrameAt: start) and: [(text frameAt: start) isFrame]]) ifTrue: [
 		^text frameAt: start].
 	^nil!
 changeFrame: pairs
@@ -1209,6 +1217,47 @@ clearFrame
 	self show!
 say: aString
 	ScheduledControllers desktop say: aString! !
+
+!StarDocumentController methodsFor: 'buttons'!
+buttonButton: k
+	"The red button on a button: on a card being edited, the first click
+	selects it and the next opens its sheet, as for a field; else it is
+	pressed."
+	| r |
+	self stopDrawing.
+	((model respondsTo: #isEditing) and: [model isEditing]) ifTrue: [
+		Sensor waitNoButton.
+		(start = k and: [stop = (k + 1)]) ifTrue: [^model starPropsIn: view topView controller].
+		start := k.
+		stop := k + 1.
+		self show.
+		^self say: 'The button ' , (text frameAt: k) label , ': click it again, or PROPS, for its sheet.'].
+	r := self frameRect: k.
+	Display reverse: r.
+	Sensor waitNoButton.
+	Display reverse: r.
+	(r containsPoint: Sensor mousePoint) ifTrue: [(text frameAt: k) pressOn: model]!
+selectedButton
+	(stop = (start + 1) and: [(text isFrameAt: start) and: [(text frameAt: start) isButton]]) ifTrue: [
+		^text frameAt: start].
+	^nil!
+hasSelection
+	^start ~= stop!
+insertButton
+	"A new button, where the selection was, selected, and its sheet open."
+	typing := false.
+	self stopDrawing.
+	self replaceWith: (StarText withFrame: (StarButton label: 'Button' target: '')).
+	start := start - 1.
+	self show.
+	model starPropsIn: view topView controller!
+changeButton: pairs
+	| b |
+	b := self selectedButton.
+	b == nil ifTrue: [^self].
+	self rememberForUndo.
+	pairs do: [:p | b perform: ((p at: 1) asString , ':') asSymbol with: (p at: 2)].
+	self textChanged! !
 
 !StarDocumentController methodsFor: 'fields'!
 insertField

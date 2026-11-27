@@ -462,3 +462,11 @@ StarRecordFile literal: '0.25' ==> '(1 / 4)'
 (StarDesktop customers merge: StarDesktop quote with: #('Holm' 'Kiruna' '30' '1100')) name ==> 'Quote, Holm'
 (((StarDesktop customers merge: StarDesktop quote with: #('Holm' 'Kiruna' '30' '1100')) richText recalculate; fields) collect: [:x | x valueString]) asArray ==> ('Holm' 'Kiruna' ' 30' ' 1100.00' ' 5' ' 31350.00' '  7837.50' ' 39187.50' )
 ((StarText withFrame: (StarField named: 'a' formula: '''a b'' , #a printString' format: '')) recalculate; fields) first valueString ==> 'a b#a'
+# copy, of any object
+| p q | p := 3 @ 4. q := p copy. (q = p) & (q ~~ p) ==> true
+3 copy ==> 3
+nil copy ==> nil
+$a copy == $a ==> true
+(1/3) copy ==> (1/3)
+1.5 copy ==> 1.5
+(2 raisedTo: 100) copy = (2 raisedTo: 100) ==> true

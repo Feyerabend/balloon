@@ -694,5 +694,33 @@ the inspector, and a Star document can be opened in a Smalltalk browser.
   patterns. **Tests:** the Star test opens the Sketch, chooses the
   filled box and black, paints, checks the pixels, UNDOes, and copies it
   into Notes.
+- **S4b — card stacks.** (`st/star/Cards.st`) After the hypertext of
+  the time: NoteCards (Xerox PARC, 1984), cards and the links between
+  them with a browser of the whole, and the stacks of cards with buttons
+  that came after. A **StarCardStack** holds **StarCards**, each a
+  document (the same editor, looks, fields, frames and paintings). A
+  **StarButton** is anchored in a card's text as a frame is, a word in a
+  box with a shadow; pressed, it goes to the card it names, or runs its
+  script, Smalltalk in which `stack` and `card` are bound (compiled as a
+  field's formula is, its errors said). The window shows one card, its
+  header `<`, `>`, New card, Map, Edit; in **Edit**, a click selects a
+  button and the next opens its sheet (Name, Go to, Script), and **new
+  button** is on the yellow menu of any document; else a click presses
+  it. PROPS with nothing selected is the card's sheet (its name). **Map**
+  is a window listing each card and the cards its buttons go to;
+  choosing one goes there. The desktop has **History**: the Alto,
+  Smalltalk-80, the Star and Balloon, linked. Also: `Object>>copy`
+  (`shallowCopy`, by the fields), which COPY of a thing needed and did
+  not have. **Tests:** the Star test opens History, goes on with `>`,
+  presses a button, opens the map and chooses a card in it, and turns
+  Edit on.
+- **The tutorial.** [docs/TUTORIAL.md](docs/TUTORIAL.md): evaluating,
+  Smalltalk in five minutes, a class of your own in the browser, the
+  debugger, a window (MVC), graphics, processes, filing out and in, a
+  new kind of thing on the Star desktop (a note, with its icon, sheet
+  and window), and where Smalltalk is taken in the Star (formulas,
+  conditions, scripts). Its examples are in `docs/tutorial/` as files
+  to drop on the page and file in. **Tests:** they are compiled with the
+  kernel and run (TutorialTest), so the tutorial says what Balloon does.
 - **Later.** The Star's graphics editor, or something of the period
   that is not from PARC at all, as a further layer.

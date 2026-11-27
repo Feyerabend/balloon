@@ -216,6 +216,17 @@ drawOutBasket: pen
 	pen defaultNib: 2.
 	pen place: 23 @ 16; goto: 23 @ 2.
 	pen place: 17 @ 8; goto: 23 @ 2; goto: 29 @ 8!
+drawCardStack: pen
+	"Cards, one behind another, the front one with a button on it."
+	pen defaultNib: 1.
+	pen place: 14 @ 4; goto: 42 @ 4; goto: 42 @ 30.
+	pen place: 10 @ 8; goto: 38 @ 8; goto: 38 @ 34.
+	pen defaultNib: 2.
+	pen place: 5 @ 12; goto: 34 @ 12; goto: 34 @ 42; goto: 5 @ 42; goto: 5 @ 12.
+	pen defaultNib: 1.
+	#(18 23) do: [:y | pen place: 9 @ y; goto: 30 @ y].
+	pen place: 11 @ 30; goto: 27 @ 30; goto: 27 @ 37; goto: 11 @ 37; goto: 11 @ 30.
+	pen place: 13 @ 38; goto: 28 @ 38; goto: 28 @ 31!
 drawPainting: pen
 	"A picture on an easel: hills, a sun, and a brush across it."
 	pen defaultNib: 2.
@@ -383,6 +394,8 @@ starPropsIn: aController
 	"PROPS in the document's window: the looks of the text selected.
 	The document's own properties are PROPS on its icon."
 	aController editor == nil ifTrue: [^super starPropsIn: aController].
+	aController editor selectedButton == nil ifFalse: [
+		^StarPropertySheet openOn: (StarButtonLooks on: aController editor document: self)].
 	aController editor selectedField == nil ifFalse: [
 		^StarPropertySheet openOn: (StarFieldLooks on: aController editor document: self)].
 	aController editor selectedFrame == nil ifFalse: [
@@ -1560,6 +1573,7 @@ standard
 	d add: self quote column: 2 row: 4.
 	d add: self customers column: 1 row: 5.
 	d add: self sketch column: 2 row: 5.
+	d add: self history column: 1 row: 6.
 	^d!
 welcomeText
 	"The Welcome document's text, with @ where its frame goes."
@@ -1584,6 +1598,9 @@ welcomeText
 		('Windows' 5 0)
 		('Windows open on the right, one above another, as the Star''s did: they do not overlap. Their commands are in the header. The window you last used has its header black: the keys on the left, and what you type, go to it, until you click the desktop. A thing whose window is open is shown gray.' 0 3)
 		('In a folder, choose a line, then OPEN, PROPS, DELETE, or MOVE or COPY it out onto the desktop. With a MOVE or COPY waiting, a click in a folder''s window puts the thing in it.' 0 3)
+		('' 0 0)
+		('Card stacks' 5 0)
+		('History is a stack of cards, linked by buttons: open it, and press them. Map shows the cards and their links; Edit lets you change the buttons.' 0 3)
 		('' 0 0)
 		('Paintings' 5 0)
 		('The Sketch is a painting: open it, choose a tool and a pattern at the left, and paint. COPY it to a document, and it is in the text; to the printer, and it prints.' 0 3)
@@ -1616,6 +1633,14 @@ welcome
 	i := t string indexOf: $@.
 	t replaceFrom: i to: i with: (StarText withFrame: self welcomeFrame).
 	^d!
+history
+	"A stack of cards, linked by buttons: where Balloon comes from."
+	^StarCardStack named: 'History' cards: #(
+		('Index' (('Where Balloon comes from' 5 0) ('' 0 0) ('Each button goes to a card; < and > in the header go through them in order, and Map shows them all, with their links.' 0 3) ('' 0 0) ('@  @' 0 1) ('@  @' 0 1)) (('The Alto' 'The Alto') ('Smalltalk-80' 'Smalltalk-80') ('The Star' 'The Star') ('Balloon' 'Balloon')))
+		('The Alto' (('The Alto' 5 0) ('' 0 0) ('Xerox PARC, 1973: a personal computer with a screen of pixels, a mouse with three buttons, and the Ethernet. Smalltalk was first written for it.' 0 3) ('' 0 0) ('@  @' 0 1)) (('Index' 'Index') ('Smalltalk-80' 'Smalltalk-80')))
+		('Smalltalk-80' (('Smalltalk-80' 5 0) ('' 0 0) ('The Smalltalk of the Learning Research Group, made public in 1980 to 1983. The Blue Book, by Adele Goldberg and David Robson, describes the language and its virtual machine, which Balloon follows.' 0 3) ('' 0 0) ('@  @' 0 1)) (('Index' 'Index') ('The Star' 'The Star')))
+		('The Star' (('The Star' 5 0) ('' 0 0) ('The Xerox 8010, 1981: an office on the screen, documents and folders as icons, property sheets, and a few keys that mean the same everywhere. It was written in Mesa, not Smalltalk.' 0 3) ('' 0 0) ('@  @' 0 1)) (('Index' 'Index') ('Balloon' 'Balloon')))
+		('Balloon' (('Balloon' 5 0) ('' 0 0) ('The Blue Book''s machine, in C and WebAssembly, with the Star as a layer of Smalltalk: a what-if. This stack is made of its objects; Edit, in the header, lets you change it, and new button is on the yellow menu.' 0 3) ('' 0 0) ('@' 0 1)) (('Index' 'Index'))))!
 sketch
 	"A painting to begin with: a few shapes, in patterns."
 	| p |

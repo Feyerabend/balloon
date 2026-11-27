@@ -259,6 +259,13 @@ file of their own. COPY a document to a record file, and it is filled
 in from each record, its fields named as the file's: a folder of them
 comes by the file, and goes to the printer.
 
+**Card stacks** are cards of text linked by buttons: open **History**.
+A button goes to the card it names, or runs its script; `<` and `>` in
+the header go through the cards, and **Map** lists them with their
+links. **Edit** lets you change it: a click selects a button, again for
+its sheet (its name, the card it goes to, a script in Smalltalk, with
+`stack` and `card`), and **new button** is on the yellow menu.
+
 **Paintings** are pictures of pixels: open the **Sketch**. Choose a tool
 at the left (pencil, brush, spray, eraser, line, box, filled box, oval,
 filled oval, fill, text) and a pattern below them, and paint with the
@@ -286,6 +293,12 @@ as a .png, or **Print** to print it on your own printer. The yellow or blue butt
 desktop gives the Smalltalk-80 menu, so the browser and the rest are
 there too; the desktop is made of Smalltalk objects (category Star).
 Each edition keeps its own saved image; the files are shared.
+
+## Programming
+
+[TUTORIAL.md](TUTORIAL.md) is a tutorial: from your first expression to
+a class of your own, a window, and a new kind of thing on the Star
+desktop.
 
 ## How it differs from Smalltalk-80
 
