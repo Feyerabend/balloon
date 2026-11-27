@@ -1026,6 +1026,13 @@ static int primitive(int prim, int argc)
     case 133: return argc == 0 && succeed(0, INT((int32_t)clock_ms));
     case 156: return argc == 0 && succeed(0, INT(local_seconds));   /* Time secondsOfDay */
     case 157: return argc == 0 && succeed(0, INT(edition));         /* System edition */
+    case 159: return argc == 0 && succeed(0, INT((int32_t)(input_events & 0x3FFFFFFF)));   /* Sensor eventCount */
+    case 160: {  /* System saveRequested: answers whether the host asked, and forgets it */
+        if (argc != 0) return 0;
+        int r = save_requested;
+        save_requested = 0;
+        return succeed(0, r ? TRUE_OOP : FALSE_OOP);
+    }
     case 134: yield_requested = 1; return succeed(argc, peek(argc));
     case 136: {  /* executeMethod: a CompiledMethod of no arguments, with the receiver as self */
         oop_t m = peek(0);

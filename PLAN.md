@@ -564,7 +564,43 @@ the inspector, and a Star document can be opened in a Smalltalk browser.
   DELETE takes a page out of the tray. `Form asPBM`, `Disk print:`.
   **Tests:** the Star test prints Welcome, opens the printer and its
   first page, exports it, and checks the image: 336 by 432, with ink.
-- **S2c — frames.** Frames for graphics in the text: a drawing in a
-  document, anchored in the text, edited where it lies.
+- **The calculator.** As the Star had one on its desktop: a
+  StarCalculator, an icon of our drawing; OPEN gives a window with a
+  display in large figures and keys (C, +/-, back, / * - +, the digits,
+  the point, =), clicked or typed (Return is =, Backspace takes back a
+  digit, Escape or c clears). Its numbers are Balloon's, exact: what is
+  typed is an Integer over a power of ten, so 1 / 3 * 3 is 1; a result
+  shows as the shortest decimal Float, or with Results: Fraction on its
+  sheet, as 1/3. = says the result on the message line. **Tests:** the
+  Star test types 1/3*3=, 2/3= and 1.5+2.25=.
+- **Saving, seldom.** A snapshot is the whole memory, collected and
+  copied out: saving it at every pause interrupted the work, and the
+  mouse only moving over the active window counted as something done.
+  Now the VM counts buttons pressed and keys typed (`Sensor eventCount`,
+  primitive 159), and the windows save when that count has changed and
+  then stayed for five seconds, and not within thirty seconds of the last
+  save; and at once when the host asks (`System saveRequested`,
+  primitive 160, `vm_request_save`), as the browser does when the page is
+  hidden or closed, running a few slices there and then since no more
+  frames will come. Control loops ask too, so a mouse resting in a
+  window does not keep it from saving. **Tests:** the screen test moves
+  the mouse about for ten seconds (no save), types a key (saved after
+  five seconds, not before), types again (not saved within thirty), and
+  asks (saved).
+- **S2c — frames.** A **StarFrame** is a picture in the text, a Form
+  of 120 by 80, 200 by 120 or 288 by 180, anchored by a character of
+  value 1 whose look is 256 times its place among the text's frames. It
+  is laid out as one large character, sitting on the line's baseline:
+  it moves with the text, is centred with its paragraph, goes to the
+  next page if it does not fit, and prints with the page. Copying the
+  text copies its frames, so UNDO (which keeps a copy) takes back
+  drawing too. **New frame** is on a document's yellow menu (AGAIN makes
+  another). Click a frame to select it, again to draw in it (a thick
+  border shows it): the red button draws with its tool, a pen, a line, a
+  box or an eraser; DELETE clears it; Escape or a click outside stops.
+  PROPS on a frame gives its sheet: Tool, Size (the picture kept from
+  its top left), Border. The Welcome document has a frame: a drawing of
+  a workstation. **Tests:** the Star test makes a frame in Notes, draws
+  a stroke in it, changes its tool from the sheet, and UNDOes that.
 - **S3 — and then.** A record file, or the Star's graphics editor, or
   something of the period that is not from PARC at all, as a further layer.

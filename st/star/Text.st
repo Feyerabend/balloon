@@ -12,10 +12,22 @@ A StarDocumentController shows a StarText as pages, 336 by 432 pixels,
 on a gray ground, and edits it: the caret and the selection, typing in
 the look of the character before the caret, AGAIN, UNDO, DELETE, copy,
 cut and paste; PROPS gives the looks of the selection (see
-StarTextLooks)."!
+StarTextLooks).
+
+A frame (S2c) is a picture in the text: a StarFrame, anchored by a
+character of value 1 whose look is 256 times its place among the
+text's frames. It is laid out as one large character, so it moves with
+the text, is centred with its paragraph, and goes to the next page if it
+does not fit. Click it to select it; click it again to draw in it."!
 
 Object subclass: #StarText
-	instanceVariableNames: 'string looks'
+	instanceVariableNames: 'string looks frames'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Star-Text'!
+
+Object subclass: #StarFrame
+	instanceVariableNames: 'form tool border size'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'Star-Text'!
@@ -33,7 +45,7 @@ View subclass: #StarDocumentView
 	category: 'Star-Text'!
 
 Controller subclass: #StarDocumentController
-	instanceVariableNames: 'text start stop top lines pages undoText undoStart undoStop typing typingLook lastAction lastClick lastClickIndex medium printTop'
+	instanceVariableNames: 'text start stop top lines pages undoText undoStart undoStop typing typingLook lastAction lastClick lastClickIndex medium printTop drawing'
 	classVariableNames: 'Clipboard'
 	poolDictionaries: ''
 	category: 'Star-Text'!
@@ -58,6 +70,10 @@ string: aString looks: anArray
 	^self new setString: aString looks: anArray!
 empty
 	^self string: (String new: 0) looks: (Array new: 0)!
+withFrame: aStarFrame
+	"A text of one character: the anchor of aStarFrame."
+	^(self string: (String with: (Character value: 1)) looks: (Array with: 256))
+		setFrames: (OrderedCollection with: aStarFrame)!
 fromParagraphs: anArray
 	"A text of paragraphs, each an Array of its words, its look and its
 	alignment; in the words, what is between asterisks is bold too."
@@ -98,6 +114,14 @@ faceAt: i
 	^StrikeFont emphasis: ((looks at: i) bitAnd: 7)!
 isUnderlinedAt: i
 	^((looks at: i) bitAnd: 8) ~= 0!
+frames
+	frames == nil ifTrue: [frames := OrderedCollection new].
+	^frames!
+isFrameAt: i
+	^(string at: i) value = 1!
+frameAt: i
+	"The frame anchored at character i."
+	^self frames at: (looks at: i) // 256!
 paragraphEndFrom: i
 	"The line feed that ends the paragraph i is in."
 	| j |
@@ -110,23 +134,117 @@ alignAt: i
 
 !StarText methodsFor: 'copying'!
 copy
-	^StarText string: string copy looks: looks copy!
+	"A copy with copies of its frames: drawing in one is not drawing in
+	the other."
+	^(StarText string: string copy looks: looks copy) setFrames: self framesCopy!
 copyFrom: first to: last
-	^StarText string: (string copyFrom: first to: last) looks: (looks copyFrom: first to: last)! !
+	^(StarText string: (string copyFrom: first to: last) looks: (looks copyFrom: first to: last))
+		setFrames: self framesCopy!
+framesCopy
+	^(self frames collect: [:f | f duplicate]) asOrderedCollection! !
 
 !StarText methodsFor: 'editing'!
 replaceFrom: first to: last with: aStarText
 	"Characters first to last (none, if last is first - 1) give way to
 	aStarText."
+	| new |
+	new := aStarText looks copy.
+	"its frames become the receiver's: anchored by their new places"
+	1 to: new size do: [:i |
+		(aStarText isFrameAt: i) ifTrue: [
+			self frames addLast: (aStarText frameAt: i) duplicate.
+			new at: i put: ((new at: i) bitAnd: 255) + (self frames size * 256)]].
 	string := (string copyFrom: 1 to: first - 1) , aStarText string , (string copyFrom: last + 1 to: string size).
-	looks := (looks copyFrom: 1 to: first - 1) , aStarText looks , (looks copyFrom: last + 1 to: looks size)!
+	looks := (looks copyFrom: 1 to: first - 1) , new , (looks copyFrom: last + 1 to: looks size)!
 setString: aString looks: anArray
 	string := aString.
-	looks := anArray! !
+	looks := anArray!
+setFrames: aCollection
+	frames := aCollection!
+become: aStarText
+	"Take on what aStarText holds: for UNDO, as the document keeps its
+	text."
+	string := aStarText string.
+	looks := aStarText looks.
+	frames := aStarText frames! !
 
 !StarText methodsFor: 'printing'!
 printString
 	^'a StarText ' , string printString! !
+
+!StarFrame class methodsFor: 'instance creation'!
+new
+	^super new setSize: 'Medium'! !
+
+!StarFrame methodsFor: 'accessing'!
+form
+	^form!
+width
+	^form width!
+height
+	^form height!
+extent
+	^form extent!
+tool
+	"What the red button draws with: 'Pen', 'Line', 'Box' or 'Eraser'."
+	tool == nil ifTrue: [^'Pen'].
+	^tool!
+tool: aString
+	tool := aString!
+border
+	border == nil ifTrue: [^'On'].
+	^border!
+border: aString
+	border := aString!
+size
+	"'Small', 'Medium' or 'Large': as wide as the text."
+	^size!
+size: aString
+	self setSize: aString! !
+
+!StarFrame methodsFor: 'drawing'!
+pen
+	"A pen on the picture, for the tool."
+	| pen |
+	pen := Pen on: form.
+	self tool = 'Eraser'
+		ifTrue: [pen defaultNib: 6. pen combinationRule: Form erase]
+		ifFalse: [pen defaultNib: 1].
+	^pen!
+clear
+	form fillWhite!
+displayOn: aForm at: aPoint clippingBox: box
+	"The picture, and its border if it has one."
+	| r e |
+	r := aPoint extent: form extent.
+	(r intersects: box) ifFalse: [^self].
+	aForm copy: (r intersect: box) from: (r intersect: box) origin - aPoint in: form rule: Form store.
+	self border = 'On' ifTrue: [
+		#(0 1 2 3) do: [:side |
+			e := side = 0 ifTrue: [r origin extent: r width @ 1] ifFalse: [
+				side = 1 ifTrue: [r left @ (r bottom - 1) extent: r width @ 1] ifFalse: [
+				side = 2 ifTrue: [r origin extent: 1 @ r height] ifFalse: [(r right - 1) @ r top extent: 1 @ r height]]].
+			(e intersects: box) ifTrue: [aForm fillBlack: (e intersect: box)]]]! !
+
+!StarFrame methodsFor: 'copying'!
+duplicate
+	| f |
+	f := StarFrame new.
+	f tool: self tool; border: self border; setSize: size.
+	f form copy: f form boundingBox from: 0 @ 0 in: form rule: Form store.
+	^f! !
+
+!StarFrame methodsFor: 'private'!
+setSize: aString
+	"A new size: the picture as it was, from its top left, cut or with
+	white beside it."
+	| old |
+	old := form.
+	size := aString.
+	form := aString = 'Small' ifTrue: [Form width: 120 height: 80] ifFalse: [
+		aString = 'Large' ifTrue: [Form width: 288 height: 180] ifFalse: [Form width: 200 height: 120]].
+	form fillWhite.
+	old == nil ifFalse: [form copy: form boundingBox from: 0 @ 0 in: old rule: Form store]! !
 
 !StarTextLine methodsFor: 'accessing'!
 start
@@ -272,8 +390,13 @@ lineFrom: first
 	h := 0.
 	a := 0.
 	first to: last do: [:j |
-		h := h max: (text faceAt: j) height.
-		a := a max: (text faceAt: j) ascent].
+		(text isFrameAt: j)
+			ifTrue: [
+				h := h max: (text frameAt: j) height + 3.
+				a := a max: (text frameAt: j) height]
+			ifFalse: [
+				h := h max: (text faceAt: j) height.
+				a := a max: (text faceAt: j) ascent]].
 	end := last.
 	[end >= first and: [(text at: end) value = 10 or: [(text at: end) value = 32]]] whileTrue: [end := end - 1].
 	w := 0.
@@ -298,6 +421,7 @@ widthAt: k
 	c := text at: k.
 	c value = 10 ifTrue: [^0].
 	c value = 9 ifTrue: [^24].
+	c value = 1 ifTrue: [^(text frameAt: k) width + 2].
 	^(text faceAt: k) widthOfCharacter: c!
 isJustified: aLine
 	^aLine space > 0 or: [aLine extra > 0]!
@@ -402,19 +526,27 @@ displayLine: aLine in: box
 		j to: k do: [:i |
 			(text at: i) value = 32 ifTrue: [n := n + 1].
 			w := w + (self widthAt: i) + (self gapAfter: i count: n in: aLine)].
-		(text at: j) value = 9 ifFalse: [
-			f displayString: s on: self medium at: x @ (base - f ascent) clippingBox: box rule: Form paint].
-		(look bitAnd: 8) = 0 ifFalse: [self fill: (x @ (base + 1) extent: w @ 1) in: box].
+		(text isFrameAt: j)
+			ifTrue: [
+				(text frameAt: j) displayOn: self medium at: (x + 1) @ (base - (text frameAt: j) height) clippingBox: box.
+				(printTop == nil and: [drawing = j]) ifTrue: [self markDrawing: j in: box]]
+			ifFalse: [
+				(text at: j) value = 9 ifFalse: [
+					f displayString: s on: self medium at: x @ (base - f ascent) clippingBox: box rule: Form paint].
+				(look bitAnd: 8) = 0 ifFalse: [self fill: (x @ (base + 1) extent: w @ 1) in: box]].
 		x := x + w.
 		j := k + 1]!
 splits: j in: aLine
 	"Whether character j is drawn by itself: a tab, or a space that is
 	widened."
 	(text at: j) value = 9 ifTrue: [^true].
+	(text at: j) value = 1 ifTrue: [^true].
 	^(text at: j) value = 32 and: [self isJustified: aLine]!
 displaySelectionIn: box
-	"Reverse the characters selected; with none, show the caret."
+	"Reverse the characters selected; with none, show the caret; while
+	drawing in a frame, neither."
 	| l p r x1 x2 |
+	drawing == nil ifFalse: [^self].
 	start = stop ifTrue: [
 		l := self lineAt: start.
 		p := self pointOf: start.
@@ -477,7 +609,10 @@ controlActivity
 selectWithMouse
 	"Red button: put the caret, or drag a selection; a second click
 	soon after, at the same place, selects the word."
-	| anchor i now |
+	| anchor i now k |
+	k := self frameAt: Sensor mousePoint.
+	k == nil ifFalse: [^self frameButton: k].
+	self stopDrawing.
 	anchor := self indexAt: Sensor mousePoint.
 	now := System millisecondClock.
 	typing := false.
@@ -509,19 +644,24 @@ selectWordAt: index
 yellowButtonActivity
 	| choice |
 	typing := false.
-	choice := (PopUpMenu labels: #('again' 'undo' 'copy' 'cut' 'paste' 'select all')) startUp.
+	choice := (PopUpMenu labels: #('again' 'undo' 'copy' 'cut' 'paste' 'select all' 'new frame')) startUp.
 	choice = 1 ifTrue: [^self again].
 	choice = 2 ifTrue: [^self undo].
 	choice = 3 ifTrue: [^self copySelection].
 	choice = 4 ifTrue: [^self cut].
 	choice = 5 ifTrue: [^self paste].
-	choice = 6 ifTrue: [^self selectAll]!
+	choice = 6 ifTrue: [^self selectAll].
+	choice = 7 ifTrue: [^self insertFrame]!
 typed: aCharacter
 	"A key: the Star's are commands; the rest edit."
 	| code |
 	code := aCharacter value.
 	(code between: 128 and: 135) ifTrue: [^view topView controller starKey: code].
 	view topView controller takeFocus.
+	drawing == nil ifFalse: [
+		"while drawing, keys do not type over the frame"
+		code = 27 ifTrue: [self stopDrawing].
+		^self].
 	(code >= 32 and: [code < 127]) ifTrue: [^self type: (String with: aCharacter)].
 	code = 13 ifTrue: [^self type: (String with: Character lf)].
 	code = 9 ifTrue: [^self type: (String with: Character tab)].
@@ -585,7 +725,9 @@ backspace
 	typingLook := nil.
 	self replaceWith: StarText empty!
 deleteSelection
-	"DELETE: the selection is gone. Answer whether there was one."
+	"DELETE: the selection is gone, or while drawing in a frame, its
+	picture. Answer whether there was one."
+	drawing == nil ifFalse: [self clearFrame. ^true].
 	start = stop ifTrue: [^false].
 	typing := false.
 	self replaceWith: StarText empty.
@@ -637,7 +779,7 @@ undo
 	t := text copy.
 	s1 := start.
 	s2 := stop.
-	text setString: undoText string looks: undoText looks.
+	text become: undoText.
 	start := undoStart.
 	stop := undoStop.
 	undoText := t.
@@ -658,7 +800,8 @@ again
 	a == #type ifTrue: [^self replaceWith: (self lookText: (lastAction at: 2))].
 	a == #looks ifTrue: [^self changeLooks: (lastAction at: 2)].
 	a == #delete ifTrue: [^self deleteSelection].
-	a == #paste ifTrue: [^self paste]! !
+	a == #paste ifTrue: [^self paste].
+	a == #frame ifTrue: [^self insertFrame]! !
 
 !StarDocumentController methodsFor: 'looks'!
 lookValue: aSymbol
@@ -694,10 +837,127 @@ setLook: aSymbol to: aValue
 		typingLook := (self typingLook bitAnd: 15 - bit) + (on ifTrue: [bit] ifFalse: [0]).
 		^self].
 	start to: stop - 1 do: [:i |
-		l := (text lookAt: i) bitAnd: 255 - bit.
+		l := text lookAt: i.
+		l := l - (l bitAnd: bit).
 		text lookAt: i put: l + (on ifTrue: [bit] ifFalse: [0])]!
 setAlign: n
 	| last |
 	last := text paragraphEndFrom: (stop - 1 max: start).
 	start to: last do: [:i |
 		(text at: i) value = 10 ifTrue: [text lookAt: i put: ((text lookAt: i) bitAnd: 15) + (n * 16)]]! !
+
+!StarDocumentController methodsFor: 'frames'!
+insertFrame
+	"A new frame, where the selection was, and selected: click it again
+	to draw in it."
+	typing := false.
+	self stopDrawing.
+	self replaceWith: (StarText withFrame: StarFrame new).
+	start := start - 1.
+	lastAction := Array with: #frame.
+	self show.
+	self say: 'A new frame: click it to draw in it; PROPS for its tool, size and border.'!
+frameAt: aPoint
+	"The anchor of the frame aPoint is in, or nil."
+	| y |
+	y := aPoint y - (view frame top + 1) + top.
+	self lines do: [:l |
+		(y >= l top and: [y < (l top + l height)]) ifTrue: [
+			l start to: l end do: [:j |
+				((text isFrameAt: j) and: [(self frameRect: j) containsPoint: aPoint]) ifTrue: [^j]]]].
+	^nil!
+frameRect: k
+	"Where the picture of the frame anchored at k is, on the screen."
+	| l |
+	l := self lineAt: k.
+	^((self textLeft + (self xOf: k in: l) + 1) @ ((self screenY: l top) + l ascent - (text frameAt: k) height))
+		extent: (text frameAt: k) extent!
+frameButton: k
+	"The red button on a frame: the first click selects it, the next
+	draws in it."
+	typing := false.
+	typingLook := nil.
+	drawing = k ifTrue: [^self drawIn: k].
+	(start = k and: [stop = (k + 1)]) ifTrue: [
+		drawing := k.
+		Sensor waitNoButton.
+		self show.
+		^self say: 'Drawing with the ' , (text frameAt: k) tool , ': drag in the frame. PROPS: its tool, size and border. Click outside it to stop.'].
+	self stopDrawing.
+	start := k.
+	stop := k + 1.
+	Sensor waitNoButton.
+	self show.
+	self say: 'A frame is selected: click it again to draw in it.'!
+drawIn: k
+	"One stroke of the frame's tool, while the red button is down."
+	| f r pen p q |
+	f := text frameAt: k.
+	r := self frameRect: k.
+	self rememberForUndo.
+	pen := f pen.
+	p := Sensor mousePoint - r origin.
+	pen place: p.
+	(f tool = 'Pen' or: [f tool = 'Eraser'])
+		ifTrue: [
+			pen goto: p.
+			[Sensor redButtonPressed] whileTrue: [
+				q := Sensor mousePoint - r origin.
+				q = p ifFalse: [
+					pen goto: q.
+					p := q.
+					self showFrame: k].
+				System yield]]
+		ifFalse: [
+			[Sensor redButtonPressed] whileTrue: [System yield].
+			q := Sensor mousePoint - r origin.
+			f tool = 'Line'
+				ifTrue: [pen goto: q]
+				ifFalse: [pen goto: q x @ p y; goto: q; goto: p x @ q y; goto: p]].
+	lastAction := nil.
+	self showFrame: k!
+showFrame: k
+	"Draw the frame again, alone, as the strokes go on."
+	| box |
+	box := view insideFrame.
+	(text frameAt: k) displayOn: Display at: (self frameRect: k) origin clippingBox: box.
+	self markDrawing: k in: box!
+markDrawing: k in: box
+	"A frame being drawn in has a thick border outside it."
+	| r e |
+	r := (self frameRect: k) expandBy: 3.
+	#(0 1 2 3) do: [:side |
+		e := side = 0 ifTrue: [r origin extent: r width @ 2] ifFalse: [
+			side = 1 ifTrue: [r left @ (r bottom - 2) extent: r width @ 2] ifFalse: [
+			side = 2 ifTrue: [r origin extent: 2 @ r height] ifFalse: [(r right - 2) @ r top extent: 2 @ r height]]].
+		self fill: e in: box]!
+stopDrawing
+	drawing == nil ifTrue: [^self].
+	drawing := nil.
+	self show!
+isDrawing
+	^drawing notNil!
+drawingFrame
+	drawing == nil ifTrue: [^nil].
+	^text frameAt: drawing!
+selectedFrame
+	"The frame being drawn in, or the one selected alone, or nil."
+	drawing == nil ifFalse: [^text frameAt: drawing].
+	(stop = (start + 1) and: [text isFrameAt: start]) ifTrue: [^text frameAt: start].
+	^nil!
+changeFrame: pairs
+	"Property and value pairs from the frame's sheet: one thing to undo."
+	| f |
+	f := self selectedFrame.
+	f == nil ifTrue: [^self].
+	self rememberForUndo.
+	"the frame in the text now, not the copy kept for UNDO"
+	pairs do: [:p | f perform: ((p at: 1) asString , ':') asSymbol with: (p at: 2)].
+	self textChanged!
+clearFrame
+	"DELETE while drawing: the picture is blank."
+	self rememberForUndo.
+	self drawingFrame clear.
+	self show!
+say: aString
+	ScheduledControllers desktop say: aString! !

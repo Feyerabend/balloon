@@ -11,7 +11,7 @@ Balloon starts, as lines you can do.
 Open `build/web/balloon.html` (or run `make serve` and go to
 http://localhost:8743/). A start screen shows how far the compiler has
 come compiling the system; then the Transcript and the System Workspace
-open on a gray screen. What you do is saved a moment after you stop, and
+open on a gray screen. What you do is saved a little after you stop, and
 comes back the next time; `balloon.html?fresh` starts afresh.
 
 The screen is the window, in pixels of 2 by 2. Bring the mouse to the
@@ -178,7 +178,9 @@ notifier on it.
 ## Keeping what you did
 
 A snapshot of the whole machine (its objects, its windows, the methods
-running) is saved in the browser a moment after you stop, and the next
+running) is saved in the browser when you have done something (clicked,
+typed) and then stopped for five seconds, but not more often than every
+thirty seconds, and whenever the page is hidden or closed; the next
 visit goes on from it. `Smalltalk snapshot` saves at once;
 `Smalltalk forgetSnapshot` (or forget saved image, on the gray) makes the
 next start a fresh one.
@@ -236,6 +238,18 @@ selected, the looks are for what you type next. **AGAIN** makes the last
 change again where the selection is now (the same typing, the same
 looks); **UNDO** takes back the last change. The document's name and
 size are PROPS on its icon.
+
+**Frames** are pictures in the text: **new frame** on a document's
+yellow menu makes one where the caret is. Click it to select it, click
+it again to draw in it with the red button; PROPS gives its tool (pen,
+line, box, eraser), its size and its border; DELETE clears it; click
+outside it, or Escape, to stop. A frame moves with the text and prints
+with it.
+
+**The calculator** on the desktop: OPEN it, and click its keys or type
+(Return is =, Backspace takes back a digit, Escape clears). It counts
+exactly, as Balloon does: 1 / 3 * 3 is 1. PROPS: results as decimals or
+as fractions.
 
 **The printer** prints as PARC's laser printers did: MOVE or COPY a
 document to it, and it prints in the background, a page a second, while

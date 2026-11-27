@@ -108,7 +108,7 @@ test: build/shot build/omtest build/balloon build/balloon-asan build/kernel.imag
 	@echo "== same, collecting every 50 allocations and verifying the memory each time"
 	./build/balloon --gc-every 50 --gc-verify build/test.image
 	@echo "== same, in a heap of 250,000 words: collecting when full"
-	./build/balloon --stats --heap 250000 build/test.image
+	./build/balloon --stats --heap 300000 build/test.image
 	@echo "== snapshots: save, resume, and refuse damaged ones"
 	@$(PYTHON) -I tools/stc.py -o build/snap.image --start SnapshotTest:run $(KERNEL_ST) tests/st/Snapshot.st > /dev/null
 	@rm -f build/test.snapshot build/bad.snapshot

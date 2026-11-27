@@ -70,7 +70,10 @@ async function withStore(mode, f, store = DB_STORE) {
   } catch (e) { return null; }
 }
 
+let saves = 0;   // snapshots handed to IndexedDB, for saveBeforeLeaving
+
 function hostSnapshot(hp, hn, tp, tn, pp, pn) {
+  saves++;
   const bytes = new Uint8Array(hn + tn + pn);
   bytes.set(new Uint8Array(memory.buffer, hp, hn), 0);
   bytes.set(new Uint8Array(memory.buffer, tp, tn), hn);
@@ -497,6 +500,18 @@ async function main() {
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+
+  // The machine saves a while after something is done, but not often; when
+  // the page is hidden or closed, it is asked to save now, and run a few
+  // slices at once, since no more frames will come.
+  function saveBeforeLeaving() {
+    if (starting || vm.vm_state() !== 0) return;
+    const before = saves;
+    vm.vm_request_save();
+    for (let i = 0; i < 20 && saves === before && vm.vm_state() === 0; i++) vm.vm_frame(performance.now());
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") saveBeforeLeaving(); });
+  window.addEventListener("pagehide", saveBeforeLeaving);
 
   // While the start screen shows, nothing needs to answer the mouse: run
   // slices besides the frames, some 40 ms at a time, so that the start is

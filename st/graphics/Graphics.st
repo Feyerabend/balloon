@@ -650,7 +650,13 @@ waitNoButton
 keyboard
 	"The next character typed, or nil."
 	<primitive: 132>
-	^nil! !
+	^nil!
+eventCount
+	"How many buttons have been pressed and keys typed, since the
+	machine started: what the windows look at, to know whether anything
+	has been done."
+	<primitive: 159>
+	^0! !
 
 !InputSensor methodsFor: 'printing'!
 printString

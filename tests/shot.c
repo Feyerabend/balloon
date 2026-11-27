@@ -23,10 +23,12 @@
 static char console[1 << 16];
 static size_t console_len;
 
-/* no snapshots here */
+/* no snapshots kept here: only counted */
+static int snapshots;
 int host_snapshot(const void *h, uint32_t hn, const void *t, uint32_t tn, const void *p, uint32_t pn)
 {
     (void)h; (void)hn; (void)t; (void)tn; (void)p; (void)pn;
+    snapshots++;
     return 0;
 }
 void host_forget(void) {}
@@ -337,6 +339,8 @@ static int clock_goes_on(void)
     return 1;
 }
 
+static int saves_seldom(void);
+
 static int write_screen(const char *path)
 {
     if (!vm_init(640, 480)) { fprintf(stderr, "FAIL: vm_init\n"); return 0; }
@@ -574,6 +578,34 @@ static int write_screen(const char *path)
     printf("ok: the System Browser, opened from the background's menu, showing a method\n");
     if (getenv("SHOT_CONSOLE")) fputs(console, stdout);
     printf("ok: the Display in %s\n", path);
+    return saves_seldom();
+}
+
+/* Saving: not for the mouse moving over the windows; five seconds after
+ * a key, but then not again for thirty; and at once when the host asks
+ * (the page is hidden). A second is 62.5 frames. */
+static int saves_seldom(void)
+{
+    frames(40 * 63);                                 /* whatever was done before is saved */
+    int n0 = snapshots;
+    for (int i = 0; i < 600; i++) { vm_event(EV_MOUSE_MOVE, 100 + i % 400, 100 + i % 300, 0); frames(1); }
+    frames(6 * 63);
+    if (snapshots != n0) { fprintf(stderr, "FAIL: moving the mouse saved %d times\n", snapshots - n0); return 0; }
+    vm_event(EV_MOUSE_MOVE, 600, 470, 0);            /* over the gray, away from the windows */
+    frames(3);
+    key(' ');
+    frames(4 * 63);
+    if (snapshots != n0) { fprintf(stderr, "FAIL: saved within five seconds of a key\n"); return 0; }
+    frames(2 * 63);
+    if (snapshots != n0 + 1) { fprintf(stderr, "FAIL: not saved five seconds after a key (%d)\n", snapshots - n0); return 0; }
+    key(' ');
+    frames(10 * 63);
+    if (snapshots != n0 + 1) { fprintf(stderr, "FAIL: saved again within thirty seconds\n"); return 0; }
+    key(' ');
+    vm_request_save();
+    frames(5);
+    if (snapshots != n0 + 2) { fprintf(stderr, "FAIL: not saved when the host asked\n"); return 0; }
+    printf("ok: saving: not for the mouse moving, five seconds after a key, not again within thirty, at once when asked\n");
     return 1;
 }
 
@@ -664,11 +696,31 @@ static int write_star(const char *path)
     ok &= expect_since("Took back the last change to the text of Notes.");
     key(133);                                          /* AGAIN: bold again */
     ok &= expect("Made the last change to the text again, in Notes.");
+
+    /* S2c: a frame in Notes (the second of two windows, from y 249; its
+     * text begins about y 303, the frame on the line after). */
+    key(29);                                           /* the caret after the text */
+    menu_choose(400, 300, 1, 7);                       /* the yellow menu: new frame */
+    ok &= expect("A new frame:");
+    click(400, 370);                                   /* the frame, selected: now draw in it */
+    ok &= expect("Drawing with the Pen");
+    vm_event(EV_MOUSE_MOVE, 350, 330, 0); frames(3);
+    vm_event(EV_MOUSE_DOWN, 0, 0, 0); frames(3);
+    for (int i = 1; i <= 10; i++) { vm_event(EV_MOUSE_MOVE, 350 + i * 15, 330 + i * 9, 0); frames(2); }
+    vm_event(EV_MOUSE_UP, 0, 0, 0); frames(5);
+    key(129);                                          /* PROPS: the frame's sheet */
+    ok &= expect("The properties of the frame in Notes");
+    click(378, 360);                                   /* Tool: Line, the second choice of the first row */
+    key(13);
+    ok &= expect("Changed the properties of the frame in Notes.");
+    since();
+    key(134);                                          /* UNDO: the tool as it was */
+    ok &= expect_since("Took back the last change to the text of Notes.");
     click(icon_x(1), icon_y(1));                       /* Welcome */
     key(128);
     ok &= expect("Opened Welcome.");
     frames(10);
-    if (ok) printf("ok: Star windows: a folder's DELETE and UNDO, typing and UNDO in a document, a property sheet, a choice in it, and UNDO, AGAIN in the text\n");
+    if (ok) printf("ok: Star windows: a folder's DELETE and UNDO, typing and UNDO in a document, a property sheet, a choice in it, and UNDO, AGAIN in the text, a frame drawn in\n");
 
     /* S2b: the printer. Welcome is printed, a page a second, in the
      * background; the printer's window (the third, from y 326) lists the
@@ -695,6 +747,19 @@ static int write_star(const char *path)
         if (ink < 200) { fprintf(stderr, "FAIL: Welcome-1.pbm is nearly blank (%d bytes with ink)\n", ink); ok = 0; }
     }
     frames(10);
+
+    /* The calculator, from the desktop, typed at: exact, 1/3*3 is 1 */
+    click(icon_x(1), icon_y(4));
+    key(128);
+    ok &= expect("Opened Calculator.");
+    type("1/3*3=");
+    ok &= expect("Calculator: 1\n");
+    type("2/3=");
+    ok &= expect("Calculator: 0.6666666666666666");
+    type("1.5+2.25=");
+    ok &= expect("Calculator: 3.75");
+    frames(10);
+    if (ok) printf("ok: the calculator: 1/3*3 is 1, 2/3, 1.5+2.25\n");
     if (ok) printf("ok: the printer: COPY to it prints in the background, the tray, a page opened and exported as an image (%d bytes with ink)\n", ink);
     return ok && write_ppm(path);
 }

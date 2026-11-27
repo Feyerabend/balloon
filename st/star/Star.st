@@ -53,6 +53,24 @@ StarObject subclass: #StarPrinter
 	poolDictionaries: ''
 	category: 'Star-Objects'!
 
+StarObject subclass: #StarCalculator
+	instanceVariableNames: 'entry shown accumulator operator fresh results error'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Star-Objects'!
+
+View subclass: #StarCalculatorView
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Star-Windows'!
+
+Controller subclass: #StarCalculatorController
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Star-Windows'!
+
 StarObject subclass: #StarPrintedPage
 	instanceVariableNames: 'document page pages form time'
 	classVariableNames: ''
@@ -72,6 +90,12 @@ Controller subclass: #StarPageController
 	category: 'Star-Windows'!
 
 Object subclass: #StarTextLooks
+	instanceVariableNames: 'editor document'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Star-Objects'!
+
+Object subclass: #StarFrameLooks
 	instanceVariableNames: 'editor document'
 	classVariableNames: ''
 	poolDictionaries: ''
@@ -186,6 +210,16 @@ drawOutBasket: pen
 	pen defaultNib: 2.
 	pen place: 23 @ 16; goto: 23 @ 2.
 	pen place: 17 @ 8; goto: 23 @ 2; goto: 29 @ 8!
+drawCalculator: pen
+	"A calculator: its display, and twelve keys."
+	pen defaultNib: 2.
+	pen place: 11 @ 3; goto: 37 @ 3; goto: 37 @ 45; goto: 11 @ 45; goto: 11 @ 3.
+	pen defaultNib: 1.
+	pen place: 15 @ 7; goto: 33 @ 7; goto: 33 @ 15; goto: 15 @ 15; goto: 15 @ 7.
+	pen place: 27 @ 11; goto: 31 @ 11.
+	#(19 26 33 40) do: [:y |
+		#(15 22 29) do: [:x |
+			pen place: x @ y; goto: (x + 4) @ y; goto: (x + 4) @ (y + 3); goto: x @ (y + 3); goto: x @ y]]!
 drawPrinter: pen
 	"A printer: a sheet going in at the top, the body, a tray of paper."
 	pen defaultNib: 1.
@@ -317,6 +351,8 @@ starPropsIn: aController
 	"PROPS in the document's window: the looks of the text selected.
 	The document's own properties are PROPS on its icon."
 	aController editor == nil ifTrue: [^super starPropsIn: aController].
+	aController editor selectedFrame == nil ifFalse: [
+		^StarPropertySheet openOn: (StarFrameLooks on: aController editor document: self)].
 	StarPropertySheet openOn: (StarTextLooks on: aController editor document: self)! !
 
 !StarDocument methodsFor: 'operations'!
@@ -610,6 +646,222 @@ starAgainIn: aController
 	(self desktop lastCommandIs: #delete) ifTrue: [^self starDeleteIn: aController].
 	self desktop say: 'AGAIN, at the printer, is DELETE again.'! !
 
+!StarCalculator methodsFor: 'accessing'!
+iconKind
+	^#Calculator!
+kindName
+	^'calculator'!
+results
+	"'Decimal', or 'Fraction': a result that is not whole, as 1/3."
+	results == nil ifTrue: [^'Decimal'].
+	^results!
+results: aString
+	results := aString.
+	shown == nil ifFalse: [entry := self show: shown].
+	self changed: #display!
+displayString
+	error == nil ifFalse: [^error].
+	(entry == nil or: [entry isEmpty]) ifTrue: [^'0'].
+	^entry!
+operator
+	^operator! !
+
+!StarCalculator methodsFor: 'properties'!
+properties
+	^#(('Name' #name #text) ('Kind' #kindName #info) ('Results' #results #choice ('Decimal' 'Fraction')))! !
+
+!StarCalculator methodsFor: 'keys'!
+keys
+	"The keys, four to a row; = is two wide."
+	^#('C' '+/-' '<' '/' '7' '8' '9' '*' '4' '5' '6' '-' '1' '2' '3' '+' '0' '.' '=')!
+press: aString
+	"A key. Numbers are kept exact, as Balloon's are: 1 / 3 * 3 is 1."
+	error == nil ifFalse: [self clear].
+	(aString size = 1 and: [(aString at: 1) isDigit]) ifTrue: [self digit: aString]
+		ifFalse: [
+			aString = '.' ifTrue: [self point].
+			(#('+' '-' '*' '/') includes: aString) ifTrue: [self operator: aString].
+			aString = '=' ifTrue: [self equals].
+			aString = 'C' ifTrue: [self clear].
+			aString = '<' ifTrue: [self backspace].
+			aString = '+/-' ifTrue: [self negate]].
+	self changed: #display!
+digit: aString
+	self startEntry.
+	entry = '0' ifTrue: [entry := ''].
+	entry size < 16 ifTrue: [entry := entry , aString]!
+point
+	self startEntry.
+	entry isEmpty ifTrue: [entry := '0'].
+	(entry includes: $.) ifFalse: [entry := entry , '.']!
+startEntry
+	(fresh == true or: [entry == nil or: [shown notNil]]) ifTrue: [
+		entry := ''.
+		shown := nil.
+		fresh := false]!
+operator: aString
+	(fresh == true and: [operator notNil]) ifTrue: [^operator := aString].
+	self evaluate.
+	operator := aString.
+	fresh := true!
+equals
+	"The result, on the message line too."
+	self evaluate.
+	operator := nil.
+	fresh := true.
+	self desktop post: name , ': ' , self displayString!
+clear
+	entry := ''.
+	shown := nil.
+	accumulator := nil.
+	operator := nil.
+	error := nil.
+	fresh := false!
+backspace
+	shown == nil ifFalse: [^self].
+	(entry == nil or: [entry isEmpty]) ifTrue: [^self].
+	entry := entry copyFrom: 1 to: entry size - 1!
+negate
+	shown == nil ifFalse: [
+		shown := shown negated.
+		^entry := self show: shown].
+	(entry == nil or: [entry isEmpty]) ifTrue: [^self].
+	entry := (entry at: 1) = $-
+		ifTrue: [entry copyFrom: 2 to: entry size]
+		ifFalse: ['-' , entry]!
+evaluate
+	| v |
+	v := self entryValue.
+	accumulator := (operator == nil or: [accumulator == nil])
+		ifTrue: [v]
+		ifFalse: [self apply: operator to: accumulator and: v].
+	error == nil ifFalse: [^self].
+	shown := accumulator.
+	entry := self show: accumulator!
+apply: op to: a and: b
+	op = '+' ifTrue: [^a + b].
+	op = '-' ifTrue: [^a - b].
+	op = '*' ifTrue: [^a * b].
+	b = 0 ifTrue: [error := 'Cannot divide by 0'. ^0].
+	^a / b!
+entryValue
+	"What is shown, exactly: a result kept as it was, or the digits typed
+	as an Integer over a power of ten."
+	| s neg n k v |
+	shown == nil ifFalse: [^shown].
+	s := (entry == nil or: [entry isEmpty]) ifTrue: ['0'] ifFalse: [entry].
+	neg := (s at: 1) = $-.
+	neg ifTrue: [s := s copyFrom: 2 to: s size].
+	n := 0.
+	k := nil.
+	s do: [:c |
+		c = $.
+			ifTrue: [k := 0]
+			ifFalse: [
+				n := n * 10 + (c value - 48).
+				k == nil ifFalse: [k := k + 1]]].
+	v := k == nil ifTrue: [n] ifFalse: [n / (10 raisedTo: k)].
+	neg ifTrue: [^v negated].
+	^v!
+show: aNumber
+	aNumber isInteger ifTrue: [^aNumber printString].
+	(self results = 'Fraction' and: [aNumber isFraction]) ifTrue: [
+		^aNumber numerator printString , '/' , aNumber denominator printString].
+	^aNumber asFloat printString! !
+
+!StarCalculator methodsFor: 'windows'!
+window
+	| v |
+	v := StarWindow on: self commands: #(('Clear' #clear:) ('Props' #props) ('Close' #close)).
+	v addSubView: (StarCalculatorView new model: self; yourself).
+	^v!
+clear: aController
+	self press: 'C'! !
+
+!StarCalculatorView methodsFor: 'accessing'!
+defaultControllerClass
+	^StarCalculatorController! !
+
+!StarCalculatorView methodsFor: 'layout'!
+origin
+	^(frame left + ((frame width - 172) // 2 max: 8)) @ (frame top + 8)!
+displayBox
+	^self origin extent: 170 @ 30!
+keyHeight
+	"As tall as fits, up to 32 a row, and not under 16: a key's word
+	must show."
+	^((frame height - 48) // 5 min: 32) max: 16!
+keyBox: i
+	| row col w |
+	row := i - 1 // 4.
+	col := i - 1 \\ 4.
+	w := i = 19 ifTrue: [82] ifFalse: [38].
+	^(self origin + ((col * 44) @ (38 + (row * self keyHeight)))) extent: w @ (self keyHeight - 3)!
+keyAt: aPoint
+	1 to: model keys size do: [:i | ((self keyBox: i) containsPoint: aPoint) ifTrue: [^i]].
+	^0! !
+
+!StarCalculatorView methodsFor: 'displaying'!
+displayView
+	"The display, its number to the right in large figures, and the keys."
+	| box f s label |
+	Display fill: self insideFrame mask: Form lightGray.
+	box := self displayBox.
+	Display fillWhite: box.
+	Display border: box width: 2.
+	f := StrikeFont emphasis: 4.
+	s := model displayString.
+	f displayString: s on: Display at: ((box right - 6 - (f widthOf: s)) max: box left + 4) @ (box top + 4)
+		clippingBox: (box insetBy: 2) rule: Form paint.
+	model operator == nil ifFalse: [
+		StrikeFont bold displayString: model operator on: Display at: (box left + 5) @ (box top + 3)
+			clippingBox: box rule: Form paint].
+	model keys doWithIndex: [:k :i |
+		box := (self keyBox: i) intersect: self insideFrame.
+		Display fillWhite: box.
+		Display border: box width: 1.
+		box height > 18 ifTrue: [Display border: (box insetBy: 2) width: 1].
+		label := k.
+		StrikeFont bold displayString: label on: Display
+			at: (box center x - ((StrikeFont bold widthOf: label) // 2)) @ (box center y - 5)
+			clippingBox: box rule: Form paint]! !
+
+!StarCalculatorView methodsFor: 'updating'!
+update: aParameter
+	(aParameter == #display and: [frame notNil]) ifTrue: [self display]! !
+
+!StarCalculatorController methodsFor: 'control'!
+controlActivity
+	| key |
+	(Sensor anyButtonPressed and: [view topView controller starButton]) ifTrue: [^self].
+	Sensor blueButtonPressed ifTrue: [^view topView controller blueButtonActivity].
+	Sensor redButtonPressed ifTrue: [^self redButtonActivity].
+	Sensor anyButtonPressed ifTrue: [^Sensor waitNoButton].
+	key := Sensor keyboard.
+	key == nil ifFalse: [self typed: key]!
+redButtonActivity
+	"A key is pressed when the button is let go on it."
+	| i box |
+	i := view keyAt: Sensor mousePoint.
+	i = 0 ifTrue: [^Sensor waitNoButton].
+	box := view keyBox: i.
+	Display reverse: (box insetBy: 3).
+	Sensor waitNoButton.
+	Display reverse: (box insetBy: 3).
+	(box containsPoint: Sensor mousePoint) ifTrue: [model press: (model keys at: i)]!
+typed: aCharacter
+	"From the keyboard: the digits and . + - * / =; Return is =,
+	Backspace takes back a digit, Escape or c clears."
+	| c code |
+	c := aCharacter.
+	code := c value.
+	(code between: 128 and: 135) ifTrue: [^view topView controller starKey: code].
+	view topView controller takeFocus.
+	(c isDigit or: ['.+-*/=' includes: c]) ifTrue: [^model press: (String with: c)].
+	code = 13 ifTrue: [^model press: '='].
+	(code = 8 or: [code = 127]) ifTrue: [^model press: '<'].
+	(code = 27 or: [c = $c or: [c = $C]]) ifTrue: [^model press: 'C']! !
+
 !StarPrintedPage methodsFor: 'accessing'!
 form
 	^form!
@@ -704,6 +956,36 @@ typed: aCharacter
 	code = 17 ifTrue: [^view scroll: -33].
 	code = 18 ifTrue: [^view scroll: 33].
 	(code between: 128 and: 135) ifTrue: [^view topView controller starKey: code]! !
+
+!StarFrameLooks class methodsFor: 'instance creation'!
+on: aController document: aStarDocument
+	^self new setEditor: aController document: aStarDocument! !
+
+!StarFrameLooks methodsFor: 'property sheets'!
+name
+	^'the frame in ' , document name!
+sheetKey
+	"One sheet for the frames of each window."
+	^self!
+sheetLabel
+	^'Frame in ' , document name!
+properties
+	^#(('Tool' #tool #choice ('Pen' 'Line' 'Box' 'Eraser')) ('Size' #size #choice ('Small' 'Medium' 'Large')) ('Border' #border #choice ('On' 'Off')))!
+propertyAt: aSymbol
+	| f |
+	f := editor selectedFrame.
+	f == nil ifTrue: [^''].
+	^f perform: aSymbol!
+changeAll: pairs
+	editor changeFrame: pairs!
+afterSheet
+	(ScheduledControllers controllers includes: editor view topView controller) ifTrue: [
+		ScheduledControllers starFocus: editor view topView controller]! !
+
+!StarFrameLooks methodsFor: 'private'!
+setEditor: aController document: aStarDocument
+	editor := aController.
+	document := aStarDocument! !
 
 !StarTextLooks class methodsFor: 'instance creation'!
 on: aController document: aStarDocument
@@ -976,7 +1258,7 @@ starKey: code
 	code = 132 ifTrue: [
 		t == nil ifTrue: [^model starDeleteIn: self].
 		t deleteSelection ifFalse: [^d say: 'Select some text to DELETE.'].
-		^d say: 'Deleted the text selected in ' , view label , '. UNDO brings it back.'].
+		^d say: 'Deleted the selection in ' , view label , '. UNDO brings it back.'].
 	code = 133 ifTrue: [
 		t == nil ifTrue: [^model starAgainIn: self].
 		t canAgain ifFalse: [^d say: 'There is no change to the text to do again.'].
@@ -1177,9 +1459,10 @@ standard
 	d add: ((StarBasket named: 'In') setIncoming: true; yourself) column: 2 row: 1.
 	d add: ((StarBasket named: 'Out') setIncoming: false; yourself) column: 2 row: 2.
 	d add: (StarPrinter named: 'Printer') column: 2 row: 3.
+	d add: (StarCalculator named: 'Calculator') column: 1 row: 4.
 	^d!
-welcome
-	"The Welcome document: what the desktop is, and how to use it."
+welcomeText
+	"The Welcome document's text, with @ where its frame goes."
 	^(StarDocument named: 'Welcome') richText: (StarText fromParagraphs: #(
 		('Welcome' 5 1)
 		('to the Star desktop, in Balloon' 2 1)
@@ -1196,9 +1479,15 @@ welcome
 		('*UNDO* (F7): take back the last command.' 0 0)
 		('*STOP* (F8, or Escape): forget a MOVE or COPY not yet done.' 0 0)
 		('' 0 0)
+		('*The calculator* counts exactly, as Balloon does: 1 / 3 * 3 is 1. Click its keys, or type.' 0 0)
+		('' 0 0)
 		('Windows' 5 0)
 		('Windows open on the right, one above another, as the Star''s did: they do not overlap. Their commands are in the header. The window you last used has its header black: the keys on the left, and what you type, go to it, until you click the desktop. A thing whose window is open is shown gray.' 0 3)
 		('In a folder, choose a line, then OPEN, PROPS, DELETE, or MOVE or COPY it out onto the desktop. With a MOVE or COPY waiting, a click in a folder''s window puts the thing in it.' 0 3)
+		('' 0 0)
+		('Frames' 5 0)
+		('A picture in the text is a frame: it moves with the text, and prints with it. Click it to select it, click again to draw in it (PROPS: pen, line, box or eraser, its size, its border). A new one is on the yellow menu of a document.' 0 3)
+		('@' 0 1)
 		('' 0 0)
 		('Documents' 5 0)
 		('A document is shown as its pages, as it would print, and edited where it lies. Select some text and press PROPS for its looks: *bold*, italic, underlined, large, and how its paragraphs are aligned. AGAIN gives the next selection the same looks, or the same typing; UNDO takes back the last change.' 0 3)
@@ -1208,7 +1497,34 @@ welcome
 		('' 0 0)
 		('Underneath' 5 0)
 		('The line at the top says what is going on. The yellow or blue button on the desktop (Option- or Ctrl-click) gives the Smalltalk-80 menu: a browser, a workspace, the files, the clock. The desktop is made of Smalltalk objects: StarDesktop, StarDocument, StarText, in the categories Star.' 0 3)));
-		yourself! !
+		yourself!
+welcome
+	"The Welcome document: what the desktop is, and how to use it, with a
+	frame of a drawing in it."
+	| d t i |
+	d := self welcomeText.
+	t := d richText.
+	i := t string indexOf: $@.
+	t replaceFrom: i to: i with: (StarText withFrame: self welcomeFrame).
+	^d!
+welcomeFrame
+	"A drawing of a workstation: a screen with a window and icons, a
+	keyboard and a mouse."
+	| f pen |
+	f := StarFrame new.
+	pen := f pen.
+	pen place: 60 @ 10; goto: 140 @ 10; goto: 140 @ 72; goto: 60 @ 72; goto: 60 @ 10.
+	pen place: 64 @ 14; goto: 136 @ 14; goto: 136 @ 68; goto: 64 @ 68; goto: 64 @ 14.
+	pen place: 90 @ 20; goto: 132 @ 20; goto: 132 @ 60; goto: 90 @ 60; goto: 90 @ 20.
+	pen place: 90 @ 25; goto: 132 @ 25.
+	#(30 36 42 48 54) do: [:y | pen place: 94 @ y; goto: 126 @ y].
+	#(20 34 48) do: [:y | pen place: 70 @ y; goto: 80 @ y; goto: 80 @ (y + 9); goto: 70 @ (y + 9); goto: 70 @ y].
+	pen place: 92 @ 72; goto: 92 @ 80; goto: 108 @ 80; goto: 108 @ 72.
+	pen place: 50 @ 86; goto: 150 @ 86; goto: 156 @ 104; goto: 44 @ 104; goto: 50 @ 86.
+	#(92 98) do: [:y | pen place: 52 @ y; goto: 148 @ y].
+	pen place: 166 @ 90; goto: 178 @ 90; goto: 178 @ 106; goto: 166 @ 106; goto: 166 @ 90.
+	pen place: 172 @ 90; goto: 172 @ 84; goto: 158 @ 80.
+	^f! !
 
 !StarDesktop methodsFor: 'accessing'!
 icons
@@ -1478,25 +1794,22 @@ cycle
 	| c |
 	self checkScreen.
 	self openPendingDebuggers.
-	(active notNil and: [active isControlWanted]) ifTrue: [self noteActivity. ^active startUp].
+	(active notNil and: [active isControlWanted]) ifTrue: [^active startUp].
 	c := self controllerAt: Sensor mousePoint.
 	c == nil ifTrue: [^self desktopActivity].
 	Sensor anyButtonPressed ifFalse: [self saveIfIdle. ^System yield].
-	self noteActivity.
 	self promote: c.
 	c startUp!
 desktopActivity
 	| key |
 	key := Sensor keyboard.
 	key notNil ifTrue: [
-		self noteActivity.
 		starFocus notNil ifTrue: [^starFocus keyTyped: key].
 		^desktop key: key value].
 	Sensor redButtonPressed ifTrue: [
-		self noteActivity.
 		desktop redButtonAt: Sensor mousePoint.
 		^Sensor waitNoButton].
-	Sensor anyButtonPressed ifTrue: [self noteActivity. ^screenController startUp].
+	Sensor anyButtonPressed ifTrue: [^screenController startUp].
 	self saveIfIdle.
 	System yield!
 restore

@@ -112,6 +112,11 @@ startProcesses
 	yield; again after a snapshot is resumed, as the machine forgets it."
 	FrameSemaphore == nil ifTrue: [FrameSemaphore := Semaphore new].
 	self frameSemaphore: FrameSemaphore!
+saveRequested
+	"Whether the host has asked for a snapshot (the page is being hidden
+	or closed); asking forgets it."
+	<primitive: 160>
+	^false!
 frameSemaphore: aSemaphore
 	<primitive: 141>
 	^self primitiveFailed!

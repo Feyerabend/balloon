@@ -36,7 +36,7 @@ abandons. Processes as in the Blue Book run in the background while the
 windows wait for the next frame; an error in one stops it and opens a
 debugger on it. `Smalltalk snapshot` saves it all, and it is resumed at
 the next visit. Below: the Blue Book's bytecode interpreter, BitBlt, LargeIntegers,
-and the object memory with the book's object table. Begun: the Star desktop, with its keys, windows that do not overlap, property sheets, and documents shown as their pages, in bold, italic and large, their paragraphs aligned, and a printer that prints them a page a second, onto your own printer if you like.
+and the object memory with the book's object table. Begun: the Star desktop, with its keys, windows that do not overlap, property sheets, and documents shown as their pages, in bold, italic and large, their paragraphs aligned, with pictures drawn in frames in the text, and a printer that prints them a page a second, onto your own printer if you like.
 
 ![A notifier, after 3 foo: proceed, debug or abandon](docs/notifier.png)
 
@@ -70,7 +70,7 @@ Or open `build/web/balloon.html`: the whole machine in one file. The same
 machine as the Star desktop is `build/web/star.html` (or `balloon.html?star`).
 
 What you do is kept: a snapshot of the whole machine, its objects, its
-windows, the methods that are running, is saved in the browser a moment
+windows, the methods that are running, is saved in the browser a little
 after you stop, and the next time the page opens it goes on from there.
 The background menu has save and forget saved image; `balloon.html?fresh`
 starts afresh. Natively, `./build/balloon --snapshot FILE IMAGE`.

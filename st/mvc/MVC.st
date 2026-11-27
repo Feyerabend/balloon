@@ -74,7 +74,7 @@ Object subclass: #PopUpMenu
 	category: 'Interface-Menus'!
 
 Object subclass: #ControlManager
-	instanceVariableNames: 'controllers active screenController recovery unsaved lastActivity uiProcess pending'
+	instanceVariableNames: 'controllers active screenController recovery unsaved lastActivity uiProcess pending seenEvents lastSave'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'Interface-Framework'!
@@ -450,7 +450,7 @@ controlLoop
 		System yield.
 		"a process that has stopped, on an error, gets its debugger now:
 		it comes in front, and this loop ends"
-		ScheduledControllers == nil ifFalse: [ScheduledControllers openPendingDebuggers]]!
+		ScheduledControllers == nil ifFalse: [ScheduledControllers openPendingDebuggers; saveIfIdle]]!
 isControlActive
 	"While the mouse is in the view (or its scroll bar), and its window is
 	open and in front: a window that another has come in front of (one
@@ -1184,9 +1184,8 @@ cycle
 	| c |
 	self checkScreen.
 	self openPendingDebuggers.
-	(active notNil and: [active isControlWanted]) ifTrue: [self noteActivity. ^active startUp].
+	(active notNil and: [active isControlWanted]) ifTrue: [^active startUp].
 	Sensor anyButtonPressed ifFalse: [self saveIfIdle. ^System yield].
-	self noteActivity.
 	c := self controllerAt: Sensor mousePoint.
 	c == nil ifTrue: [^screenController startUp].
 	self promote: c.
@@ -1265,16 +1264,27 @@ openView: aView
 	self schedule: aView controller! !
 
 !ControlManager methodsFor: 'snapshots'!
-noteActivity
-	unsaved := true.
-	lastActivity := System millisecondClock!
 saveIfIdle
-	"Save a snapshot a while after the last thing done, if anything was."
-	| now |
-	unsaved == true ifFalse: [^self].
+	"Save a snapshot when something has been done (a button pressed, a
+	key typed: the mouse only moving is not), and then nothing for five
+	seconds, but not within thirty seconds of the last save; or at once,
+	when the host asks, as when the page is hidden or closed. A snapshot
+	is the whole memory: saving it at every pause interrupts."
+	| now n |
 	now := System millisecondClock.
-	(now - lastActivity) abs < 2500 ifTrue: [^self].
+	n := Sensor eventCount.
+	n = seenEvents ifFalse: [
+		seenEvents := n.
+		unsaved := true.
+		lastActivity := now].
+	(System saveRequested and: [unsaved == true]) ifTrue: [^self saveAt: now].
+	unsaved == true ifFalse: [^self].
+	(now - lastActivity) abs < 5000 ifTrue: [^self].
+	(lastSave notNil and: [(now - lastSave) abs < 30000]) ifTrue: [^self].
+	self saveAt: now!
+saveAt: now
 	unsaved := false.
+	lastSave := now.
 	Smalltalk snapshot!
 save
 	unsaved := false.
@@ -1287,8 +1297,11 @@ forget
 	Transcript show: 'Balloon: the saved image is forgotten: the next start is afresh'; cr!
 resumeOnScreen
 	"Resumed from a snapshot: the screen may be another size, and has
-	nothing on it. Make a Display, show the cursor, draw the windows."
+	nothing on it. Make a Display, show the cursor, draw the windows. The
+	host's clock and its count of events have begun again."
 	unsaved := false.
+	lastSave := nil.
+	seenEvents := Sensor eventCount.
 	DisplayScreen open.
 	Cursor current show.
 	self keepOnScreen.

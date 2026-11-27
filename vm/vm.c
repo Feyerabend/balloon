@@ -101,12 +101,14 @@ void vm_event(uint32_t type, int32_t a, int32_t b, uint32_t mods)
         break;
     case EV_MOUSE_DOWN:
         if (a >= 0 && a < 3) mouse_event(2, mouse_x, mouse_y, bit[a]);
+        input_events++;
         break;
     case EV_MOUSE_UP:
         if (a >= 0 && a < 3) mouse_event(3, mouse_x, mouse_y, bit[a]);
         break;
     case EV_KEY_DOWN:
         if (a > 0 && a < 256) key_push((uint32_t)a);
+        input_events++;
         break;
     }
 }
@@ -121,6 +123,14 @@ void vm_set_time(int32_t seconds_of_day)
 
 /* Which edition the page is: 0 Smalltalk-80, 1 the Star desktop
  * (System edition, primitive 157). Set before vm_init. */
+/* The page is being hidden or closed: save soon (System saveRequested,
+ * which the windows' process asks at every turn). */
+VM_EXPORT("vm_request_save")
+void vm_request_save(void)
+{
+    save_requested = 1;
+}
+
 VM_EXPORT("vm_set_edition")
 void vm_set_edition(int32_t which)
 {

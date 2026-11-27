@@ -7,6 +7,8 @@ int sensor_x, sensor_y, sensor_buttons;
 oop_t display_form = NIL_OOP;
 int screen_dirty = 1;
 uint32_t clock_ms;
+uint32_t input_events;
+int save_requested;
 int32_t local_seconds;
 int32_t edition;
 int yield_requested;
