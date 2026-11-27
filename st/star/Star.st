@@ -216,6 +216,18 @@ drawOutBasket: pen
 	pen defaultNib: 2.
 	pen place: 23 @ 16; goto: 23 @ 2.
 	pen place: 17 @ 8; goto: 23 @ 2; goto: 29 @ 8!
+drawPainting: pen
+	"A picture on an easel: hills, a sun, and a brush across it."
+	pen defaultNib: 2.
+	pen place: 6 @ 4; goto: 42 @ 4; goto: 42 @ 32; goto: 6 @ 32; goto: 6 @ 4.
+	pen defaultNib: 1.
+	pen place: 8 @ 28; goto: 16 @ 20; goto: 24 @ 26; goto: 32 @ 16; goto: 40 @ 26.
+	StarPainting oval: (30 @ 7 extent: 8 @ 8) on: pen destForm filled: Form black.
+	pen place: 12 @ 32; goto: 8 @ 46.
+	pen place: 36 @ 32; goto: 40 @ 46.
+	pen place: 24 @ 32; goto: 24 @ 42.
+	pen defaultNib: 2.
+	pen place: 30 @ 44; goto: 44 @ 36!
 drawRecordFile: pen
 	"A box of index cards, the front one with lines for its fields."
 	pen defaultNib: 1.
@@ -377,7 +389,24 @@ starPropsIn: aController
 		^StarPropertySheet openOn: (StarFrameLooks on: aController editor document: self)].
 	StarPropertySheet openOn: (StarTextLooks on: aController editor document: self)! !
 
+!StarDocument methodsFor: 'testing'!
+canHold: aStarObject
+	"A painting: copied in, as a frame at the end."
+	^aStarObject isKindOf: StarPainting!
+keepsWhatItReceives
+	^false! !
+
 !StarDocument methodsFor: 'operations'!
+receive: aPainting on: aDesktop
+	"A copy of the painting, in a frame, in a paragraph of its own at the
+	end of the text, centred."
+	| t |
+	t := self richText.
+	t replaceFrom: t size to: t size - 1 with: (StarText fromString: '').
+	t replaceFrom: t size to: t size - 1 with: (StarText withFrame: (StarFrame on: (aPainting copyOf: aPainting form))).
+	t lookAt: t size put: 16.
+	self changed: #text.
+	^'A copy of ' , aPainting name , ' is at the end of ' , name , '.'!
 duplicate
 	^(StarDocument named: name) richText: self richText copy; yourself! !
 
@@ -553,8 +582,8 @@ properties
 
 !StarPrinter methodsFor: 'testing'!
 canHold: aStarObject
-	"A document, or a folder: its documents."
-	^(aStarObject isKindOf: StarDocument) or: [aStarObject isKindOf: StarFolder]!
+	"A document, a painting, or a folder: its documents."
+	^(aStarObject isKindOf: StarDocument) or: [(aStarObject isKindOf: StarFolder) or: [aStarObject isKindOf: StarPainting]]!
 keepsWhatItReceives
 	^false!
 isDeletable
@@ -566,6 +595,11 @@ receive: aStarObject on: aDesktop
 	the document goes back where it was, as on the Star. The pages come
 	out into the tray, one by one, in a process of their own. A folder:
 	each document in it."
+	(aStarObject isKindOf: StarPainting) ifTrue: [
+		self queue addLast: (Array with: aStarObject name with: aStarObject asText).
+		self changed: #list.
+		self startPrinting.
+		^aStarObject name , ' is sent to ' , name , '.'].
 	(aStarObject isKindOf: StarFolder) ifTrue: [
 		aStarObject items do: [:d |
 			(d isKindOf: StarDocument) ifTrue: [self queue addLast: (Array with: d name with: d richText copy)]].
@@ -1525,6 +1559,7 @@ standard
 	d add: (StarCalculator named: 'Calculator') column: 1 row: 4.
 	d add: self quote column: 2 row: 4.
 	d add: self customers column: 1 row: 5.
+	d add: self sketch column: 2 row: 5.
 	^d!
 welcomeText
 	"The Welcome document's text, with @ where its frame goes."
@@ -1549,6 +1584,9 @@ welcomeText
 		('Windows' 5 0)
 		('Windows open on the right, one above another, as the Star''s did: they do not overlap. Their commands are in the header. The window you last used has its header black: the keys on the left, and what you type, go to it, until you click the desktop. A thing whose window is open is shown gray.' 0 3)
 		('In a folder, choose a line, then OPEN, PROPS, DELETE, or MOVE or COPY it out onto the desktop. With a MOVE or COPY waiting, a click in a folder''s window puts the thing in it.' 0 3)
+		('' 0 0)
+		('Paintings' 5 0)
+		('The Sketch is a painting: open it, choose a tool and a pattern at the left, and paint. COPY it to a document, and it is in the text; to the printer, and it prints.' 0 3)
 		('' 0 0)
 		('Record files' 5 0)
 		('Customers is a record file: open it for its table; choose a record, and again for its sheet. Its sheet sorts it, and selects records by a condition in Smalltalk (lamps > 10). COPY the Quote to it, and there is a quote for each customer, in a folder; the folder goes to the printer.' 0 3)
@@ -1578,6 +1616,16 @@ welcome
 	i := t string indexOf: $@.
 	t replaceFrom: i to: i with: (StarText withFrame: self welcomeFrame).
 	^d!
+sketch
+	"A painting to begin with: a few shapes, in patterns."
+	| p |
+	p := StarPainting named: 'Sketch'.
+	p pattern: 'Light gray'; shape: 'Filled box' from: 20 @ 40 to: 120 @ 150.
+	p pattern: 'Slant'; shape: 'Filled oval' from: 90 @ 20 to: 230 @ 110.
+	p pattern: 'Gray'; shape: 'Filled oval' from: 150 @ 100 to: 270 @ 185.
+	p shape: 'Line' from: 10 @ 190 to: 278 @ 160.
+	p tool: 'Pencil'; pattern: 'Black'.
+	^p!
 customers
 	"A record file of customers, to fill the Quote in from: COPY the Quote
 	to it."

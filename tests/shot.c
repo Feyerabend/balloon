@@ -889,6 +889,31 @@ static int write_star(const char *path)
     ok &= expect("Printer: Quote, Ek is printed, 1 page");
     frames(10);
     if (ok) printf("ok: a record file: opened, the Quote filled in from its records, a folder of quotes printed\n");
+
+    /* S4a: the Sketch, a painting: a filled box painted in black, taken
+     * back, and the painting copied into Notes. Its window is the third,
+     * from y 326; the view's top is about 345, its left 257; the tools
+     * are 25 by 21 apart, three to a row, the patterns below them; the
+     * picture begins at 84 in. */
+    click(icon_x(2), icon_y(5));
+    key(128);
+    ok &= expect("Opened Sketch.");
+    click(257 + 4 + 12, 345 + 4 + 2 * 21 + 10);        /* the filled box, the seventh tool */
+    click(257 + 4 + 9, 345 + 92 + 6);                  /* black, the first pattern */
+    vm_event(EV_MOUSE_MOVE, 360, 370, 0); frames(3);
+    vm_event(EV_MOUSE_DOWN, 0, 0, 0); frames(3);
+    vm_event(EV_MOUSE_MOVE, 400, 400, 0); frames(3);
+    vm_event(EV_MOUSE_MOVE, 430, 430, 0); frames(3);
+    vm_event(EV_MOUSE_UP, 0, 0, 0); frames(10);
+    if (!black_at(395, 400) || !black_at(420, 420)) { fprintf(stderr, "FAIL: no black box was painted\n"); write_ppm("build/paint.ppm"); ok = 0; }
+    key(134);                                          /* UNDO */
+    ok &= expect("Took back the last stroke in Sketch.");
+    click(icon_x(2), icon_y(5));
+    key(131);                                          /* COPY the Sketch */
+    click(icon_x(1), icon_y(2));                       /* to Notes */
+    ok &= expect("A copy of Sketch is at the end of Notes.");
+    frames(10);
+    if (ok) printf("ok: a painting: a tool and a pattern chosen, a box painted, UNDO, and a copy into a document\n");
     return ok && write_ppm(path);
 }
 

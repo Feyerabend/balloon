@@ -259,6 +259,13 @@ file of their own. COPY a document to a record file, and it is filled
 in from each record, its fields named as the file's: a folder of them
 comes by the file, and goes to the printer.
 
+**Paintings** are pictures of pixels: open the **Sketch**. Choose a tool
+at the left (pencil, brush, spray, eraser, line, box, filled box, oval,
+filled oval, fill, text) and a pattern below them, and paint with the
+left button. UNDO takes back the last stroke; Clear clears it. COPY a
+painting to a document, and a copy of it is at the end, in a frame; to
+the printer, and it prints.
+
 **Frames** are pictures in the text: **new frame** on a document's
 yellow menu makes one where the caret is. Click it to select it, click
 it again to draw in it with the red button; PROPS gives its tool (pen,

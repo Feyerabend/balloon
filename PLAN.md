@@ -673,5 +673,26 @@ the inspector, and a Star document can be opened in a Smalltalk browser.
   eval.txt reads values, sorts, selects, finds a condition's error, and
   merges the Quote with a record; the Star test opens Customers, COPYs
   the Quote to it, and MOVEs the folder of quotes to the printer.
+- **S4a — paintings.** (`st/star/Paint.st`) A **StarPainting** is a
+  Form as wide as a page's text, 288 by 200, so that it goes into a
+  document as a frame, and to the printer, as it is. Its window: the
+  tools at the left, three to a row, and eight patterns below them
+  (black, three grays, white, stripes, bars, slant); the red button
+  paints with the tool in the pattern: the pencil (black, or white where
+  it begins on black), the brush, the spray, the eraser, the line, the
+  box and the filled box, the oval and the filled oval (an ellipse by
+  rows and columns, its half-widths by an integer square root: a Float's
+  is exact in Balloon, and was a thousand times slower), the fill (a
+  span at a time, from a copy of the picture and a mask of what is
+  done), and text (click, then type; Backspace and Return). Lines,
+  boxes and ovals show their outline reversed while dragged. UNDO takes
+  back the last stroke; DELETE or Clear clears it; PROPS chooses the
+  tool and the pattern too. COPY or MOVE a painting to a **document**,
+  and a copy of it is a frame in a paragraph of its own at the end (the
+  painting goes back where it was); to the **printer**, and it prints
+  on a page. The desktop has a **Sketch**. Our own tools, icons and
+  patterns. **Tests:** the Star test opens the Sketch, chooses the
+  filled box and black, paints, checks the pixels, UNDOes, and copies it
+  into Notes.
 - **Later.** The Star's graphics editor, or something of the period
   that is not from PARC at all, as a further layer.

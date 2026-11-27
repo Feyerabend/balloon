@@ -232,7 +232,10 @@ printString
 
 !StarFrame class methodsFor: 'instance creation'!
 new
-	^super new setSize: 'Medium'! !
+	^super new setSize: 'Medium'!
+on: aForm
+	"A frame of a picture of its own size (a painting's)."
+	^super new setForm: aForm! !
 
 !StarFrame methodsFor: 'accessing'!
 form
@@ -304,6 +307,9 @@ duplicate
 	^f! !
 
 !StarFrame methodsFor: 'private'!
+setForm: aForm
+	form := aForm.
+	size := 'Large'!
 setSize: aString
 	"A new size: the picture as it was, from its top left, cut or with
 	white beside it."
