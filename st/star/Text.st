@@ -360,16 +360,25 @@ valueDescription
 namesIn: cells
 	"The names of fields that the formula uses: the words in it that are
 	names in cells."
-	| names word |
+	"Not in a string, a comment, a symbol (#price) or a character ($p)."
+	| names word in skip c |
 	names := OrderedCollection new.
 	word := WriteStream on: (String new: 16).
-	(self formula , ' ') do: [:c |
-		(c isLetter or: [c isDigit and: [word size > 0]])
-			ifTrue: [word nextPut: c]
+	in := nil.
+	skip := false.
+	(self formula , ' ') do: [:ch |
+		c := ch.
+		in notNil
+			ifTrue: [c = in ifTrue: [in := nil]]
 			ifFalse: [
-				(word size > 0 and: [(cells includesKey: word contents) and: [(names includes: word contents) not]])
-					ifTrue: [names add: word contents].
-				word := WriteStream on: (String new: 16)]].
+				(c isLetter or: [c isDigit and: [word size > 0]])
+					ifTrue: [word nextPut: c]
+					ifFalse: [
+						(word size > 0 and: [skip not and: [(cells includesKey: word contents) and: [(names includes: word contents) not]]])
+							ifTrue: [names add: word contents].
+						word := WriteStream on: (String new: 16).
+						skip := c = $#.
+						(c = $' or: [c = $"]) ifTrue: [in := c]]]].
 	^names asArray!
 evaluateWith: args names: names
 	"The formula's value, the names in it bound to args: compiled once,

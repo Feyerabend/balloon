@@ -635,9 +635,32 @@ the inspector, and a Star document can be opened in a Smalltalk browser.
   its view now is. **Tests:** the screen test frames the System
   Workspace, larger and back, with its bar showing, and compares the
   screen with one drawn afresh.
-- **S3b — record files.** A Star record file: records of named fields,
-  shown as a table and as a form; sorted and selected into new files;
-  and a document's fields filled from each record, a document a record,
-  to the printer.
+- **S3b — record files.** (`st/star/Records.st`) A **StarRecordFile**:
+  the names of its fields, and records, each an Array of Strings, a
+  value as it was typed; where a number is wanted, one that reads as a
+  number is that number, exactly. OPEN gives a **table** (the field
+  names in bold over a line, a row a record, numbers to the right, the
+  chosen row reversed, scrolled with the wheel); click a row to choose
+  it, again (or OPEN, PROPS) for the **record's sheet**, a row a field.
+  With none chosen, PROPS is the **file's sheet**: Name, Fields (names
+  separated by commas; the records keep their values by place), Sort
+  (a choice of the fields), Select (a condition in Smalltalk, the field
+  names the record's values: `lamps * price > 15000`, compiled as a
+  field's formula is, its errors kept), and how many it shows; one
+  thing for UNDO, records and all. **New** makes a record and opens its
+  sheet; DELETE deletes the chosen one (UNDO, AGAIN); **Select** makes
+  the records shown a record file of their own. **Merge**: COPY or MOVE
+  a document to a record file, and it is filled in from each record
+  shown, its fields named as the file's taking the record's values as
+  literals, its formulas working out the rest; the documents, named by
+  the first field, come in a folder by the file (the document goes back
+  where it was, as at the printer: `keepsWhatItReceives`). The
+  **printer** takes a folder, and prints each document in it. The
+  desktop has **Customers** (customer, city, lamps, price), and the
+  Quote has customer and city fields. Names in formulas are now found
+  outside strings, comments, symbols and characters. **Tests:**
+  eval.txt reads values, sorts, selects, finds a condition's error, and
+  merges the Quote with a record; the Star test opens Customers, COPYs
+  the Quote to it, and MOVEs the folder of quotes to the printer.
 - **Later.** The Star's graphics editor, or something of the period
   that is not from PARC at all, as a further layer.

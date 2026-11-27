@@ -246,6 +246,15 @@ names of the other fields are their values: `lamps * price`, `net / 4`.
 Change one, and the fields that use it follow. Click a field to select
 it, again for its sheet. Open the **Quote** on the desktop to try it.
 
+**Record files** keep records of named fields: open **Customers** for
+its table. Click a record to choose it, again for its sheet; **New**
+makes one. With none chosen, PROPS gives the file's sheet: its fields,
+how it is sorted, and which records it shows (a condition in Smalltalk,
+such as `lamps * price > 15000`); **Select** makes the records shown a
+file of their own. COPY a document to a record file, and it is filled
+in from each record, its fields named as the file's: a folder of them
+comes by the file, and goes to the printer.
+
 **Frames** are pictures in the text: **new frame** on a document's
 yellow menu makes one where the caret is. Click it to select it, click
 it again to draw in it with the red button; PROPS gives its tool (pen,

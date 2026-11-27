@@ -829,9 +829,9 @@ static int write_star(const char *path)
     click(icon_x(2), icon_y(4));
     key(128);
     ok &= expect("Opened Quote.");
-    click(495, 424);                                   /* the price, in the third window */
+    click(495, 437);                                   /* the price, in the third window */
     ok &= expect("The field price = 1250");
-    click(495, 424);                                   /* again: its sheet, a third window; the Quote is the second */
+    click(495, 437);                                   /* again: its sheet, a third window; the Quote is the second */
     ok &= expect("The properties of the field price");
     click(450, 380);                                   /* the Formula box */
     for (int i = 0; i < 4; i++) key(8);
@@ -841,6 +841,25 @@ static int write_star(const char *path)
     frames(10);
     if (ok) printf("ok: the Quote: a field selected, its sheet, its formula changed, and the rest worked out again\n");
     if (ok) printf("ok: the printer: COPY to it prints in the background, the tray, a page opened and exported as an image (%d bytes with ink)\n", ink);
+
+    /* S3b: the Customers record file, opened; the Quote filled in from it,
+     * a quote for each customer in a folder by it; the folder printed. */
+    click(icon_x(1), icon_y(5));
+    key(128);
+    ok &= expect("Opened Customers.");
+    click(icon_x(2), icon_y(4));                       /* the Quote */
+    key(131);                                          /* COPY */
+    click(icon_x(1), icon_y(5));                       /* to Customers */
+    ok &= expect("Filled in Quote from 4 records of Customers: the folder Quote for Customers is on the desktop.");
+    click(icon_x(1) + 24, icon_y(5) + 24);             /* the folder, by Customers */
+    ok &= expect("Quote for Customers, a folder, is selected.");
+    key(130);                                          /* MOVE */
+    click(icon_x(2), icon_y(3));                       /* to the Printer */
+    ok &= expect("The documents of Quote for Customers are sent to Printer.");
+    frames(700);
+    ok &= expect("Printer: Quote, Ek is printed, 1 page");
+    frames(10);
+    if (ok) printf("ok: a record file: opened, the Quote filled in from its records, a folder of quotes printed\n");
     return ok && write_ppm(path);
 }
 

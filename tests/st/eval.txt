@@ -442,9 +442,23 @@ Float pi ==> 3.141592653589793
 ([1 / 0] ifError: [:m | 1]) + ([2] ifError: [:m | 0]) ==> 3
 [[1 / 0] ifError: [:m | 10]] ifError: [:m | 20] ==> 10
 # Star fields: formulas, in order of need, exact; errors stay in the field
-((StarDesktop quote richText recalculate; fields) collect: [:f | f valueString]) asArray ==> (' 12' ' 1250.00' ' 5' ' 14250.00' '  3562.50' ' 17812.50' )
+((StarDesktop quote richText recalculate; fields) collect: [:f | f valueString]) asArray ==> ('a customer' 'a city' ' 12' ' 1250.00' ' 5' ' 14250.00' '  3562.50' ' 17812.50' )
 ((StarText withFrame: (StarField named: 'a' formula: 'a + 1' format: '')) recalculate; fields) first valueDescription ==> 'a needs itself'
 ((StarText withFrame: (StarField named: 'a' formula: '1 / 0' format: '')) recalculate; fields) first valueDescription ==> 'division by zero'
 ((StarText withFrame: (StarField named: 'a' formula: '1 / 3' format: '#.###')) recalculate; fields) first valueString ==> '0.333'
 ((StarText withFrame: (StarField named: 'a' formula: '123456' format: '###')) recalculate; fields) first valueString ==> '***'
 (((StarText withFrame: (StarField named: 'a' formula: '1 +' format: '')) recalculate; fields) first valueDescription copyFrom: 1 to: 12) ==> 'the formula:'
+# Star record files: values, sort, select, merge
+StarRecordFile valueOf: '12' ==> 12
+StarRecordFile valueOf: '-1.25' ==> (-5/4)
+StarRecordFile valueOf: 'Lund' ==> 'Lund'
+StarRecordFile valueOf: '1.' ==> '1.'
+StarRecordFile literal: '0.25' ==> '(1 / 4)'
+(StarDesktop customers sort: 'lamps'; shown) collect: [:r | r at: 1] ==> ('Berg' 'Ek' 'Lindqvist' 'Holm' )
+(StarDesktop customers sort: 'customer'; shown) collect: [:r | r at: 1] ==> ('Berg' 'Ek' 'Holm' 'Lindqvist' )
+(StarDesktop customers condition: 'city = ''Lund'''; shown) size ==> 2
+(StarDesktop customers condition: 'lamps * price > 15000'; shown) collect: [:r | r at: 1] ==> ('Holm' )
+((StarDesktop customers condition: 'lamps >'; conditionError) copyFrom: 1 to: 12) ==> 'the formula:'
+(StarDesktop customers merge: StarDesktop quote with: #('Holm' 'Kiruna' '30' '1100')) name ==> 'Quote, Holm'
+(((StarDesktop customers merge: StarDesktop quote with: #('Holm' 'Kiruna' '30' '1100')) richText recalculate; fields) collect: [:x | x valueString]) asArray ==> ('Holm' 'Kiruna' ' 30' ' 1100.00' ' 5' ' 31350.00' '  7837.50' ' 39187.50' )
+((StarText withFrame: (StarField named: 'a' formula: '''a b'' , #a printString' format: '')) recalculate; fields) first valueString ==> 'a b#a'

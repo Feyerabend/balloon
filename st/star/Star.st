@@ -216,6 +216,16 @@ drawOutBasket: pen
 	pen defaultNib: 2.
 	pen place: 23 @ 16; goto: 23 @ 2.
 	pen place: 17 @ 8; goto: 23 @ 2; goto: 29 @ 8!
+drawRecordFile: pen
+	"A box of index cards, the front one with lines for its fields."
+	pen defaultNib: 1.
+	pen place: 10 @ 8; goto: 34 @ 8; goto: 34 @ 12.
+	pen place: 7 @ 12; goto: 37 @ 12; goto: 37 @ 16.
+	pen defaultNib: 2.
+	pen place: 4 @ 16; goto: 40 @ 16; goto: 40 @ 40; goto: 4 @ 40; goto: 4 @ 16.
+	pen defaultNib: 1.
+	#(22 27 32) do: [:y | pen place: 8 @ y; goto: 18 @ y. pen place: 21 @ y; goto: 36 @ y].
+	pen place: 8 @ 44; goto: 36 @ 44!
 drawCalculator: pen
 	"A calculator: its display, and twelve keys."
 	pen defaultNib: 2.
@@ -254,6 +264,10 @@ printString
 	^'a ' , self kindName , ' ' , name printString! !
 
 !StarObject methodsFor: 'testing'!
+keepsWhatItReceives
+	"Whether a thing moved here stays here: not at the printer, which
+	prints it, or a record file, which fills it in."
+	^true!
 canHold: aStarObject
 	"Whether MOVE or COPY can put aStarObject into the receiver."
 	^false!
@@ -539,7 +553,10 @@ properties
 
 !StarPrinter methodsFor: 'testing'!
 canHold: aStarObject
-	^aStarObject isKindOf: StarDocument!
+	"A document, or a folder: its documents."
+	^(aStarObject isKindOf: StarDocument) or: [aStarObject isKindOf: StarFolder]!
+keepsWhatItReceives
+	^false!
 isDeletable
 	^false! !
 
@@ -547,7 +564,14 @@ isDeletable
 receive: aStarObject on: aDesktop
 	"Printing: a copy of the document as it is now waits its turn, and
 	the document goes back where it was, as on the Star. The pages come
-	out into the tray, one by one, in a process of their own."
+	out into the tray, one by one, in a process of their own. A folder:
+	each document in it."
+	(aStarObject isKindOf: StarFolder) ifTrue: [
+		aStarObject items do: [:d |
+			(d isKindOf: StarDocument) ifTrue: [self queue addLast: (Array with: d name with: d richText copy)]].
+		self changed: #list.
+		self startPrinting.
+		^'The documents of ' , aStarObject name , ' are sent to ' , name , '.'].
 	self queue addLast: (Array with: aStarObject name with: aStarObject richText copy).
 	self changed: #list.
 	self startPrinting.
@@ -1500,6 +1524,7 @@ standard
 	d add: (StarPrinter named: 'Printer') column: 2 row: 3.
 	d add: (StarCalculator named: 'Calculator') column: 1 row: 4.
 	d add: self quote column: 2 row: 4.
+	d add: self customers column: 1 row: 5.
 	^d!
 welcomeText
 	"The Welcome document's text, with @ where its frame goes."
@@ -1524,6 +1549,9 @@ welcomeText
 		('Windows' 5 0)
 		('Windows open on the right, one above another, as the Star''s did: they do not overlap. Their commands are in the header. The window you last used has its header black: the keys on the left, and what you type, go to it, until you click the desktop. A thing whose window is open is shown gray.' 0 3)
 		('In a folder, choose a line, then OPEN, PROPS, DELETE, or MOVE or COPY it out onto the desktop. With a MOVE or COPY waiting, a click in a folder''s window puts the thing in it.' 0 3)
+		('' 0 0)
+		('Record files' 5 0)
+		('Customers is a record file: open it for its table; choose a record, and again for its sheet. Its sheet sorts it, and selects records by a condition in Smalltalk (lamps > 10). COPY the Quote to it, and there is a quote for each customer, in a folder; the folder goes to the printer.' 0 3)
 		('' 0 0)
 		('Fields' 5 0)
 		('A field in the text shows the value of its formula, a Smalltalk expression in which the names of the other fields are their values, as in VERK on the ABC 802: open the Quote, and change its price.' 0 3)
@@ -1550,18 +1578,27 @@ welcome
 	i := t string indexOf: $@.
 	t replaceFrom: i to: i with: (StarText withFrame: self welcomeFrame).
 	^d!
+customers
+	"A record file of customers, to fill the Quote in from: COPY the Quote
+	to it."
+	| f |
+	f := StarRecordFile named: 'Customers' fields: #('customer' 'city' 'lamps' 'price').
+	#(('Lindqvist' 'Lund' '12' '1250') ('Berg' 'Uppsala' '4' '980') ('Holm' 'Kiruna' '30' '1100') ('Ek' 'Lund' '8' '1250'))
+		do: [:r | f add: r copy].
+	^f!
 quote
 	"A quote that works itself out, as VERK's OFFERT.VRK on the ABC 802:
 	change the price, the number or the discount, and the rest follows."
 	| d t fields i |
 	d := (StarDocument named: 'Quote') richText: (StarText fromParagraphs: #(
 		('Quote' 5 0)
+		('To @ in @.' 0 0)
 		('' 0 0)
 		('For @ desk lamps at @ each, with a discount of @ per cent, the net is @, the VAT at 25 per cent @, and the total @.' 0 3)
 		('' 0 0)
 		('Each number is a field: click it twice for its sheet, where its formula is, in Smalltalk. The net multiplies lamps, price and (100 - discount) / 100; the VAT is net / 4, the total net + vat; and the numbers are exact. Change the price, and the rest follows. A new field is on the yellow menu of a document.' 2 3)));
 		yourself.
-	fields := #(('lamps' '12' '###') ('price' '1250' '#####.##') ('discount' '5' '##')
+	fields := #(('customer' '''a customer''' '') ('city' '''a city''' '') ('lamps' '12' '###') ('price' '1250' '#####.##') ('discount' '5' '##')
 		('net' 'lamps * price * (100 - discount) / 100' '######.##') ('vat' 'net / 4' '######.##')
 		('total' 'net + vat' '######.##'))
 			collect: [:f | StarField named: (f at: 1) formula: (f at: 2) format: (f at: 3)].
@@ -1809,7 +1846,7 @@ do: aSymbol to: aStarObject at: aPoint
 	lastCommand := Array with: aSymbol with: aStarObject with: aPoint.
 	thing := aSymbol == #move ifTrue: [icon object] ifFalse: [icon object duplicate].
 	said := aStarObject receive: thing on: self.
-	(aStarObject isKindOf: StarPrinter) ifTrue: [
+	aStarObject keepsWhatItReceives ifFalse: [
 		undo := nil.
 		^self say: said].
 	aSymbol == #move ifTrue: [
