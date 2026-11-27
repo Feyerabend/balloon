@@ -716,6 +716,17 @@ static void click(int x, int y)
     frames(3);
 }
 
+/* With STAR_PICTURES set, pictures of the Star for the documentation,
+ * at points along the way: build/pictures/NAME.ppm. */
+static void picture(const char *name)
+{
+    char path[256];
+    if (!getenv("STAR_PICTURES")) return;
+    frames(10);
+    snprintf(path, sizeof path, "build/pictures/%s.ppm", name);
+    write_ppm(path);
+}
+
 static int icon_x(int column) { return 96 + (column - 1) * 88 + 36; }
 static int icon_y(int row) { return 34 + (row - 1) * 76 + 24; }
 
@@ -724,6 +735,7 @@ static int write_star(const char *path)
     vm_set_edition(1);
     if (!vm_init(640, 480)) { fprintf(stderr, "FAIL: vm_init\n"); return 0; }
     int ok = expect("the Star desktop is open");
+    picture("star-desktop");
     click(icon_x(1), icon_y(2));                       /* Notes */
     ok &= expect("Notes, a document, is selected.");
     key(132);                                          /* DELETE (F5) */
@@ -813,6 +825,7 @@ static int write_star(const char *path)
     key(128);
     ok &= expect("Opened Welcome.");
     frames(10);
+    picture("star-documents");
     if (ok) printf("ok: Star windows: a folder's DELETE and UNDO, typing and UNDO in a document, a property sheet, a choice in it, and UNDO, AGAIN in the text, a frame drawn in\n");
 
     /* S2b: the printer. Welcome is printed, a page a second, in the
@@ -868,6 +881,7 @@ static int write_star(const char *path)
     key(13);                                           /* Done */
     ok &= expect("Changed the properties of the field price.");
     frames(10);
+    picture("star-quote");
     if (ok) printf("ok: the Quote: a field selected, its sheet, its formula changed, and the rest worked out again\n");
     if (ok) printf("ok: the printer: COPY to it prints in the background, the tray, a page opened and exported as an image (%d bytes with ink)\n", ink);
 
@@ -888,6 +902,7 @@ static int write_star(const char *path)
     frames(700);
     ok &= expect("Printer: Quote, Ek is printed, 1 page");
     frames(10);
+    picture("star-records");
     if (ok) printf("ok: a record file: opened, the Quote filled in from its records, a folder of quotes printed\n");
 
     /* S4a: the Sketch, a painting: a filled box painted in black, taken
@@ -913,6 +928,7 @@ static int write_star(const char *path)
     click(icon_x(1), icon_y(2));                       /* to Notes */
     ok &= expect("A copy of Sketch is at the end of Notes.");
     frames(10);
+    picture("star-paint");
     if (ok) printf("ok: a painting: a tool and a pattern chosen, a box painted, UNDO, and a copy into a document\n");
 
     /* S4b: the History stack: a button pressed goes to its card */
@@ -935,6 +951,7 @@ static int write_star(const char *path)
     click(578, 181);                                   /* Edit, in the History's header, now the second window */
     ok &= expect("Editing History");
     frames(10);
+    picture("star-cards");
     if (ok) printf("ok: a card stack: > to the next card, a button pressed, the map, a card chosen in it, Edit\n");
     return ok && write_ppm(path);
 }

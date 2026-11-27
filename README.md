@@ -22,31 +22,44 @@ images, fonts or artwork.
 
 ## Status
 
-M6: the `smalltalk` edition, kept between visits. A first image, built
-from `st/` by a bootstrap compiler in Python, holds a compiler written in
-Smalltalk; at boot it compiles all of the image's methods again, itself
-included, and checks that every one is the same as the bootstrap
-compiler's. Then it opens Smalltalk-80's environment on a Display it
-makes: windows, Model-View-Controller as in Smalltalk-80, the red, yellow
-and blue buttons, a Transcript and a Workspace, and the tools: the System
-Browser (classes can be defined in it), the Inspector, and the Debugger,
-which opens on the methods that were running when an error happened,
-shows where each one stands, and proceeds, steps, sends, restarts or
-abandons. Processes as in the Blue Book run in the background while the
-windows wait for the next frame; an error in one stops it and opens a
-debugger on it. `Smalltalk snapshot` saves it all, and it is resumed at
-the next visit. Below: the Blue Book's bytecode interpreter, BitBlt, LargeIntegers,
-and the object memory with the book's object table. Begun: the Star desktop, with its keys, windows that do not overlap, property sheets, and documents shown as their pages, in bold, italic and large, their paragraphs aligned, with pictures drawn in frames and fields worked out from formulas in the text, record files to fill them in from, paintings, card stacks linked by buttons, and a printer that prints them a page a second, onto your own printer if you like.
+Two editions of one machine, in one file each, kept between visits.
 
-![A notifier, after 3 foo: proceed, debug or abandon](docs/notifier.png)
+**Smalltalk-80** (`balloon.html`). The Blue Book's virtual machine (its
+bytecode interpreter, object memory with the book's object table,
+BitBlt, processes) runs an image built from `st/` by a bootstrap
+compiler in Python; the image holds a compiler written in Smalltalk,
+which at boot compiles every method again, itself included, and checks
+that each is the same as the bootstrap compiler's. Then
+Smalltalk-80's environment opens: windows, Model-View-Controller, the
+red, yellow and blue buttons, the Transcript and workspaces, the System
+Browser, the Inspector, the Debugger (proceed, step, send, restart,
+abandon), a file list and a clock. Integers without limit, exact
+Fractions, Floats. Processes run in the background while the windows
+wait for the next frame.
+
+![The System Browser: categories, classes, protocols, methods, and the source of the one chosen](docs/browser.png)
 
 ![The Debugger, after 3 foo: the frames, the source of the one chosen with the message it is in selected, its variables](docs/debugger.png)
 
-![A step: the debugger has stopped at the next message, System yield, in controlLoop](docs/step.png)
+**The Star** (`star.html`). The same machine, with the Star's desktop as
+a layer of Smalltalk: icons of documents, folders, baskets and a printer,
+the Star's keys (OPEN, PROPS, MOVE, COPY, DELETE, AGAIN, UNDO, STOP),
+windows that do not overlap and property sheets. Documents are shown as
+their pages and edited where they lie, in bold, italic, underlined and
+large, their paragraphs aligned; with pictures in frames, and fields
+worked out from formulas in Smalltalk (after VERK, the ABC 802's work
+processor). Record files fill documents in, a document a record; a
+printer prints them in the background, a page a second, and onto your
+own printer if you like. Paintings with a palette of tools, card stacks
+linked by buttons, and a calculator that counts exactly.
 
-![An error in a background process: it has stopped, and the debugger shows its stack, down to where it was forked](docs/process.png)
+![The Star desktop: icons, the keys on the left, and documents shown as their pages](docs/star.png)
 
-![The System Browser: categories, classes, protocols, methods, and the source of the one chosen](docs/browser.png)
+![A quote whose fields work themselves out, and the calculator](docs/star-quote.png)
+
+![The quote, filled in from a record file of customers, a quote each, in a folder](docs/star-records.png)
+
+![A painting, a card stack being edited, and the map of its cards and links](docs/star-cards.png)
 
 ## Getting started
 

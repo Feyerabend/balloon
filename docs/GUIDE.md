@@ -21,6 +21,8 @@ the size of the machine's screen between them. Cmd (or Ctrl) with `+`
 and `-` makes the pixels larger or smaller too, a device pixel at a
 time; Cmd `0` goes back to 2×. The size is remembered.
 
+![Smalltalk-80 at the start: the Transcript, the System Workspace and the clock](desktop.png)
+
 ## The mouse
 
 Smalltalk-80's mouse had three buttons, named by colour:
@@ -168,6 +170,10 @@ message this method sends), **send** (into the next method), **restart**
 (begin this method again), inspect receiver, inspect field. Edit a
 method's text in it and accept, then restart, to try a fix.
 
+![A notifier, after 3 foo: proceed, debug or abandon](notifier.png)
+
+![A step: the debugger has stopped at the next message](step.png)
+
 ## Processes
 
 ```smalltalk
@@ -178,6 +184,8 @@ runs in the background while the windows go on. Processes are the Blue
 Book's: `fork`, `forkAt:`, Semaphores, `Processor yield`, `Delay`,
 `SharedQueue`. An error in a background process stops it, and opens a
 notifier on it.
+
+![An error in a background process: the debugger shows its stack, down to where it was forked](process.png)
 
 ## Keeping what you did
 
@@ -212,6 +220,8 @@ Disk fileIn: 'Counter.st'
 ```
 
 ## The Star desktop
+
+![The Star desktop](star.png)
 
 `star.html` (or `balloon.html?star`) starts the same machine as the
 Star desktop: documents, folders, the baskets and a printer as
