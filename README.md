@@ -61,6 +61,11 @@ Star desktop, with its examples in `docs/tutorial/` to file in.
 
 ## Try it
 
+In the browser, once published from `main` on GitHub Pages
+(`.github/workflows/pages.yml`): https://feyerabend.github.io/balloon/
+for Smalltalk-80, and https://feyerabend.github.io/balloon/star.html for
+the Star desktop. Or build it:
+
 ```
 make            # build the browser version into build/web/
 make test       # native checks; writes build/shot.png and build/star.png
