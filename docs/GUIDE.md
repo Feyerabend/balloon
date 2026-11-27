@@ -225,7 +225,17 @@ and DELETE work on the text. In a folder, choose a line, then OPEN,
 PROPS, DELETE, or MOVE or COPY it out onto the desktop. **PROPS** opens
 a property sheet: type in its box, click a choice (a document's font,
 a folder's order, the printer's paper), then **Done** (or Return),
-**Apply**, or **Cancel** (or Escape); UNDO takes it back. The yellow or blue button on the
+**Apply**, or **Cancel** (or Escape); UNDO takes it back.
+
+**Documents** show as their pages, as they would print, and are edited
+where they lie: click to put the caret, drag to select, double-click a
+word; type, and Return begins a paragraph. Select some text and press
+**PROPS** for its looks: bold, italic, underlined, large, and how its
+paragraphs are aligned (left, centred, right, justified). With nothing
+selected, the looks are for what you type next. **AGAIN** makes the last
+change again where the selection is now (the same typing, the same
+looks); **UNDO** takes back the last change. The document's name and
+size are PROPS on its icon. The yellow or blue button on the
 desktop gives the Smalltalk-80 menu, so the browser and the rest are
 there too; the desktop is made of Smalltalk objects (category Star).
 Each edition keeps its own saved image; the files are shared.
@@ -233,8 +243,9 @@ Each edition keeps its own saved image; the files are shared.
 ## How it differs from Smalltalk-80
 
 - One font: the characters of the Luxor ABC80 (teletext's, 5 by 7),
-  made proportional, with a bold face; Smalltalk-80 had Xerox's fonts, in
-  several sizes and faces.
+  made proportional, with bold, italic and double-size faces made from
+  it; Smalltalk-80 and the Star had Xerox's fonts, in several sizes and
+  faces.
 - Files are one flat directory, read and written whole. There are no
   sources and changes files: the sources are in the image.
 - New windows open where Balloon places them; Smalltalk-80 had you draw

@@ -47,7 +47,7 @@ BitBlt subclass: #Pen
 
 Object subclass: #StrikeFont
 	instanceVariableNames: 'glyphs xTable height ascent first'
-	classVariableNames: 'Default Bold'
+	classVariableNames: 'Default Bold Faces'
 	poolDictionaries: ''
 	category: 'Graphics-Text'!
 
@@ -486,7 +486,20 @@ bold
 	"The default font, made bold as Smalltalk-80 made its bold faces: each
 	glyph over itself one pixel to the right, a column wider."
 	Bold == nil ifTrue: [Bold := self default emboldened].
-	^Bold! !
+	^Bold!
+emphasis: code
+	"The default font in a face: code is the sum of 1 for bold, 2 for
+	italic and 4 for large (twice the size); made from the default the
+	first time each is wanted, as Smalltalk-80 derived its faces."
+	| f |
+	Faces == nil ifTrue: [Faces := Array new: 8].
+	(Faces at: code + 1) == nil ifFalse: [^Faces at: code + 1].
+	f := self default.
+	(code bitAnd: 1) = 0 ifFalse: [f := self bold].
+	(code bitAnd: 2) = 0 ifFalse: [f := f italicized].
+	(code bitAnd: 4) = 0 ifFalse: [f := f magnified].
+	Faces at: code + 1 put: f.
+	^f! !
 
 !StrikeFont methodsFor: 'accessing'!
 height
@@ -553,7 +566,36 @@ emboldened
 		w := (xTable at: i + 1) - (xTable at: i).
 		strip copy: (x @ 0 extent: w @ height) from: (xTable at: i) @ 0 in: glyphs rule: Form paint.
 		strip copy: (x + 1 @ 0 extent: w @ height) from: (xTable at: i) @ 0 in: glyphs rule: Form paint].
-	^StrikeFont new setGlyphs: strip xTable: xs height: height ascent: ascent first: first! !
+	^StrikeFont new setGlyphs: strip xTable: xs height: height ascent: ascent first: first!
+italicized
+	"A copy whose glyphs lean: each row moved right by a pixel for every
+	four it is above the bottom, so two columns wider."
+	| xs strip x w |
+	xs := Array new: xTable size.
+	xs at: 1 put: 0.
+	1 to: xTable size - 1 do: [:i |
+		xs at: i + 1 put: (xs at: i) + (xTable at: i + 1) - (xTable at: i) + 2].
+	strip := Form width: (xs at: xs size) height: height.
+	1 to: xTable size - 1 do: [:i |
+		x := xs at: i.
+		w := (xTable at: i + 1) - (xTable at: i).
+		0 to: height - 1 do: [:row |
+			strip copy: ((x + (height - 1 - row // 4)) @ row extent: w @ 1)
+				from: (xTable at: i) @ row in: glyphs rule: Form paint]].
+	^StrikeFont new setGlyphs: strip xTable: xs height: height ascent: ascent first: first!
+magnified
+	"A copy twice the size: each pixel two by two."
+	| wide strip w |
+	w := glyphs width.
+	wide := Form width: w * 2 height: height.
+	0 to: w - 1 do: [:c |
+		wide copy: ((c * 2) @ 0 extent: 1 @ height) from: c @ 0 in: glyphs rule: Form paint.
+		wide copy: ((c * 2 + 1) @ 0 extent: 1 @ height) from: c @ 0 in: glyphs rule: Form paint].
+	strip := Form width: w * 2 height: height * 2.
+	0 to: height - 1 do: [:r |
+		strip copy: (0 @ (r * 2) extent: (w * 2) @ 1) from: 0 @ r in: wide rule: Form paint.
+		strip copy: (0 @ (r * 2 + 1) extent: (w * 2) @ 1) from: 0 @ r in: wide rule: Form paint].
+	^StrikeFont new setGlyphs: strip xTable: (xTable collect: [:x | x * 2]) height: height * 2 ascent: ascent * 2 first: first! !
 
 !StrikeFont methodsFor: 'private'!
 setGlyphs: aForm xTable: xs height: h ascent: a first: firstCode

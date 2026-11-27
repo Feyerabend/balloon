@@ -30,7 +30,7 @@ Object subclass: #StarObject
 	category: 'Star-Objects'!
 
 StarObject subclass: #StarDocument
-	instanceVariableNames: 'text font'
+	instanceVariableNames: 'text'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'Star-Objects'!
@@ -53,6 +53,12 @@ StarObject subclass: #StarPrinter
 	poolDictionaries: ''
 	category: 'Star-Objects'!
 
+Object subclass: #StarTextLooks
+	instanceVariableNames: 'editor document'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Star-Objects'!
+
 Object subclass: #StarPropertySheet
 	instanceVariableNames: 'object values field'
 	classVariableNames: ''
@@ -66,18 +72,6 @@ StandardSystemView subclass: #StarWindow
 	category: 'Star-Windows'!
 
 StandardSystemController subclass: #StarWindowController
-	instanceVariableNames: ''
-	classVariableNames: ''
-	poolDictionaries: ''
-	category: 'Star-Windows'!
-
-TextView subclass: #StarTextView
-	instanceVariableNames: ''
-	classVariableNames: ''
-	poolDictionaries: ''
-	category: 'Star-Windows'!
-
-TextController subclass: #StarTextController
 	instanceVariableNames: ''
 	classVariableNames: ''
 	poolDictionaries: ''
@@ -219,6 +213,13 @@ propertyAt: aSymbol
 propertyAt: aSymbol put: aValue
 	^self perform: (aSymbol asString , ':') asSymbol with: aValue! !
 
+!StarObject methodsFor: 'property sheets'!
+sheetKey
+	"What a property sheet is of: one sheet for each."
+	^self!
+sheetLabel
+	^name , ' properties'! !
+
 !StarObject methodsFor: 'windows'!
 open
 	"Open a window on the receiver, or give the focus to the one open."
@@ -261,18 +262,17 @@ setName: aString
 	name := aString! !
 
 !StarDocument methodsFor: 'accessing'!
-text
-	text == nil ifTrue: [text := ''].
+richText
+	"The text, with its looks: a StarText."
+	text == nil ifTrue: [text := StarText fromString: ''].
 	^text!
+richText: aStarText
+	text := aStarText!
+text
+	"The characters, as a String."
+	^self richText string!
 acceptText: aString
-	text := aString!
-font
-	"'Regular' or 'Bold': the face the text is shown in."
-	font == nil ifTrue: [^'Regular'].
-	^font!
-font: aString
-	font := aString.
-	self changed: #text!
+	text := StarText fromString: aString!
 sizeString
 	^self text size printString , ' characters'!
 iconKind
@@ -282,20 +282,28 @@ kindName
 
 !StarDocument methodsFor: 'properties'!
 properties
-	^#(('Name' #name #text) ('Kind' #kindName #info) ('Font' #font #choice ('Regular' 'Bold')) ('Size' #sizeString #info))! !
+	^#(('Name' #name #text) ('Kind' #kindName #info) ('Size' #sizeString #info))! !
 
 !StarDocument methodsFor: 'windows'!
 window
-	"The text, which is kept as it is typed: a Star document has no
-	accept."
+	"The document as pages, edited where it lies; it is kept as it is
+	typed: a Star document has no accept. Props gives the looks of the
+	text selected."
 	| v |
 	v := StarWindow on: self commands: #(('Again' #again) ('Undo' #undo) ('Props' #props) ('Close' #close)).
-	v addSubView: (StarTextView on: self aspect: #text change: #acceptText:).
+	v addSubView: (StarDocumentView new model: self; yourself).
 	^v! !
+
+!StarDocument methodsFor: 'commands in windows'!
+starPropsIn: aController
+	"PROPS in the document's window: the looks of the text selected.
+	The document's own properties are PROPS on its icon."
+	aController editor == nil ifTrue: [^super starPropsIn: aController].
+	StarPropertySheet openOn: (StarTextLooks on: aController editor document: self)! !
 
 !StarDocument methodsFor: 'operations'!
 duplicate
-	^(StarDocument named: name) acceptText: self text copy; font: self font; yourself! !
+	^(StarDocument named: name) richText: self richText copy; yourself! !
 
 !StarFolder methodsFor: 'accessing'!
 contents
@@ -471,11 +479,41 @@ receive: aStarObject on: aDesktop
 	printed := (printed == nil ifTrue: [0] ifFalse: [printed]) + 1.
 	^nil! !
 
+!StarTextLooks class methodsFor: 'instance creation'!
+on: aController document: aStarDocument
+	^self new setEditor: aController document: aStarDocument! !
+
+!StarTextLooks methodsFor: 'property sheets'!
+name
+	^'the text of ' , document name!
+sheetKey
+	"One sheet for the text of each window."
+	^editor!
+sheetLabel
+	^'Text of ' , document name!
+properties
+	^#(('Bold' #bold #choice ('Off' 'On')) ('Italic' #italic #choice ('Off' 'On')) ('Underline' #underline #choice ('Off' 'On')) ('Size' #size #choice ('Regular' 'Large')) ('Paragraph' #align #choice ('Left' 'Center' 'Right' 'Justify')))!
+propertyAt: aSymbol
+	^editor lookValue: aSymbol!
+changeAll: pairs
+	"The changes from the sheet, made at once to the text selected: UNDO
+	in the document takes them back, and AGAIN makes them again."
+	editor changeLooks: pairs!
+afterSheet
+	"Done or Cancel: the document's window has the focus again."
+	(ScheduledControllers controllers includes: editor view topView controller) ifTrue: [
+		ScheduledControllers starFocus: editor view topView controller]! !
+
+!StarTextLooks methodsFor: 'private'!
+setEditor: aController document: aStarDocument
+	editor := aController.
+	document := aStarDocument! !
+
 !StarPropertySheet class methodsFor: 'instance creation'!
 openOn: aStarObject
 	"The property sheet of aStarObject, in a window; or the one open."
 	| v |
-	v := ScheduledControllers tileWhere: [:m | (m isKindOf: StarPropertySheet) and: [m object == aStarObject]].
+	v := ScheduledControllers tileWhere: [:m | (m isKindOf: StarPropertySheet) and: [m object sheetKey == aStarObject sheetKey]].
 	v == nil ifFalse: [^ScheduledControllers focusTile: v].
 	^self new setObject: aStarObject; open! !
 
@@ -494,35 +532,48 @@ field
 field: aSymbol
 	field := aSymbol!
 windowLabel
-	^object name , ' properties'!
+	^object sheetLabel!
 desktop
 	^ScheduledControllers desktop! !
 
 !StarPropertySheet methodsFor: 'commands'!
 apply
 	"Give the thing the values on the sheet; UNDO puts the old ones back.
-	Answer whether it could."
-	| old |
-	(values at: #name) isEmpty ifTrue: [self desktop say: 'A name cannot be empty.'. ^false].
+	A thing that takes its changes all at once (the looks of text) undoes
+	them itself. Answer whether it could."
+	| old new |
+	((values includesKey: #name) and: [(values at: #name) isEmpty]) ifTrue: [
+		self desktop say: 'A name cannot be empty.'.
+		^false].
 	old := OrderedCollection new.
+	new := OrderedCollection new.
 	self rows do: [:r |
 		((r at: 3) ~~ #info and: [(object propertyAt: (r at: 2)) ~= (values at: (r at: 2))]) ifTrue: [
 			old add: (Array with: (r at: 2) with: (object propertyAt: (r at: 2))).
-			object propertyAt: (r at: 2) put: (values at: (r at: 2))]].
-	old isEmpty ifTrue: [self desktop say: 'Nothing was changed.'. ^true].
-	self desktop setUndo: [
-		old do: [:p | object propertyAt: (p at: 1) put: (p at: 2)].
-		self reload].
+			new add: (Array with: (r at: 2) with: (values at: (r at: 2)))]].
+	new isEmpty ifTrue: [self desktop say: 'Nothing was changed.'. ^true].
+	(object respondsTo: #changeAll:)
+		ifTrue: [object changeAll: new asArray]
+		ifFalse: [
+			new do: [:p | object propertyAt: (p at: 1) put: (p at: 2)].
+			self desktop setUndo: [
+				old do: [:p | object propertyAt: (p at: 1) put: (p at: 2)].
+				self reload]].
 	self reload.
 	self desktop say: 'Changed the properties of ' , object name , '.'.
 	^true!
 apply: aController
 	self apply!
 done: aController
-	self apply ifTrue: [aController close]!
+	self apply ifFalse: [^self].
+	aController close.
+	self afterClose!
 cancel: aController
 	aController close.
-	self desktop say: 'Cancelled: ' , object name , ' is as it was.'! !
+	self afterClose.
+	self desktop say: 'Cancelled: ' , object name , ' is as it was.'!
+afterClose
+	(object respondsTo: #afterSheet) ifTrue: [object afterSheet]! !
 
 !StarPropertySheet methodsFor: 'commands in windows'!
 starOpenIn: aController
@@ -691,7 +742,7 @@ starKey: code
 	| t d |
 	self takeFocus.
 	d := ScheduledControllers desktop.
-	t := self textController.
+	t := self editor.
 	code = 128 ifTrue: [^model starOpenIn: self].
 	code = 129 ifTrue: [^model starPropsIn: self].
 	code = 130 ifTrue: [^model starMove: true in: self].
@@ -711,50 +762,10 @@ starKey: code
 		t undo.
 		^d say: 'Took back the last change to the text of ' , view label , '.'].
 	code = 135 ifTrue: [^d stop]!
-textController
-	view subViews do: [:v | (v controller isKindOf: TextController) ifTrue: [^v controller]].
+editor
+	"The controller of the document the window shows, if it does."
+	view subViews do: [:v | (v controller isKindOf: StarDocumentController) ifTrue: [^v controller]].
 	^nil! !
-
-!StarTextView methodsFor: 'accessing'!
-defaultControllerClass
-	^StarTextController! !
-
-!StarTextController methodsFor: 'control'!
-controlActivity
-	(Sensor anyButtonPressed and: [view topView controller starButton]) ifTrue: [^self].
-	^super controlActivity!
-typed: aCharacter
-	(aCharacter value between: 128 and: 135) ifTrue: [^view topView controller starKey: aCharacter value].
-	view topView controller takeFocus.
-	^super typed: aCharacter! !
-
-!StarTextController methodsFor: 'editing'!
-replaceSelectionWith: aString
-	"As in a TextController, and the document has the text at once."
-	super replaceSelectionWith: aString.
-	view acceptText: self text!
-undo
-	super undo.
-	view acceptText: self text!
-deleteSelection
-	"DELETE: the selection is gone. Answer whether there was one."
-	start = stop ifTrue: [^false].
-	typing := false.
-	self replaceSelectionWith: ''.
-	^true!
-canAgain
-	^FindText notNil and: [ReplaceText notNil]!
-canUndo
-	^undoText notNil! !
-
-!StarTextController methodsFor: 'layout'!
-font
-	(model isKindOf: StarDocument) ifFalse: [^super font].
-	model font = 'Bold' ifTrue: [^StrikeFont bold].
-	^StrikeFont default!
-relayOut
-	"The window is another width: the lines wrap anew."
-	starts := nil! !
 
 !StarListView methodsFor: 'accessing'!
 defaultControllerClass
@@ -934,30 +945,44 @@ standard
 	d := self new.
 	reports := StarFolder named: 'Reports'.
 	reports add: ((StarDocument named: 'Quarterly report') acceptText: 'Sales were up, a little, in every region.'; yourself).
-	d add: ((StarDocument named: 'Welcome') acceptText: self welcomeText; yourself) column: 1 row: 1.
+	d add: self welcome column: 1 row: 1.
 	d add: ((StarDocument named: 'Notes') acceptText: ''; yourself) column: 1 row: 2.
 	d add: reports column: 1 row: 3.
 	d add: ((StarBasket named: 'In') setIncoming: true; yourself) column: 2 row: 1.
 	d add: ((StarBasket named: 'Out') setIncoming: false; yourself) column: 2 row: 2.
 	d add: (StarPrinter named: 'Printer') column: 2 row: 3.
 	^d!
-welcomeText
-	^'Welcome to the Star desktop, in Balloon.
-
-Each picture is a thing in the office: a document, a folder, the baskets for mail in and out, a printer. Click one to select it, then press a key on the left of the screen (or F1 to F8) to say what to do with it:
-
-OPEN (F1, or Return): a window on it, as this one.
-PROPS (F2): its property sheet: its name, and more. Change it, then Done (or Return), Apply, or Cancel.
-MOVE (F3): then click where it is to go: a folder, the printer (to print it), a basket, or a place on the desktop.
-COPY (F4): the same, keeping the first.
-DELETE (F5, or Backspace): it is gone; UNDO brings it back.
-AGAIN (F6): the last command again, on what is selected now.
-UNDO (F7): take back the last command.
-STOP (F8, or Escape): forget a MOVE or COPY not yet done.
-
-Windows open on the right, one above another, as the Star''s did: they do not overlap. Their commands are in the header. The window you last used has its header black: the keys on the left, and what you type, go to it, until you click the desktop. In a document, AGAIN, UNDO and DELETE work on the text; in a folder, choose a line, then OPEN, PROPS, DELETE, or MOVE or COPY it out onto the desktop. A thing whose window is open is shown gray. With a MOVE or COPY waiting, a click in a folder''s window puts the thing in it.
-
-The line at the top says what is going on. The yellow or blue button on the desktop (Option- or Ctrl-click) gives the Smalltalk-80 menu: a browser, a workspace, the files, the clock. The desktop is made of Smalltalk objects: StarDesktop, StarDocument, StarFolder, in the category Star.'! !
+welcome
+	"The Welcome document: what the desktop is, and how to use it."
+	^(StarDocument named: 'Welcome') richText: (StarText fromParagraphs: #(
+		('Welcome' 5 1)
+		('to the Star desktop, in Balloon' 2 1)
+		('' 0 0)
+		('Each picture is a thing in the office: a document, a folder, the baskets for mail in and out, a printer. Click one to select it, then press a key on the left of the screen (or F1 to F8) to say what to do with it.' 0 3)
+		('' 0 0)
+		('The keys' 5 0)
+		('*OPEN* (F1, or Return): a window on it, as this one.' 0 0)
+		('*PROPS* (F2): its property sheet. Change it, then Done (or Return), Apply, or Cancel.' 0 0)
+		('*MOVE* (F3): then click where it is to go: a folder, the printer (to print it), a basket, or a place on the desktop.' 0 0)
+		('*COPY* (F4): the same, keeping the first.' 0 0)
+		('*DELETE* (F5, or Backspace): it is gone; UNDO brings it back.' 0 0)
+		('*AGAIN* (F6): the last command again, on what is selected now.' 0 0)
+		('*UNDO* (F7): take back the last command.' 0 0)
+		('*STOP* (F8, or Escape): forget a MOVE or COPY not yet done.' 0 0)
+		('' 0 0)
+		('Windows' 5 0)
+		('Windows open on the right, one above another, as the Star''s did: they do not overlap. Their commands are in the header. The window you last used has its header black: the keys on the left, and what you type, go to it, until you click the desktop. A thing whose window is open is shown gray.' 0 3)
+		('In a folder, choose a line, then OPEN, PROPS, DELETE, or MOVE or COPY it out onto the desktop. With a MOVE or COPY waiting, a click in a folder''s window puts the thing in it.' 0 3)
+		('' 0 0)
+		('Documents' 5 0)
+		('A document is shown as its pages, as it would print, and edited where it lies. Select some text and press PROPS for its looks: *bold*, italic, underlined, large, and how its paragraphs are aligned. AGAIN gives the next selection the same looks, or the same typing; UNDO takes back the last change.' 0 3)
+		('This paragraph is centred,' 0 1)
+		('this one is to the right,' 2 2)
+		('and this one is underlined.' 8 0)
+		('' 0 0)
+		('Underneath' 5 0)
+		('The line at the top says what is going on. The yellow or blue button on the desktop (Option- or Ctrl-click) gives the Smalltalk-80 menu: a browser, a workspace, the files, the clock. The desktop is made of Smalltalk objects: StarDesktop, StarDocument, StarText, in the categories Star.' 0 3)));
+		yourself! !
 
 !StarDesktop methodsFor: 'accessing'!
 icons

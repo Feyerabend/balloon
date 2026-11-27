@@ -518,7 +518,34 @@ the inspector, and a Star document can be opened in a Smalltalk browser.
   Printed. **Tests:** the Star screen test goes on: DELETE in a folder
   and UNDO from the key on the left, typing and UNDO in a document, a
   property sheet that renames by typing and Return, and UNDO of it.
-- **S2 — documents.** A WYSIWYG text editor with fonts and paragraphs,
-  and frames for graphics in the text.
+- **S2a — documents.** **Faces**: `StrikeFont emphasis:` derives from
+  the ABC80 font, as Smalltalk-80 derived its faces, bold (as before),
+  italic (each row moved right a pixel for every four above the bottom)
+  and large (each pixel two by two), and their sums; underline is drawn.
+  **StarText** (`st/star/Text.st`): a String and a look for each
+  character (1 bold, 2 italic, 4 large, 8 underlined); a paragraph's
+  alignment (left, centred, right, justified) is kept in the look of the
+  line feed that ends it, as Bravo and Word kept it in the paragraph
+  mark; every StarText ends with one. **The editor**
+  (StarDocumentView, StarDocumentController): the document as pages of
+  336 by 432 with margins of 24, on a gray ground with a shadow, laid
+  out as it would print (words wrapped in their faces, lines as high as
+  their largest character, a line that does not fit at a page's foot
+  begins the next page, justified lines widened at their spaces); the
+  caret and the selection with the mouse (a double click selects a
+  word), typing in the look of the character before the caret, Return
+  a new paragraph aligned as the last, the arrows, scrolling and its
+  bar, copy, cut and paste with the looks, and the yellow menu. AGAIN
+  does the last typing, looks, DELETE or paste again at the selection;
+  UNDO takes back the last change (a run of typing is one), and again
+  puts it back. **PROPS** in a document's window opens the sheet of the
+  looks of the text selected (Bold, Italic, Underline, Size, Paragraph),
+  or with none, of what is typed next; Done changes them at once, one
+  thing to undo, and the window has the focus again. The document's own
+  sheet (Name, Size) is PROPS on its icon. The Welcome document is
+  written in its looks. **Tests:** the Star test types into Notes,
+  selects all, makes it bold from the sheet, UNDOes and AGAINs it.
+- **S2b — frames.** Frames for graphics in the text: a drawing in a
+  document, anchored in the text, edited where it lies.
 - **S3 — and then.** A record file, or the Star's graphics editor, or
   something of the period that is not from PARC at all, as a further layer.

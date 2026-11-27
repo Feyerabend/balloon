@@ -36,7 +36,7 @@ abandons. Processes as in the Blue Book run in the background while the
 windows wait for the next frame; an error in one stops it and opens a
 debugger on it. `Smalltalk snapshot` saves it all, and it is resumed at
 the next visit. Below: the Blue Book's bytecode interpreter, BitBlt, LargeIntegers,
-and the object memory with the book's object table. Begun: the Star desktop, with its keys, windows that do not overlap, and property sheets.
+and the object memory with the book's object table. Begun: the Star desktop, with its keys, windows that do not overlap, property sheets, and documents shown as their pages, in bold, italic and large, their paragraphs aligned.
 
 ![A notifier, after 3 foo: proceed, debug or abandon](docs/notifier.png)
 

@@ -308,6 +308,34 @@ static int bar_at(int x, int y)
     return 1;
 }
 
+/* The clock, at the top right (492 to 628 across, 22 to 172 down), is
+ * drawn again by its process when the second changes. The host's clock
+ * begins again at each visit: after a snapshot is resumed it is far
+ * behind what a Delay waits for, which must not stop the clock. */
+static unsigned clock_pixels(void)
+{
+    const uint32_t *px = vm_present();
+    unsigned h = 2166136261u;
+    for (int y = 40; y < 168; y++)
+        for (int x = 496; x < 624; x++) h = (h ^ (px[y * screen_w + x] & 1)) * 16777619u;
+    return h;
+}
+
+static int clock_goes_on(void)
+{
+    frames(20);
+    unsigned before = clock_pixels();
+    now_ms = 100.0;                                  /* the host's clock begins again */
+    vm_set_time(10 * 3600 + 8 * 60 + 45);            /* and 15 seconds go by */
+    frames(30);
+    int moved = clock_pixels() != before;
+    vm_set_time(10 * 3600 + 8 * 60 + 30);            /* back, for the picture */
+    frames(30);
+    if (!moved) { fprintf(stderr, "FAIL: the clock stopped when the host's clock began again\n"); return 0; }
+    printf("ok: the clock goes on when the host's clock begins again, as after a snapshot resumed\n");
+    return 1;
+}
+
 static int write_screen(const char *path)
 {
     if (!vm_init(640, 480)) { fprintf(stderr, "FAIL: vm_init\n"); return 0; }
@@ -315,6 +343,7 @@ static int write_screen(const char *path)
     if (!n) { fprintf(stderr, "FAIL: the desktop did not open\n%s", console); return 0; }
     printf("ok: the kernel started and opened the desktop in %d frames\n", n);
     frames(2);
+    if (!clock_goes_on()) return 0;
     write_ppm("build/start.ppm");
 
     /* the Transcript window's title bar is black at its top left (24, 28);
@@ -611,6 +640,7 @@ static int write_star(const char *path)
     type("Hi");                                        /* into Notes, which has the focus */
     key(134);                                          /* UNDO: of the text */
     ok &= expect("Took back the last change to the text of Notes.");
+    click(icon_x(1), icon_y(2));                       /* Notes's icon: the desktop has the keys again */
     key(129);                                          /* PROPS: Notes's property sheet */
     ok &= expect("The properties of Notes:");
     for (int i = 0; i < 5; i++) key(8);
@@ -622,16 +652,22 @@ static int write_star(const char *path)
     ok &= expect_since("Undone.");
     click(400, 250);                                   /* into Notes's window, the second of two */
     type("Shown in bold, as its property sheet says.");
-    key(129);                                          /* PROPS: the sheet is the third window, from y 326 */
+    key(27);                                           /* Escape: select all of it */
+    key(129);                                          /* PROPS: the text's looks, in a third window from y 326 */
+    ok &= expect("The properties of the text of Notes");
+    click(378, 360);                                   /* Bold: On, the second choice of the first row */
+    key(13);                                           /* Done */
+    ok &= expect("Changed the properties of the text of Notes.");
     since();
-    click(400, 408);                                   /* Font: Bold, the second choice */
-    key(13);
-    ok &= expect_since("Changed the properties of Notes.");
+    key(134);                                          /* UNDO: Notes has the focus again, and takes it back */
+    ok &= expect_since("Took back the last change to the text of Notes.");
+    key(133);                                          /* AGAIN: bold again */
+    ok &= expect("Made the last change to the text again, in Notes.");
     click(icon_x(1), icon_y(1));                       /* Welcome */
     key(128);
     ok &= expect("Opened Welcome.");
     frames(10);
-    if (ok) printf("ok: Star windows: a folder's DELETE and UNDO, typing and UNDO in a document, a property sheet, a choice in it, and UNDO\n");
+    if (ok) printf("ok: Star windows: a folder's DELETE and UNDO, typing and UNDO in a document, a property sheet, a choice in it, and UNDO, AGAIN in the text\n");
     return ok && write_ppm(path);
 }
 

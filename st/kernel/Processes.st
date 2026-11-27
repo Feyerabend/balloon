@@ -267,10 +267,15 @@ forSeconds: anInteger
 
 !Delay methodsFor: 'waiting'!
 wait
-	"Wait, a frame at a time, until the time is up; other processes run."
-	| until |
+	"Wait, a frame at a time, until the time is up; other processes run.
+	The host's clock begins again at each visit, so after a snapshot is
+	resumed it may be far behind the time waited for: then the wait
+	begins again from now, instead of lasting till the clock catches up."
+	| until now |
 	until := System millisecondClock + duration.
-	[System millisecondClock < until] whileTrue: [System yield]! !
+	[now := System millisecondClock. now < until] whileTrue: [
+		until - now > duration ifTrue: [until := now + duration].
+		System yield]! !
 
 !Delay methodsFor: 'private'!
 setDuration: anInteger
