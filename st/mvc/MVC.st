@@ -32,7 +32,7 @@ View subclass: #TextView
 	category: 'Interface-Text'!
 
 Object subclass: #Controller
-	instanceVariableNames: 'model view scrollBar scrollSaved'
+	instanceVariableNames: 'model view scrollBar scrollSaved scrollDrawn'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'Interface-Framework'!
@@ -74,7 +74,7 @@ Object subclass: #PopUpMenu
 	category: 'Interface-Menus'!
 
 Object subclass: #ControlManager
-	instanceVariableNames: 'controllers active screenController recovery unsaved lastActivity uiProcess pending seenEvents lastSave'
+	instanceVariableNames: 'controllers active screenController recovery unsaved lastActivity uiProcess pending seenEvents lastSave drawings'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'Interface-Framework'!
@@ -446,6 +446,7 @@ controlTerminate
 	^self!
 controlLoop
 	[self isControlActive] whileTrue: [
+		self keepScrollBar.
 		self controlActivity.
 		System yield.
 		"a process that has stopped, on an error, gets its debugger now:
@@ -485,14 +486,28 @@ showScrollBar
 	scrollSaved := Form extent: r extent.
 	scrollSaved copy: scrollSaved boundingBox from: r origin in: Display rule: Form store.
 	scrollBar := r.
+	scrollDrawn := self screenDrawings.
 	self drawScrollBar!
 hideScrollBar
-	"Put back what was under the bar, if the window is still in front:
-	else the screen has been drawn again since, and what was kept is old."
+	"Put back what was under the bar, if the window is still in front and
+	the screen has not been drawn again since (a window moved or framed,
+	the clock): else what was kept is old, and would be left behind."
 	scrollBar == nil ifTrue: [^self].
-	self windowIsOpen ifTrue: [Display copy: scrollBar from: 0 @ 0 in: scrollSaved rule: Form store].
+	(self windowIsOpen and: [scrollDrawn = self screenDrawings]) ifTrue: [
+		Display copy: scrollBar from: 0 @ 0 in: scrollSaved rule: Form store].
 	scrollBar := nil.
 	scrollSaved := nil!
+screenDrawings
+	ScheduledControllers == nil ifTrue: [^0].
+	^ScheduledControllers drawings!
+keepScrollBar
+	"The screen has been drawn again while the bar showed: the bar is
+	gone, or in the wrong place (the window was framed), and what it kept
+	is old. Forget it, and show it again where the view is now."
+	(scrollBar notNil and: [scrollDrawn ~= self screenDrawings]) ifFalse: [^self].
+	scrollBar := nil.
+	scrollSaved := nil.
+	self windowIsOpen ifTrue: [self showScrollBar]!
 scrollMarker
 	| f inner |
 	f := self scrollFractions.
@@ -1228,6 +1243,7 @@ redisplay: aView
 	i := 0.
 	controllers doWithIndex: [:c :k | c view == aView topView ifTrue: [i := k]].
 	i = 0 ifTrue: [^self].
+	self noteDrawing.
 	aView display.
 	i + 1 to: controllers size do: [:k |
 		((controllers at: k) view frame intersects: aView frame) ifTrue: [(controllers at: k) view display]]!
@@ -1249,7 +1265,15 @@ keepOnScreen
 	controllers do: [:c |
 		(c view frame origin x > limit x or: [c view frame origin y > limit y]) ifTrue: [
 			c view moveTo: (c view frame origin min: limit)]]!
+drawings
+	"How many times the screen has been drawn again, beyond the window in
+	front: a scroll bar that kept what was under it knows it is old."
+	drawings == nil ifTrue: [drawings := 0].
+	^drawings!
+noteDrawing
+	drawings := self drawings + 1!
 restore
+	self noteDrawing.
 	Display fill: Display boundingBox mask: Form gray.
 	controllers do: [:c | c view display]! !
 

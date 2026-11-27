@@ -239,6 +239,13 @@ change again where the selection is now (the same typing, the same
 looks); **UNDO** takes back the last change. The document's name and
 size are PROPS on its icon.
 
+**Fields** show the value of a formula: **new field** on a document's
+yellow menu puts one in and opens its sheet, where you give it a name, a
+formula and a format (`######.##`). A formula is Smalltalk, in which the
+names of the other fields are their values: `lamps * price`, `net / 4`.
+Change one, and the fields that use it follow. Click a field to select
+it, again for its sheet. Open the **Quote** on the desktop to try it.
+
 **Frames** are pictures in the text: **new frame** on a document's
 yellow menu makes one where the caret is. Click it to select it, click
 it again to draw in it with the red button; PROPS gives its tool (pen,

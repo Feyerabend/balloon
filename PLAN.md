@@ -602,5 +602,42 @@ the inspector, and a Star document can be opened in a Smalltalk browser.
   its top left), Border. The Welcome document has a frame: a drawing of
   a workstation. **Tests:** the Star test makes a frame in Notes, draws
   a stroke in it, changes its tool from the sheet, and UNDOes that.
-- **S3 — and then.** A record file, or the Star's graphics editor, or
-  something of the period that is not from PARC at all, as a further layer.
+- **S3a — fields with formulas: VERK in Star.** After VERK, the ABC
+  802's work processor (text and calculation in one, after Jef
+  Raskin's Canon Cat): a **StarField** in a document is anchored as a
+  frame is, with a name, a formula and a format (as ######.##: places,
+  and places after the point), and shows its value, right-aligned in
+  the format's width so that the paragraph does not break again when it
+  changes; on the screen between brackets, which do not print. A
+  formula is a Smalltalk expression in which the names of the
+  document's other fields are their values: compiled once as a block of
+  the names it uses, and run with `ifError:` (new: `BlockContext
+  ifError:`, the global ErrorBlock, which `Object>>error:` hands the
+  error to), so a division by zero or a message not understood is an
+  error in the field, `?`, with what is wrong on its sheet. The fields
+  are worked out at each layout, as they are needed, so in the order
+  they depend on each other; a field that needs itself, round about, is
+  an error. A field with no formula shows another of its name. **New
+  field** on a document's yellow menu puts one in and opens its sheet;
+  click a field to select it, again (or PROPS) for its sheet: Name,
+  Formula, Format, and its Value or error. **The Quote** on the desktop
+  is VERK's OFFERT.VRK: lamps, price, discount, net, VAT and total.
+  **Tests:** eval.txt works out the Quote, a field that needs itself, a
+  division by zero, a format, an overflow (stars) and a syntax error,
+  and `ifError:`; the Star test opens the Quote, opens the price's sheet
+  and changes its formula.
+- **Scroll bars after a frame.** A scroll bar keeps what is under it, to
+  put back when the mouse leaves; when the window was framed again (or
+  the screen drawn again under it, as by the clock), it put back a strip
+  of the old screen. The ControlManager now counts its drawings of the
+  screen beyond the front window (restore, redisplay:); a bar that sees
+  the count changed forgets what it kept and shows itself again where
+  its view now is. **Tests:** the screen test frames the System
+  Workspace, larger and back, with its bar showing, and compares the
+  screen with one drawn afresh.
+- **S3b — record files.** A Star record file: records of named fields,
+  shown as a table and as a form; sorted and selected into new files;
+  and a document's fields filled from each record, a document a record,
+  to the printer.
+- **Later.** The Star's graphics editor, or something of the period
+  that is not from PARC at all, as a further layer.

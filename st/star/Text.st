@@ -18,7 +18,14 @@ A frame (S2c) is a picture in the text: a StarFrame, anchored by a
 character of value 1 whose look is 256 times its place among the
 text's frames. It is laid out as one large character, so it moves with
 the text, is centred with its paragraph, and goes to the next page if it
-does not fit. Click it to select it; click it again to draw in it."!
+does not fit. Click it to select it; click it again to draw in it.
+
+A field (S3a, after VERK, the ABC 802's work processor, and the Canon
+Cat before it) is anchored the same way: a StarField, with a name, a
+formula and a format, showing its value. A formula is a Smalltalk
+expression in which the names of the document's other fields are their
+values, so a quote works itself out again when its price changes; the
+numbers are Balloon's, exact."!
 
 Object subclass: #StarText
 	instanceVariableNames: 'string looks frames'
@@ -28,6 +35,18 @@ Object subclass: #StarText
 
 Object subclass: #StarFrame
 	instanceVariableNames: 'form tool border size'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Star-Text'!
+
+Object subclass: #StarField
+	instanceVariableNames: 'name formula format value block blockKey'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Star-Text'!
+
+Object subclass: #StarFieldError
+	instanceVariableNames: 'message'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'Star-Text'!
@@ -71,7 +90,8 @@ string: aString looks: anArray
 empty
 	^self string: (String new: 0) looks: (Array new: 0)!
 withFrame: aStarFrame
-	"A text of one character: the anchor of aStarFrame."
+	"A text of one character: the anchor of aStarFrame, or of a
+	StarField."
 	^(self string: (String with: (Character value: 1)) looks: (Array with: 256))
 		setFrames: (OrderedCollection with: aStarFrame)!
 fromParagraphs: anArray
@@ -131,6 +151,44 @@ paragraphEndFrom: i
 alignAt: i
 	"0 left, 1 centred, 2 right, 3 justified: the paragraph i is in."
 	^(looks at: (self paragraphEndFrom: i)) // 16 \\ 4! !
+
+!StarText methodsFor: 'fields'!
+anchored
+	"The frames and fields anchored in the text, in its order."
+	| out |
+	out := OrderedCollection new.
+	1 to: string size do: [:i | (string at: i) value = 1 ifTrue: [out add: (self frameAt: i)]].
+	^out!
+fields
+	^self anchored select: [:o | o isField]!
+recalculate
+	"Each field's value, from its formula, in which the names of the
+	other fields are their values: worked out as they are needed, so in
+	the order they depend on each other; one that needs itself, round
+	about, is an error. A field with no formula shows the value of one of
+	its name that has."
+	| cells values |
+	cells := Dictionary new.
+	self fields do: [:f |
+		(f formula isEmpty or: [cells includesKey: f name]) ifFalse: [cells at: f name put: f]].
+	values := Dictionary new.
+	self fields do: [:f | f setValue: (self valueOf: f name in: cells values: values)]!
+valueOf: aName in: cells values: values
+	| f args result |
+	(values includesKey: aName) ifTrue: [
+		result := values at: aName.
+		result == #working ifTrue: [^StarFieldError on: aName , ' needs itself'].
+		^result].
+	f := cells at: aName ifAbsent: [nil].
+	f == nil ifTrue: [^nil].
+	values at: aName put: #working.
+	args := (f namesIn: cells) collect: [:n | self valueOf: n in: cells values: values].
+	result := args detect: [:v | v isFieldError] ifNone: [nil].
+	result == nil
+		ifTrue: [result := f evaluateWith: args names: (f namesIn: cells)]
+		ifFalse: ["the error of a field it uses, which says what is wrong" ^values at: aName put: result].
+	values at: aName put: result.
+	^result! !
 
 !StarText methodsFor: 'copying'!
 copy
@@ -202,6 +260,17 @@ size
 size: aString
 	self setSize: aString! !
 
+!StarFrame methodsFor: 'in the text'!
+isField
+	^false!
+lineAscent
+	"It sits on the line's baseline."
+	^form height!
+lineHeight
+	^form height + 3!
+displayIn: aForm at: aPoint clippingBox: box screen: onScreen
+	self displayOn: aForm at: aPoint clippingBox: box! !
+
 !StarFrame methodsFor: 'drawing'!
 pen
 	"A pen on the picture, for the tool."
@@ -245,6 +314,165 @@ setSize: aString
 		aString = 'Large' ifTrue: [Form width: 288 height: 180] ifFalse: [Form width: 200 height: 120]].
 	form fillWhite.
 	old == nil ifFalse: [form copy: form boundingBox from: 0 @ 0 in: old rule: Form store]! !
+
+!StarField class methodsFor: 'instance creation'!
+named: aString formula: formulaString format: formatString
+	^self new name: aString; formula: formulaString; format: formatString; yourself! !
+
+!StarField methodsFor: 'accessing'!
+isField
+	^true!
+name
+	name == nil ifTrue: [^''].
+	^name!
+name: aString
+	name := aString!
+formula
+	"A Smalltalk expression; the names of other fields are their values.
+	Empty: the field shows another of its name."
+	formula == nil ifTrue: [^''].
+	^formula!
+formula: aString
+	formula := aString.
+	block := nil!
+format
+	"As ######.##: as many places, and as many after the point; or empty,
+	for the value as it prints."
+	format == nil ifTrue: [^''].
+	^format!
+format: aString
+	format := aString!
+value
+	^value!
+setValue: anObject
+	value := anObject!
+valueString
+	"The value as it shows: in its format, a question mark for an error,
+	stars if it does not fit."
+	value isFieldError ifTrue: [^'?'].
+	^self formatted: value!
+valueDescription
+	"For the property sheet: the value, or what is wrong."
+	value isFieldError ifTrue: [^value message].
+	^self valueString! !
+
+!StarField methodsFor: 'evaluating'!
+namesIn: cells
+	"The names of fields that the formula uses: the words in it that are
+	names in cells."
+	| names word |
+	names := OrderedCollection new.
+	word := WriteStream on: (String new: 16).
+	(self formula , ' ') do: [:c |
+		(c isLetter or: [c isDigit and: [word size > 0]])
+			ifTrue: [word nextPut: c]
+			ifFalse: [
+				(word size > 0 and: [(cells includesKey: word contents) and: [(names includes: word contents) not]])
+					ifTrue: [names add: word contents].
+				word := WriteStream on: (String new: 16)]].
+	^names asArray!
+evaluateWith: args names: names
+	"The formula's value, the names in it bound to args: compiled once,
+	as a block of those names, and run with an error answered rather
+	than reported."
+	| key source |
+	key := self formula.
+	names do: [:n | key := key , ' ' , n].
+	(block == nil or: [blockKey ~= key]) ifTrue: [
+		source := WriteStream on: (String new: 100).
+		source nextPut: $[.
+		names do: [:n | source nextPut: $:; nextPutAll: n; space].
+		names isEmpty ifFalse: [source nextPut: $|].
+		source space; nextPutAll: self formula; nextPut: $].
+		block := Compiler failWith: [:msg | ^StarFieldError on: 'the formula: ' , msg]
+			during: [Compiler evaluate: source contents].
+		blockKey := key].
+	^[block valueWithArguments: args asArray] ifError: [:msg | StarFieldError on: msg]! !
+
+!StarField methodsFor: 'formatting'!
+formatted: anObject
+	| w d n s |
+	anObject == nil ifTrue: [^''].
+	anObject isString ifTrue: [^anObject].
+	anObject isNumber ifFalse: [^anObject printString].
+	self format isEmpty ifTrue: [
+		anObject isInteger ifTrue: [^anObject printString].
+		^anObject asFloat printString].
+	w := self format size.
+	d := (self format includes: $.)
+		ifTrue: [self format size - (self format indexOf: $.)]
+		ifFalse: [0].
+	n := (anObject * (10 raisedTo: d)) rounded.
+	s := n abs printString.
+	[s size <= d] whileTrue: [s := '0' , s].
+	d > 0 ifTrue: [s := (s copyFrom: 1 to: s size - d) , '.' , (s copyFrom: s size - d + 1 to: s size)].
+	n < 0 ifTrue: [s := '-' , s].
+	s size > w ifTrue: [^self repeat: $* times: w].
+	^(self repeat: Character space times: w - s size) , s!
+repeat: aCharacter times: n
+	| s |
+	s := String new: (n max: 0).
+	1 to: s size do: [:i | s at: i put: aCharacter].
+	^s! !
+
+!StarField methodsFor: 'in the text'!
+font
+	^StrikeFont default!
+width
+	"As wide as its format, so that the paragraph does not break again
+	when the value changes; or as its value."
+	| w |
+	w := self font widthOf: self valueString.
+	self format isEmpty ifFalse: [w := w max: self format size * (self font widthOfCharacter: $0)].
+	^w + 6!
+extent
+	^self width @ self lineHeight!
+lineAscent
+	^self font ascent + 1!
+lineHeight
+	^self font height + 2!
+displayIn: aForm at: aPoint clippingBox: box screen: onScreen
+	"The value, to the right; on the screen, between brackets, which do
+	not print."
+	| s x r |
+	s := self valueString.
+	x := aPoint x + self width - 3 - (self font widthOf: s).
+	self font displayString: s on: aForm at: x @ (aPoint y + 1) clippingBox: box rule: Form paint.
+	onScreen ifFalse: [^self].
+	r := aPoint extent: self extent.
+	#(1 2 3 4 5 6) do: [:k |
+		self fill: aForm with: (k = 1 ifTrue: [r origin extent: 1 @ r height] ifFalse: [
+			k = 2 ifTrue: [r origin extent: 3 @ 1] ifFalse: [
+			k = 3 ifTrue: [r left @ (r bottom - 1) extent: 3 @ 1] ifFalse: [
+			k = 4 ifTrue: [(r right - 1) @ r top extent: 1 @ r height] ifFalse: [
+			k = 5 ifTrue: [(r right - 3) @ r top extent: 3 @ 1] ifFalse: [
+			(r right - 3) @ (r bottom - 1) extent: 3 @ 1]]]]]) in: box]!
+fill: aForm with: aRectangle in: box
+	(aRectangle intersects: box) ifTrue: [aForm fillBlack: (aRectangle intersect: box)]! !
+
+!StarField methodsFor: 'copying'!
+duplicate
+	^StarField named: self name formula: self formula format: self format! !
+
+!StarFieldError class methodsFor: 'instance creation'!
+on: aString
+	^self new setMessage: aString! !
+
+!StarFieldError methodsFor: 'accessing'!
+message
+	^message!
+isFieldError
+	^true!
+printString
+	^'error: ' , message! !
+
+!StarFieldError methodsFor: 'private'!
+setMessage: aString
+	message := aString! !
+
+!Object methodsFor: 'testing'!
+isFieldError
+	^false! !
 
 !StarTextLine methodsFor: 'accessing'!
 start
@@ -351,6 +579,7 @@ lines
 	| i n line y page |
 	lines == nil ifFalse: [^lines].
 	self text.
+	text recalculate.
 	lines := OrderedCollection new.
 	page := 1.
 	y := (self pageTop: 1) + self margin.
@@ -392,8 +621,8 @@ lineFrom: first
 	first to: last do: [:j |
 		(text isFrameAt: j)
 			ifTrue: [
-				h := h max: (text frameAt: j) height + 3.
-				a := a max: (text frameAt: j) height]
+				h := h max: (text frameAt: j) lineHeight.
+				a := a max: (text frameAt: j) lineAscent]
 			ifFalse: [
 				h := h max: (text faceAt: j) height.
 				a := a max: (text faceAt: j) ascent]].
@@ -528,7 +757,8 @@ displayLine: aLine in: box
 			w := w + (self widthAt: i) + (self gapAfter: i count: n in: aLine)].
 		(text isFrameAt: j)
 			ifTrue: [
-				(text frameAt: j) displayOn: self medium at: (x + 1) @ (base - (text frameAt: j) height) clippingBox: box.
+				(text frameAt: j) displayIn: self medium at: (x + 1) @ (base - (text frameAt: j) lineAscent)
+					clippingBox: box screen: printTop == nil.
 				(printTop == nil and: [drawing = j]) ifTrue: [self markDrawing: j in: box]]
 			ifFalse: [
 				(text at: j) value = 9 ifFalse: [
@@ -644,14 +874,15 @@ selectWordAt: index
 yellowButtonActivity
 	| choice |
 	typing := false.
-	choice := (PopUpMenu labels: #('again' 'undo' 'copy' 'cut' 'paste' 'select all' 'new frame')) startUp.
+	choice := (PopUpMenu labels: #('again' 'undo' 'copy' 'cut' 'paste' 'select all' 'new frame' 'new field')) startUp.
 	choice = 1 ifTrue: [^self again].
 	choice = 2 ifTrue: [^self undo].
 	choice = 3 ifTrue: [^self copySelection].
 	choice = 4 ifTrue: [^self cut].
 	choice = 5 ifTrue: [^self paste].
 	choice = 6 ifTrue: [^self selectAll].
-	choice = 7 ifTrue: [^self insertFrame]!
+	choice = 7 ifTrue: [^self insertFrame].
+	choice = 8 ifTrue: [^self insertField]!
 typed: aCharacter
 	"A key: the Star's are commands; the rest edit."
 	| code |
@@ -870,13 +1101,14 @@ frameRect: k
 	"Where the picture of the frame anchored at k is, on the screen."
 	| l |
 	l := self lineAt: k.
-	^((self textLeft + (self xOf: k in: l) + 1) @ ((self screenY: l top) + l ascent - (text frameAt: k) height))
+	^((self textLeft + (self xOf: k in: l) + 1) @ ((self screenY: l top) + l ascent - (text frameAt: k) lineAscent))
 		extent: (text frameAt: k) extent!
 frameButton: k
 	"The red button on a frame: the first click selects it, the next
 	draws in it."
 	typing := false.
 	typingLook := nil.
+	(text frameAt: k) isField ifTrue: [^self fieldButton: k].
 	drawing = k ifTrue: [^self drawIn: k].
 	(start = k and: [stop = (k + 1)]) ifTrue: [
 		drawing := k.
@@ -920,7 +1152,7 @@ showFrame: k
 	"Draw the frame again, alone, as the strokes go on."
 	| box |
 	box := view insideFrame.
-	(text frameAt: k) displayOn: Display at: (self frameRect: k) origin clippingBox: box.
+	(text frameAt: k) displayIn: Display at: (self frameRect: k) origin clippingBox: box screen: true.
 	self markDrawing: k in: box!
 markDrawing: k in: box
 	"A frame being drawn in has a thick border outside it."
@@ -943,7 +1175,8 @@ drawingFrame
 selectedFrame
 	"The frame being drawn in, or the one selected alone, or nil."
 	drawing == nil ifFalse: [^text frameAt: drawing].
-	(stop = (start + 1) and: [text isFrameAt: start]) ifTrue: [^text frameAt: start].
+	(stop = (start + 1) and: [(text isFrameAt: start) and: [(text frameAt: start) isField not]]) ifTrue: [
+		^text frameAt: start].
 	^nil!
 changeFrame: pairs
 	"Property and value pairs from the frame's sheet: one thing to undo."
@@ -961,3 +1194,48 @@ clearFrame
 	self show!
 say: aString
 	ScheduledControllers desktop say: aString! !
+
+!StarDocumentController methodsFor: 'fields'!
+insertField
+	"A new field, where the selection was, selected, and its property
+	sheet open, to give it a name and a formula."
+	| n |
+	typing := false.
+	self stopDrawing.
+	n := 1.
+	[(text fields detect: [:f | f name = ('field' , n printString)] ifNone: [nil]) notNil] whileTrue: [n := n + 1].
+	self replaceWith: (StarText withFrame: (StarField named: 'field' , n printString formula: '' format: '')).
+	start := start - 1.
+	self show.
+	model starPropsIn: view topView controller!
+fieldButton: k
+	"The red button on a field: the first click selects it, the next
+	opens its property sheet."
+	self stopDrawing.
+	Sensor waitNoButton.
+	(start = k and: [stop = (k + 1)]) ifTrue: [^model starPropsIn: view topView controller].
+	start := k.
+	stop := k + 1.
+	self show.
+	self say: 'The field ' , (text frameAt: k) name , ' = ' , (text frameAt: k) formula , ': click it again, or PROPS, for its sheet.'!
+selectedField
+	(stop = (start + 1) and: [(text isFrameAt: start) and: [(text frameAt: start) isField]]) ifTrue: [
+		^text frameAt: start].
+	^nil!
+changeField: pairs
+	"From the field's sheet: its name, formula and format. A name is a
+	word that begins with a letter, as a Smalltalk variable's."
+	| f n |
+	f := self selectedField.
+	f == nil ifTrue: [^self].
+	pairs do: [:p |
+		((p at: 1) == #name and: [(self isName: (p at: 2)) not]) ifTrue: [
+			^self say: (p at: 2) printString , ' is not a name: a letter, then letters and digits.']].
+	self rememberForUndo.
+	pairs do: [:p | f perform: ((p at: 1) asString , ':') asSymbol with: (p at: 2)].
+	self textChanged!
+isName: aString
+	aString isEmpty ifTrue: [^false].
+	(aString at: 1) isLetter ifFalse: [^false].
+	(#('self' 'super' 'nil' 'true' 'false' 'thisContext') includes: aString) ifTrue: [^false].
+	^(aString detect: [:c | (c isLetter or: [c isDigit]) not] ifNone: [nil]) == nil! !

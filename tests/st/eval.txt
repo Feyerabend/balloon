@@ -435,3 +435,16 @@ Float pi ==> 3.141592653589793
 (Time fromSeconds: 45296) hours ==> 12
 (Time fromSeconds: 90000) asSeconds ==> 3600
 (Time fromSeconds: 60) < (Time fromSeconds: 61) ==> true
+# ifError:
+[3 + 4] ifError: [:m | 0] ==> 7
+[1 / 0] ifError: [:m | m] ==> 'division by zero'
+[3 zork] ifError: [:m | m] ==> '3 does not understand #zork'
+([1 / 0] ifError: [:m | 1]) + ([2] ifError: [:m | 0]) ==> 3
+[[1 / 0] ifError: [:m | 10]] ifError: [:m | 20] ==> 10
+# Star fields: formulas, in order of need, exact; errors stay in the field
+((StarDesktop quote richText recalculate; fields) collect: [:f | f valueString]) asArray ==> (' 12' ' 1250.00' ' 5' ' 14250.00' '  3562.50' ' 17812.50' )
+((StarText withFrame: (StarField named: 'a' formula: 'a + 1' format: '')) recalculate; fields) first valueDescription ==> 'a needs itself'
+((StarText withFrame: (StarField named: 'a' formula: '1 / 0' format: '')) recalculate; fields) first valueDescription ==> 'division by zero'
+((StarText withFrame: (StarField named: 'a' formula: '1 / 3' format: '#.###')) recalculate; fields) first valueString ==> '0.333'
+((StarText withFrame: (StarField named: 'a' formula: '123456' format: '###')) recalculate; fields) first valueString ==> '***'
+(((StarText withFrame: (StarField named: 'a' formula: '1 +' format: '')) recalculate; fields) first valueDescription copyFrom: 1 to: 12) ==> 'the formula:'

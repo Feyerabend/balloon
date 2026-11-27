@@ -190,7 +190,12 @@ error: aString
 	"With windows open, open a debugger on the methods that were running;
 	without, report the error in the Transcript, with the methods it
 	happened in, and stop the machine."
-	| c n |
+	| c n h |
+	"inside ifError:, the error goes to its handler instead"
+	ErrorBlock == nil ifFalse: [
+		h := ErrorBlock.
+		ErrorBlock := nil.
+		^h value: aString].
 	ScheduledControllers == nil ifFalse: [^Debugger openOn: thisContext sender message: aString].
 	Transcript show: 'Error: ' , aString; cr.
 	"where it happened: the methods that were running, innermost first"

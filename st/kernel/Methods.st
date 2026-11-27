@@ -113,6 +113,19 @@ valueWithArguments: anArray
 	<primitive: 82>
 	^self wrongNumberOfArguments: anArray size! !
 
+!BlockContext methodsFor: 'errors'!
+ifError: handler
+	"The value of the receiver; or if an error happens while it runs
+	(error:, a message not understood, a division by zero), the value of
+	handler, a one-argument block, with the error's description, and the
+	methods that were running are let go."
+	| old result |
+	old := ErrorBlock.
+	ErrorBlock := [:message | ErrorBlock := old. ^handler value: message].
+	result := self value.
+	ErrorBlock := old.
+	^result! !
+
 !BlockContext methodsFor: 'controlling'!
 whileTrue: aBlock
 	^[self value] whileTrue: [aBlock value]!

@@ -95,6 +95,12 @@ Object subclass: #StarTextLooks
 	poolDictionaries: ''
 	category: 'Star-Objects'!
 
+Object subclass: #StarFieldLooks
+	instanceVariableNames: 'editor document'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Star-Objects'!
+
 Object subclass: #StarFrameLooks
 	instanceVariableNames: 'editor document'
 	classVariableNames: ''
@@ -351,6 +357,8 @@ starPropsIn: aController
 	"PROPS in the document's window: the looks of the text selected.
 	The document's own properties are PROPS on its icon."
 	aController editor == nil ifTrue: [^super starPropsIn: aController].
+	aController editor selectedField == nil ifFalse: [
+		^StarPropertySheet openOn: (StarFieldLooks on: aController editor document: self)].
 	aController editor selectedFrame == nil ifFalse: [
 		^StarPropertySheet openOn: (StarFrameLooks on: aController editor document: self)].
 	StarPropertySheet openOn: (StarTextLooks on: aController editor document: self)! !
@@ -957,6 +965,37 @@ typed: aCharacter
 	code = 18 ifTrue: [^view scroll: 33].
 	(code between: 128 and: 135) ifTrue: [^view topView controller starKey: code]! !
 
+!StarFieldLooks class methodsFor: 'instance creation'!
+on: aController document: aStarDocument
+	^self new setEditor: aController document: aStarDocument! !
+
+!StarFieldLooks methodsFor: 'property sheets'!
+field
+	^editor selectedField!
+name
+	self field == nil ifTrue: [^'a field'].
+	^'the field ' , self field name!
+sheetKey
+	"One sheet for the fields of each window."
+	^self!
+sheetLabel
+	^'Field in ' , document name!
+properties
+	^#(('Name' #name #text) ('Formula' #formula #text) ('Format' #format #text) ('Value' #valueDescription #info))!
+propertyAt: aSymbol
+	self field == nil ifTrue: [^''].
+	^self field perform: aSymbol!
+changeAll: pairs
+	editor changeField: pairs!
+afterSheet
+	(ScheduledControllers controllers includes: editor view topView controller) ifTrue: [
+		ScheduledControllers starFocus: editor view topView controller]! !
+
+!StarFieldLooks methodsFor: 'private'!
+setEditor: aController document: aStarDocument
+	editor := aController.
+	document := aStarDocument! !
+
 !StarFrameLooks class methodsFor: 'instance creation'!
 on: aController document: aStarDocument
 	^self new setEditor: aController document: aStarDocument! !
@@ -1460,6 +1499,7 @@ standard
 	d add: ((StarBasket named: 'Out') setIncoming: false; yourself) column: 2 row: 2.
 	d add: (StarPrinter named: 'Printer') column: 2 row: 3.
 	d add: (StarCalculator named: 'Calculator') column: 1 row: 4.
+	d add: self quote column: 2 row: 4.
 	^d!
 welcomeText
 	"The Welcome document's text, with @ where its frame goes."
@@ -1485,6 +1525,9 @@ welcomeText
 		('Windows open on the right, one above another, as the Star''s did: they do not overlap. Their commands are in the header. The window you last used has its header black: the keys on the left, and what you type, go to it, until you click the desktop. A thing whose window is open is shown gray.' 0 3)
 		('In a folder, choose a line, then OPEN, PROPS, DELETE, or MOVE or COPY it out onto the desktop. With a MOVE or COPY waiting, a click in a folder''s window puts the thing in it.' 0 3)
 		('' 0 0)
+		('Fields' 5 0)
+		('A field in the text shows the value of its formula, a Smalltalk expression in which the names of the other fields are their values, as in VERK on the ABC 802: open the Quote, and change its price.' 0 3)
+		('' 0 0)
 		('Frames' 5 0)
 		('A picture in the text is a frame: it moves with the text, and prints with it. Click it to select it, click again to draw in it (PROPS: pen, line, box or eraser, its size, its border). A new one is on the yellow menu of a document.' 0 3)
 		('@' 0 1)
@@ -1506,6 +1549,26 @@ welcome
 	t := d richText.
 	i := t string indexOf: $@.
 	t replaceFrom: i to: i with: (StarText withFrame: self welcomeFrame).
+	^d!
+quote
+	"A quote that works itself out, as VERK's OFFERT.VRK on the ABC 802:
+	change the price, the number or the discount, and the rest follows."
+	| d t fields i |
+	d := (StarDocument named: 'Quote') richText: (StarText fromParagraphs: #(
+		('Quote' 5 0)
+		('' 0 0)
+		('For @ desk lamps at @ each, with a discount of @ per cent, the net is @, the VAT at 25 per cent @, and the total @.' 0 3)
+		('' 0 0)
+		('Each number is a field: click it twice for its sheet, where its formula is, in Smalltalk. The net multiplies lamps, price and (100 - discount) / 100; the VAT is net / 4, the total net + vat; and the numbers are exact. Change the price, and the rest follows. A new field is on the yellow menu of a document.' 2 3)));
+		yourself.
+	fields := #(('lamps' '12' '###') ('price' '1250' '#####.##') ('discount' '5' '##')
+		('net' 'lamps * price * (100 - discount) / 100' '######.##') ('vat' 'net / 4' '######.##')
+		('total' 'net + vat' '######.##'))
+			collect: [:f | StarField named: (f at: 1) formula: (f at: 2) format: (f at: 3)].
+	t := d richText.
+	fields do: [:f |
+		i := t string indexOf: $@.
+		t replaceFrom: i to: i with: (StarText withFrame: f)].
 	^d!
 welcomeFrame
 	"A drawing of a workstation: a screen with a window and icons, a
@@ -1813,6 +1876,7 @@ desktopActivity
 	self saveIfIdle.
 	System yield!
 restore
+	self noteDrawing.
 	self tile.
 	desktop display.
 	controllers do: [:c | c view display]!

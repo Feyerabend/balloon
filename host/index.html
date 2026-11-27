@@ -11,16 +11,22 @@
   #error { color: #eee; font: 14px/1.4 sans-serif; padding: 16px; }
 
   /* The start screen: white and black, as the machine's own screen, while
-     Smalltalk compiles itself; it fades when Smalltalk shows its Display. */
+     Smalltalk compiles itself. When Smalltalk shows its Display, it is at
+     once a card over the desktop, as a machine of the time put up its
+     name, for a moment; then it is gone, as at once. */
   #start {
     position: fixed; inset: 0;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     background: #fff; color: #000;
     font: 15px/1.5 Georgia, "Times New Roman", serif;
-    transition: opacity 0.9s ease-in;
     user-select: none;
   }
-  #start.gone { opacity: 0; pointer-events: none; }
+  #start.card {
+    inset: auto; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    padding: 22px 44px 18px; border: 2px solid #000; box-shadow: 6px 6px 0 #000;
+    pointer-events: none;
+  }
+  #start.card #bar { display: none; }
   #start svg { width: 132px; height: 176px; }
   #start h1 { font-weight: normal; font-size: 40px; letter-spacing: 0.06em; margin: 14px 0 2px; }
   #start .line { margin: 0; }
@@ -29,12 +35,15 @@
   #bar div { height: 100%; width: 0; background: #000; }
   #what { font: 12px/1.4 Menlo, Monaco, monospace; color: #222; min-height: 1.4em; }
 
+  /* A word from the page (saved, the screen's size): quiet, dark gray,
+     coming and going slowly rather than flashing. */
   #status {
     position: fixed; left: 50%; bottom: 52px; transform: translateX(-50%);
-    background: #000; color: #fff; font: 12px/1.4 Menlo, Monaco, monospace;
-    padding: 4px 10px; opacity: 0; transition: opacity 0.4s; pointer-events: none;
+    background: #3a3a3a; color: #d0d0d0; font: 11px/1.4 Menlo, Monaco, monospace;
+    padding: 3px 9px; border-radius: 3px;
+    opacity: 0; transition: opacity 1.2s ease; pointer-events: none;
   }
-  #status.shown { opacity: 0.85; }
+  #status.shown { opacity: 0.7; }
 
   /* The page's own controls, outside the machine: how large its pixels
      are, and full screen. In the bottom right corner, shown when the

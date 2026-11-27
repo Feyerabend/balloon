@@ -340,6 +340,8 @@ static int clock_goes_on(void)
 }
 
 static int saves_seldom(void);
+static int reframe_leaves_nothing(void);
+static void click(int x, int y);
 
 static int write_screen(const char *path)
 {
@@ -349,6 +351,7 @@ static int write_screen(const char *path)
     printf("ok: the kernel started and opened the desktop in %d frames\n", n);
     frames(2);
     if (!clock_goes_on()) return 0;
+    if (!reframe_leaves_nothing()) return 0;
     write_ppm("build/start.ppm");
 
     /* the Transcript window's title bar is black at its top left (24, 28);
@@ -581,6 +584,67 @@ static int write_screen(const char *path)
     return saves_seldom();
 }
 
+/* Framing a window again while its scroll bar shows must leave nothing of
+ * the old screen behind: the bar kept what was under it, and must not put
+ * that back once the screen has been drawn again. The screen after it is
+ * compared with the screen drawn afresh (restore display, on the gray). */
+/* Frame the System Workspace (190, 214 to 610, 454 at the start) from
+ * (x0, y0) to (x1, y1), with the mouse in its text at (mx, my) so that its
+ * scroll bar shows; then move about in it and out onto the gray at
+ * (gx, gy), and compare the screen with one drawn afresh. */
+static int frame_and_compare(int mx, int my, int x0, int y0, int x1, int y1, int gx, int gy)
+{
+    vm_event(EV_MOUSE_MOVE, mx, my, 0);
+    frames(10);
+    menu_choose(mx, my, 2, 2);                       /* the blue menu: frame */
+    frames(5);
+    vm_event(EV_MOUSE_MOVE, x0, y0, 0); frames(3);
+    vm_event(EV_MOUSE_DOWN, 0, 0, 0); frames(3);
+    vm_event(EV_MOUSE_MOVE, x1, y1, 0); frames(3);
+    vm_event(EV_MOUSE_UP, 0, 0, 0); frames(10);
+    vm_event(EV_MOUSE_MOVE, (x0 + x1) / 2, (y0 + y1) / 2, 0); frames(10);
+    vm_event(EV_MOUSE_MOVE, gx, gy, 0); frames(20);
+    size_t n = (size_t)screen_w * screen_h;
+    uint32_t *after = malloc(n * sizeof *after);
+    memcpy(after, vm_present(), n * sizeof *after);
+    menu_choose(gx, gy, 1, 7);                       /* the gray's menu: restore display */
+    frames(20);
+    vm_event(EV_MOUSE_MOVE, gx, gy, 0);              /* the cursor where it was */
+    frames(5);
+    const uint32_t *fresh = vm_present();
+    int diff = 0, bx0 = screen_w, by0 = screen_h, bx1 = -1, by1 = -1;
+    for (size_t i = 0; i < n; i++)
+        if (after[i] != fresh[i]) {
+            int x = (int)(i % (size_t)screen_w), y = (int)(i / (size_t)screen_w);
+            diff++;
+            if (x < bx0) bx0 = x;
+            if (y < by0) by0 = y;
+            if (x > bx1) bx1 = x;
+            if (y > by1) by1 = y;
+        }
+    if (diff) {
+        fprintf(stderr, "  the pixels that differ are within %d,%d to %d,%d\n", bx0, by0, bx1, by1);
+        FILE *f = fopen("build/reframe.ppm", "wb");
+        if (f) {
+            fprintf(f, "P6\n%d %d\n255\n", screen_w, screen_h);
+            for (size_t i = 0; i < n; i++) { unsigned char rgb[3] = { after[i] & 0xFF, (after[i] >> 8) & 0xFF, (after[i] >> 16) & 0xFF }; fwrite(rgb, 1, 3, f); }
+            fclose(f);
+        }
+        fprintf(stderr, "FAIL: after framing a window, %d pixels differ from the screen drawn afresh (build/reframe.ppm)\n", diff);
+    }
+    free(after);
+    return diff == 0;
+}
+
+static int reframe_leaves_nothing(void)
+{
+    /* larger, then back where it was */
+    if (!frame_and_compare(400, 380, 120, 60, 470, 420, 600, 300)) return 0;
+    if (!frame_and_compare(300, 300, 190, 214, 610, 454, 420, 120)) return 0;
+    printf("ok: framing a window while its scroll bar shows leaves nothing behind\n");
+    return 1;
+}
+
 /* Saving: not for the mouse moving over the windows; five seconds after
  * a key, but then not again for thirty; and at once when the host asks
  * (the page is hidden). A second is 62.5 frames. */
@@ -760,6 +824,22 @@ static int write_star(const char *path)
     ok &= expect("Calculator: 3.75");
     frames(10);
     if (ok) printf("ok: the calculator: 1/3*3 is 1, 2/3, 1.5+2.25\n");
+
+    /* S3a: the Quote, its fields worked out from their formulas */
+    click(icon_x(2), icon_y(4));
+    key(128);
+    ok &= expect("Opened Quote.");
+    click(495, 424);                                   /* the price, in the third window */
+    ok &= expect("The field price = 1250");
+    click(495, 424);                                   /* again: its sheet, a third window; the Quote is the second */
+    ok &= expect("The properties of the field price");
+    click(450, 380);                                   /* the Formula box */
+    for (int i = 0; i < 4; i++) key(8);
+    type("1000");
+    key(13);                                           /* Done */
+    ok &= expect("Changed the properties of the field price.");
+    frames(10);
+    if (ok) printf("ok: the Quote: a field selected, its sheet, its formula changed, and the rest worked out again\n");
     if (ok) printf("ok: the printer: COPY to it prints in the background, the tray, a page opened and exported as an image (%d bytes with ink)\n", ink);
     return ok && write_ppm(path);
 }

@@ -16,6 +16,7 @@ Smalltalk at: #Transcript put: HostTranscript new!
 Smalltalk at: #SymbolTable put: nil!
 Smalltalk at: #DependentsFields put: nil!
 Smalltalk at: #ScheduledControllers put: nil!
+Smalltalk at: #ErrorBlock put: nil!
 
 !HostTranscript methodsFor: 'output'!
 show: aString

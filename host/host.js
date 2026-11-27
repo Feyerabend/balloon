@@ -289,7 +289,7 @@ function showStatus(text) {
   s.textContent = text;
   s.classList.add("shown");
   clearTimeout(statusTimer);
-  statusTimer = setTimeout(() => s.classList.remove("shown"), 2200);
+  statusTimer = setTimeout(() => s.classList.remove("shown"), 2600);
 }
 
 async function main() {
@@ -430,16 +430,14 @@ async function main() {
     if (vm.vm_display_ready()) {
       starting = false;
       bar.style.width = "100%";
-      what.textContent = "Smalltalk-80 is starting";
+      what.textContent = resumed ? "going on from the saved image" : "Smalltalk-80 is running";
       present();
+      start.classList.add("card");
       setTimeout(() => {
-        start.classList.add("gone");
-        setTimeout(() => {
-          start.remove();
-          showStatus(`${resumed ? "the saved image  -  " : ""}screen ${W} x ${H}  -  pixels and full screen: bottom right, or Cmd +  Cmd -  Cmd 0`);
-          showPanel(3500);
-        }, 1000);
-      }, 250);
+        start.remove();
+        showStatus(`${resumed ? "the saved image  -  " : ""}screen ${W} x ${H}  -  pixels and full screen: bottom right, or Cmd +  Cmd -  Cmd 0`);
+        showPanel(3500);
+      }, 1800);
       canvas.focus();
     }
     if (vm.vm_state() === 3) {          // halted: say so, and show the screen behind
