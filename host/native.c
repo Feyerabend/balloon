@@ -102,6 +102,7 @@ int32_t host_file(int32_t op, const uint8_t *name, uint32_t name_len, uint8_t *b
     case FILE_DELETE: return remove(path) == 0;
     case FILE_RENAME: return file_path(to, sizeof to, buf, len) && rename(path, to) == 0;
     case FILE_EXPORT: return 1;     /* the files are out already, in DIR */
+    case FILE_PRINT: return 1;      /* there is no printer here: the page is in DIR */
     }
     return 0;
 }

@@ -87,6 +87,7 @@ int32_t host_file(int32_t op, const uint8_t *name, uint32_t n, uint8_t *buf, uin
         files[i].name_len = len;
         return 1;
     case FILE_EXPORT: return i >= 0;
+    case FILE_PRINT: return i >= 0;
     }
     return 0;
 }
@@ -618,7 +619,7 @@ static int write_star(const char *path)
     click(icon_x(1), icon_y(2));                       /* Notes */
     key(130);
     click(icon_x(2), icon_y(3));                       /* to the Printer */
-    ok &= expect("Printed Notes on Printer");
+    ok &= expect("Notes is sent to Printer.");
     click(icon_x(1), icon_y(3));                       /* Reports */
     click(36, 46);                                     /* the OPEN key, on the left */
     ok &= expect("Opened Reports.");
@@ -668,6 +669,33 @@ static int write_star(const char *path)
     ok &= expect("Opened Welcome.");
     frames(10);
     if (ok) printf("ok: Star windows: a folder's DELETE and UNDO, typing and UNDO in a document, a property sheet, a choice in it, and UNDO, AGAIN in the text\n");
+
+    /* S2b: the printer. Welcome is printed, a page a second, in the
+     * background; the printer's window (the third, from y 326) lists the
+     * tray: Notes's page, printed before, then Welcome's. */
+    click(icon_x(1), icon_y(1));                       /* Welcome */
+    key(131);                                          /* COPY */
+    click(icon_x(2), icon_y(3));                       /* to the Printer */
+    ok &= expect("Welcome is sent to Printer.");
+    ok &= expect("Printer: Welcome is printed,");
+    click(icon_x(2), icon_y(3));
+    key(128);                                          /* OPEN the printer */
+    ok &= expect("Opened Printer.");
+    click(300, 363);                                   /* the tray's second line: Welcome, page 1 */
+    key(128);
+    ok &= expect("Opened Welcome, page 1.");
+    menu_choose(450, 420, 2, 1);                       /* the page's blue menu: Export */
+    ok &= expect("Exported Welcome, page 1 as Welcome-1.pbm.");
+    int f = find_file((const uint8_t *)"Welcome-1.pbm", 13), ink = 0;
+    if (f < 0 || files[f].size < 11 + 42 * 432 || memcmp(files[f].data, "P4\n336 432\n", 11)) {
+        fprintf(stderr, "FAIL: no page image Welcome-1.pbm of 336 by 432\n");
+        ok = 0;
+    } else {
+        for (size_t i = 11; i < files[f].size; i++) ink += files[f].data[i] != 0;
+        if (ink < 200) { fprintf(stderr, "FAIL: Welcome-1.pbm is nearly blank (%d bytes with ink)\n", ink); ok = 0; }
+    }
+    frames(10);
+    if (ok) printf("ok: the printer: COPY to it prints in the background, the tray, a page opened and exported as an image (%d bytes with ink)\n", ink);
     return ok && write_ppm(path);
 }
 

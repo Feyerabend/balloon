@@ -559,7 +559,7 @@ static int prim_perform_with_arguments(void)
     return 1;
 }
 
-/* Files (primitives 150 to 155), through host_file: names are Strings. */
+/* Files (primitives 150 to 155, and 158), through host_file: names are Strings. */
 static int is_string(oop_t o) { return !om_is_int(o) && om_format(o) == FMT_BYTES; }
 
 static int prim_file(int prim, int argc)
@@ -603,6 +603,9 @@ static int prim_file(int prim, int argc)
     }
     case 155:                    /* primExport: name */
         if (argc != 1 || !host_file(FILE_EXPORT, om_bytes(name), om_byte_count(name), 0, 0)) return 0;
+        return succeed(1, TRUE_OOP);
+    case 158:                    /* primPrint: name */
+        if (argc != 1 || !host_file(FILE_PRINT, om_bytes(name), om_byte_count(name), 0, 0)) return 0;
         return succeed(1, TRUE_OOP);
     }
     return 0;
@@ -1016,7 +1019,7 @@ static int primitive(int prim, int argc)
     case 113: state = RUN_QUIT; return 1;
     case 114: state = RUN_HALTED; return 1;
     case 128: return argc == 1 && prim_host_write();
-    case 150: case 151: case 152: case 153: case 154: case 155: return prim_file(prim, argc);
+    case 150: case 151: case 152: case 153: case 154: case 155: case 158: return prim_file(prim, argc);
     case 130: return argc == 0 && screen_w && prim_point(screen_w, screen_h, 0);
     case 131: return argc == 0 && succeed(0, INT(sensor_buttons));
     case 132: return argc == 0 && prim_keyboard_next();
@@ -1326,6 +1329,11 @@ int interp_start(void)
     return state == RUN_RUNNING;
 }
 
+/* Whether the last run ended because the machine was done for the slice
+ * (it yielded, or every process waits), not because the budget ran out. */
+static int slice_done;
+int interp_slice_done(void) { return slice_done; }
+
 int interp_run(uint32_t budget)
 {
     yield_requested = 0;
@@ -1340,6 +1348,7 @@ int interp_run(uint32_t budget)
         /* back in the start context: the start method has returned */
         if (state == RUN_RUNNING && ctx == start_context) state = RUN_FINISHED;
     }
+    slice_done = yield_requested || idle || state != RUN_RUNNING;
     return state;
 }
 

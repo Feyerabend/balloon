@@ -545,7 +545,26 @@ the inspector, and a Star document can be opened in a Smalltalk browser.
   sheet (Name, Size) is PROPS on its icon. The Welcome document is
   written in its looks. **Tests:** the Star test types into Notes,
   selects all, makes it bold from the sheet, UNDOes and AGAINs it.
-- **S2b — frames.** Frames for graphics in the text: a drawing in a
+- **S2b — the printer.** As PARC printed on its laser printers (Gary
+  Starkweather's, from the early 1970s; the Dover at about a page a
+  second): MOVE or COPY a document to the printer, and a copy of it as
+  it is waits in the printer's queue; a process at
+  userBackgroundPriority lays each one out as on the screen, draws each
+  page into a Form as it would be on paper (no selection, no ground),
+  and puts it in the tray, a page a second (the printer's sheet has
+  Pace: a page a second, or at once). The printer says what it is doing
+  on the message line, by posting it to the desktop, which shows it when
+  the windows next look (only their process draws). OPEN on the printer:
+  a window of what waits and of the tray; choose a page, then Open (a
+  window with the page on a gray ground, scrolled with the wheel),
+  Export (the page as a PBM among the files, and from the browser as a
+  .png download: the host turns a .pbm into one) or Print (on the
+  computer's own printer: primitive 158, FILE_PRINT, which the browser
+  does with its print dialog on the page alone, a page to the sheet);
+  DELETE takes a page out of the tray. `Form asPBM`, `Disk print:`.
+  **Tests:** the Star test prints Welcome, opens the printer and its
+  first page, exports it, and checks the image: 336 by 432, with ink.
+- **S2c — frames.** Frames for graphics in the text: a drawing in a
   document, anchored in the text, edited where it lies.
 - **S3 — and then.** A record file, or the Star's graphics editor, or
   something of the period that is not from PARC at all, as a further layer.

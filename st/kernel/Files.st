@@ -53,6 +53,11 @@ export: aString
 	"Give the file to the person at the computer: in the browser, as a
 	download."
 	(self primExport: aString) ifFalse: [^self error: 'cannot export ' , aString].
+	^aString!
+print: aString
+	"Print the file, a page image (.pbm), on the printer of the person at
+	the computer: in the browser, by its print dialog."
+	(self primPrint: aString) ifFalse: [^self error: 'cannot print ' , aString].
 	^aString! !
 
 !FileDirectory methodsFor: 'file in'!
@@ -91,6 +96,9 @@ primRename: aString to: newName
 	^false!
 primExport: aString
 	<primitive: 155>
+	^false!
+primPrint: aString
+	<primitive: 158>
 	^false! !
 
 !FileStream class methodsFor: 'instance creation'!

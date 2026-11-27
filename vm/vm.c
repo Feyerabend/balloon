@@ -127,12 +127,25 @@ void vm_set_edition(int32_t which)
     edition = which;
 }
 
+/* A frame: a slice of the machine, then whether the screen is to be shown
+ * again. Only when the machine is done for the slice (it waits for the
+ * next one): a slice that ran out of budget may have stopped half way
+ * through drawing a window, and showing that would flicker. A long
+ * computation is shown anyway, every HOLD_FRAMES frames (a quarter of a
+ * second), to see how it goes. */
+#define HOLD_FRAMES 15
+static int held;
+
 VM_EXPORT("vm_frame")
 int vm_frame(double now_ms)
 {
     clock_ms = (uint32_t)((uint64_t)now_ms & 0x3FFFFFFF);
     sensor_advance();    /* the next step of the mouse, for this frame */
-    if (interp_state() == RUN_RUNNING) interp_run(FRAME_BUDGET);
+    if (interp_state() == RUN_RUNNING) {
+        interp_run(FRAME_BUDGET);
+        if (!interp_slice_done() && held < HOLD_FRAMES) { held++; return 0; }
+    }
+    held = 0;
     int d = screen_dirty;
     screen_dirty = 0;
     return d;

@@ -89,6 +89,9 @@ int  image_load(const uint8_t *data, uint32_t size, uint32_t heap_words, uint32_
 int  interp_start(void);
 /* Run at most `budget` bytecodes; returns a RUN_ state. */
 int  interp_run(uint32_t budget);
+/* Whether the last run ended with the machine done for the slice, rather
+ * than out of budget, perhaps half way through drawing something. */
+int  interp_slice_done(void);
 int  interp_state(void);
 /* Testing: print every message sent, natively, to stderr. */
 extern int interp_trace;
@@ -138,8 +141,10 @@ void host_forget(void);
  *   FILE_DELETE  1 or 0
  *   FILE_RENAME  to the name in buf (len bytes): 1 or 0
  *   FILE_EXPORT  give the file to the person, out of the machine (in the
- *                browser, as a download): 1 or 0 */
-enum { FILE_NAMES, FILE_SIZE, FILE_READ, FILE_WRITE, FILE_DELETE, FILE_RENAME, FILE_EXPORT };
+ *                browser, as a download; a page image, .pbm, as a .png): 1 or 0
+ *   FILE_PRINT   print the file, a page image (.pbm), on the person's own
+ *                printer (in the browser, by its print dialog): 1 or 0 */
+enum { FILE_NAMES, FILE_SIZE, FILE_READ, FILE_WRITE, FILE_DELETE, FILE_RENAME, FILE_EXPORT, FILE_PRINT };
 #ifdef __wasm__
 __attribute__((import_module("env"), import_name("host_file")))
 #endif

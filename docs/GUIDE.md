@@ -235,7 +235,13 @@ paragraphs are aligned (left, centred, right, justified). With nothing
 selected, the looks are for what you type next. **AGAIN** makes the last
 change again where the selection is now (the same typing, the same
 looks); **UNDO** takes back the last change. The document's name and
-size are PROPS on its icon. The yellow or blue button on the
+size are PROPS on its icon.
+
+**The printer** prints as PARC's laser printers did: MOVE or COPY a
+document to it, and it prints in the background, a page a second, while
+you go on; the line at the top says how far it has come. OPEN it for the
+tray: choose a page, then **Open** to see it, **Export** to download it
+as a .png, or **Print** to print it on your own printer. The yellow or blue button on the
 desktop gives the Smalltalk-80 menu, so the browser and the rest are
 there too; the desktop is made of Smalltalk objects (category Star).
 Each edition keeps its own saved image; the files are shared.

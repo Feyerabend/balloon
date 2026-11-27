@@ -240,6 +240,20 @@ valueAt: aPoint put: aBit
 		destRect: (aPoint extent: 1 @ 1);
 		copyBits! !
 
+!Form methodsFor: 'converting'!
+asPBM
+	"The receiver as a PBM file (P4): a header, then each row as bytes,
+	black 1, the leftmost pixel the high bit; as a String."
+	| out wordsPerRow word |
+	out := WriteStream on: (String new: width + 7 // 8 * height + 20).
+	out nextPutAll: 'P4'; cr; print: width; space; print: height; cr.
+	wordsPerRow := width + 15 // 16.
+	0 to: height - 1 do: [:y |
+		1 to: width + 7 // 8 do: [:b |
+			word := bits at: y * wordsPerRow + (b + 1 // 2).
+			out nextPut: (Character value: (b odd ifTrue: [word bitShift: -8] ifFalse: [word bitAnd: 255]))]].
+	^out contents! !
+
 !Form methodsFor: 'displaying'!
 fill: aRectangle mask: aHalftone
 	self fill: aRectangle rule: Form store mask: aHalftone!

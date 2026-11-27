@@ -33,10 +33,19 @@ View subclass: #StarDocumentView
 	category: 'Star-Text'!
 
 Controller subclass: #StarDocumentController
-	instanceVariableNames: 'text start stop top lines pages undoText undoStart undoStop typing typingLook lastAction lastClick lastClickIndex'
+	instanceVariableNames: 'text start stop top lines pages undoText undoStart undoStop typing typingLook lastAction lastClick lastClickIndex medium printTop'
 	classVariableNames: 'Clipboard'
 	poolDictionaries: ''
 	category: 'Star-Text'!
+
+!StarDocumentController class methodsFor: 'printing'!
+pagesOf: aStarText
+	"The pages of aStarText as they print, each a Form."
+	| c pages |
+	c := self new setText: aStarText.
+	pages := OrderedCollection new.
+	1 to: c pages do: [:p | pages add: (c pageImage: p)].
+	^pages asArray! !
 
 !StarText class methodsFor: 'instance creation'!
 fromString: aString
@@ -176,6 +185,11 @@ text
 	^text!
 selectionText
 	^self text copyFrom: start to: stop - 1!
+setText: aStarText
+	"For printing, with no view: the text to lay out."
+	text := aStarText.
+	start := stop := 1.
+	top := 0!
 selectFrom: first to: last
 	self text.
 	start := first.
@@ -197,10 +211,12 @@ pageTop: p
 	"Where page p begins, in pixels down the document."
 	^self gap + (p - 1 * (self pageHeight + self gap))!
 pageLeft
+	printTop == nil ifFalse: [^0].
 	^view frame left + ((view frame width - self pageWidth) // 2 max: 6)!
 textLeft
 	^self pageLeft + self margin!
 screenY: docY
+	printTop == nil ifFalse: [^docY - printTop].
 	^view frame top + 1 + docY - top!
 documentHeight
 	^(self pageTop: self pages) + self pageHeight + self gap!
@@ -334,8 +350,26 @@ displayView
 		((self screenY: l top) < box bottom and: [(self screenY: l top + l height) > box top]) ifTrue: [
 			self displayLine: l in: box]].
 	self displaySelectionIn: box!
+medium
+	"Where the lines are drawn: the Display, or a page being printed."
+	medium == nil ifTrue: [^Display].
+	^medium!
 fill: aRectangle in: box
-	(aRectangle intersects: box) ifTrue: [Display fillBlack: (aRectangle intersect: box)]!
+	(aRectangle intersects: box) ifTrue: [self medium fillBlack: (aRectangle intersect: box)]!
+pageImage: p
+	"Page p as it prints: a Form the size of the page, with the lines
+	that are on it, and no selection."
+	| form |
+	form := Form width: self pageWidth height: self pageHeight.
+	form fillWhite.
+	medium := form.
+	printTop := self pageTop: p.
+	self lines do: [:l |
+		(l top >= printTop and: [l top < (printTop + self pageHeight)]) ifTrue: [
+			self displayLine: l in: form boundingBox]].
+	medium := nil.
+	printTop := nil.
+	^form!
 displayPage: p in: box
 	| r |
 	r := (self pageLeft @ (self screenY: (self pageTop: p))) extent: self pageWidth @ self pageHeight.
@@ -369,7 +403,7 @@ displayLine: aLine in: box
 			(text at: i) value = 32 ifTrue: [n := n + 1].
 			w := w + (self widthAt: i) + (self gapAfter: i count: n in: aLine)].
 		(text at: j) value = 9 ifFalse: [
-			f displayString: s on: Display at: x @ (base - f ascent) clippingBox: box rule: Form paint].
+			f displayString: s on: self medium at: x @ (base - f ascent) clippingBox: box rule: Form paint].
 		(look bitAnd: 8) = 0 ifFalse: [self fill: (x @ (base + 1) extent: w @ 1) in: box].
 		x := x + w.
 		j := k + 1]!

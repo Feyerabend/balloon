@@ -48,10 +48,28 @@ StarFolder subclass: #StarBasket
 	category: 'Star-Objects'!
 
 StarObject subclass: #StarPrinter
-	instanceVariableNames: 'printed paper'
+	instanceVariableNames: 'printed pace queue tray index busy'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'Star-Objects'!
+
+StarObject subclass: #StarPrintedPage
+	instanceVariableNames: 'document page pages form time'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Star-Objects'!
+
+View subclass: #StarPageView
+	instanceVariableNames: 'top'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Star-Windows'!
+
+Controller subclass: #StarPageController
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'Star-Windows'!
 
 Object subclass: #StarTextLooks
 	instanceVariableNames: 'editor document'
@@ -108,7 +126,7 @@ Object subclass: #DesktopIcon
 	category: 'Star-Desktop'!
 
 Object subclass: #StarDesktop
-	instanceVariableNames: 'icons selection pending message lastCommand undo'
+	instanceVariableNames: 'icons selection pending message lastCommand undo posted'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'Star-Desktop'!
@@ -451,18 +469,29 @@ iconKind
 	^#Printer!
 kindName
 	^'printer'!
-paper
-	paper == nil ifTrue: [^'Letter'].
-	^paper!
-paper: aString
-	paper := aString!
+pace
+	"'A page a second', as the Dover printed at PARC, or 'At once'."
+	pace == nil ifTrue: [^'A page a second'].
+	^pace!
+pace: aString
+	pace := aString!
 printedString
 	printed == nil ifTrue: [^'nothing'].
-	^printed printString , (printed = 1 ifTrue: [' document'] ifFalse: [' documents'])! !
+	^printed printString , (printed = 1 ifTrue: [' document'] ifFalse: [' documents'])!
+queue
+	"The documents waiting to print: each its name and a copy of its text."
+	queue == nil ifTrue: [queue := OrderedCollection new].
+	^queue!
+tray
+	"The pages printed, the last at the end."
+	tray == nil ifTrue: [tray := OrderedCollection new].
+	^tray!
+trayString
+	^self tray size printString , (self tray size = 1 ifTrue: [' page'] ifFalse: [' pages'])! !
 
 !StarPrinter methodsFor: 'properties'!
 properties
-	^#(('Name' #name #text) ('Kind' #kindName #info) ('Paper' #paper #choice ('Letter' 'A4')) ('Printed' #printedString #info))! !
+	^#(('Name' #name #text) ('Kind' #kindName #info) ('Pace' #pace #choice ('A page a second' 'At once')) ('Printed' #printedString #info) ('In the tray' #trayString #info))! !
 
 !StarPrinter methodsFor: 'testing'!
 canHold: aStarObject
@@ -471,13 +500,210 @@ isDeletable
 	^false! !
 
 !StarPrinter methodsFor: 'operations'!
-open
-	self desktop say: name , ': ' , self printedString , ' printed, on ' , self paper , ' paper.'!
 receive: aStarObject on: aDesktop
-	"Printing: the document is not kept here, but goes back where it
-	was (on the Star it went back once printed)."
+	"Printing: a copy of the document as it is now waits its turn, and
+	the document goes back where it was, as on the Star. The pages come
+	out into the tray, one by one, in a process of their own."
+	self queue addLast: (Array with: aStarObject name with: aStarObject richText copy).
+	self changed: #list.
+	self startPrinting.
+	^aStarObject name , ' is sent to ' , name , (self queue size > 1
+		ifTrue: [', after ' , (self queue size - 1) printString , ' waiting.']
+		ifFalse: ['.'])! !
+
+!StarPrinter methodsFor: 'printing'!
+startPrinting
+	"Print what waits, in the background, while the desktop goes on."
+	busy == true ifTrue: [^self].
+	busy := true.
+	[self printWaiting] forkAt: Processor userBackgroundPriority!
+printWaiting
+	| job |
+	[self queue isEmpty] whileFalse: [
+		job := self queue first.
+		self printJob: job.
+		self queue removeFirst.
+		self changed: #list].
+	busy := false!
+printJob: job
+	"Each page laid out as on the screen, drawn into a Form as it would
+	be on paper, and out into the tray."
+	| forms |
+	self post: name , ': printing ' , (job at: 1) , '...'.
+	self wait: 1000.
+	forms := StarDocumentController pagesOf: (job at: 2).
+	forms doWithIndex: [:f :i |
+		self wait: 1000.
+		self tray addLast: ((StarPrintedPage named: (job at: 1) , ', page ' , i printString)
+			setDocument: (job at: 1) page: i of: forms size form: f time: Time now).
+		self changed: #list.
+		self post: name , ': page ' , i printString , ' of ' , forms size printString , ' of ' , (job at: 1) , '.'].
 	printed := (printed == nil ifTrue: [0] ifFalse: [printed]) + 1.
-	^nil! !
+	self post: name , ': ' , (job at: 1) , ' is printed, ' , forms size printString ,
+		(forms size = 1 ifTrue: [' page'] ifFalse: [' pages']) , ', in the tray. OPEN the printer to see it.'!
+wait: ms
+	self pace = 'At once' ifFalse: [(Delay forMilliseconds: ms) wait]!
+post: aString
+	"Say aString on the message line, from the printing process: the
+	desktop shows it when the windows next look."
+	self desktop post: aString! !
+
+!StarPrinter methodsFor: 'windows'!
+window
+	"What waits to print, and the pages in the tray: choose a page, then
+	Open (or OPEN) to see it, Export to download it as an image, Print to
+	print it on the printer of the computer; DELETE takes it out."
+	| v |
+	v := StarWindow on: self commands: #(('Open' #open) ('Export' #export:) ('Print' #print:) ('Close' #close)).
+	v addSubView: (StarListView on: self list: #list selected: #index changeSelected: #index: menu: #menu).
+	^v!
+list
+	^(self queue collect: [:j | 'waiting: ' , (j at: 1)]) asArray ,
+		(self tray collect: [:p | p trayLine]) asArray!
+index
+	(index == nil or: [index > (self queue size + self tray size)]) ifTrue: [^0].
+	^index!
+index: i
+	index := i.
+	self changed: #index!
+menu
+	^#(('open' #openChosen) ('export' #exportChosen) ('print' #printChosen))!
+chosen
+	"The page chosen in the list, or nil."
+	self index <= self queue size ifTrue: [^nil].
+	^self tray at: self index - self queue size!
+openChosen
+	self starOpenIn: nil!
+exportChosen
+	self export: nil!
+printChosen
+	self print: nil! !
+
+!StarPrinter methodsFor: 'commands in windows'!
+starOpenIn: aController
+	| p |
+	p := self chosen.
+	p == nil ifTrue: [^self desktop say: 'Choose a page in the tray to OPEN it.'].
+	self desktop say: 'Opened ' , p name , '.'.
+	p open!
+export: aController
+	| p |
+	p := self chosen.
+	p == nil ifTrue: [^self desktop say: 'Choose a page in the tray to export it.'].
+	p export: aController!
+print: aController
+	| p |
+	p := self chosen.
+	p == nil ifTrue: [^self desktop say: 'Choose a page in the tray to print it.'].
+	p print: aController!
+starDeleteIn: aController
+	| p d |
+	p := self chosen.
+	d := self desktop.
+	p == nil ifTrue: [^d say: 'Choose a page in the tray to DELETE it.'].
+	tray := (self tray reject: [:each | each == p]) asOrderedCollection.
+	self changed: #list.
+	d remember: #delete.
+	d setUndo: [self tray addLast: p. self changed: #list].
+	d say: 'Deleted ' , p name , ' from the tray. UNDO brings it back.'!
+starAgainIn: aController
+	(self desktop lastCommandIs: #delete) ifTrue: [^self starDeleteIn: aController].
+	self desktop say: 'AGAIN, at the printer, is DELETE again.'! !
+
+!StarPrintedPage methodsFor: 'accessing'!
+form
+	^form!
+iconKind
+	^#Document!
+kindName
+	^'printed page'!
+trayLine
+	^document , ', page ' , page printString , ' of ' , pages printString , '   ' , time printString!
+pageString
+	^page printString , ' of ' , pages printString!
+timeString
+	^time printString!
+fileName
+	"The page's file: the document's name and the page's number, with
+	what is not a letter or a digit as a dash."
+	^(document collect: [:c | (c isLetter or: [c isDigit]) ifTrue: [c] ifFalse: [$-]]) , '-' , page printString , '.pbm'! !
+
+!StarPrintedPage methodsFor: 'properties'!
+properties
+	^#(('Name' #name #text) ('Document' #documentName #info) ('Page' #pageString #info) ('Printed' #timeString #info))!
+documentName
+	^document! !
+
+!StarPrintedPage methodsFor: 'windows'!
+window
+	| v |
+	v := StarWindow on: self commands: #(('Export' #export:) ('Print' #print:) ('Close' #close)).
+	v addSubView: (StarPageView new model: self; yourself).
+	^v! !
+
+!StarPrintedPage methodsFor: 'commands in windows'!
+export: aController
+	"The page as an image among the files, and to the person at the
+	computer: in the browser, a .png to download."
+	Disk at: self fileName put: form asPBM.
+	Disk export: self fileName.
+	self desktop say: 'Exported ' , name , ' as ' , self fileName , '.'!
+print: aController
+	"The page on paper: the printer of the computer, by the browser's
+	print dialog."
+	Disk at: self fileName put: form asPBM.
+	Disk print: self fileName.
+	self desktop say: 'Sent ' , name , ' to the printer of this computer.'!
+starOpenIn: aController
+	self desktop say: name , ' is open.'! !
+
+!StarPrintedPage methodsFor: 'private'!
+setDocument: aString page: n of: count form: aForm time: aTime
+	document := aString.
+	page := n.
+	pages := count.
+	form := aForm.
+	time := aTime! !
+
+!StarPageView methodsFor: 'accessing'!
+defaultControllerClass
+	^StarPageController!
+scroll: pixels
+	top := ((self top + pixels) min: model form height + 12 - (frame height - 2)) max: 0.
+	self display!
+top
+	top == nil ifTrue: [top := 0].
+	^top! !
+
+!StarPageView methodsFor: 'displaying'!
+displayView
+	"The page as it was printed, on a gray ground."
+	| box p r |
+	box := self insideFrame.
+	Display fill: box mask: Form lightGray.
+	p := (frame left + ((frame width - model form width) // 2 max: 6)) @ (frame top + 6 - self top).
+	r := p extent: model form extent.
+	(r intersects: box) ifFalse: [^self].
+	Display copy: (r intersect: box) from: (r intersect: box) origin - p in: model form rule: Form store.
+	(((r left + 3) @ r bottom extent: r width @ 2) intersects: box) ifTrue: [
+		Display fillBlack: (((r left + 3) @ r bottom extent: r width @ 2) intersect: box)].
+	((r right @ (r top + 3) extent: 2 @ r height) intersects: box) ifTrue: [
+		Display fillBlack: ((r right @ (r top + 3) extent: 2 @ r height) intersect: box)]! !
+
+!StarPageController methodsFor: 'control'!
+controlActivity
+	| key |
+	(Sensor anyButtonPressed and: [view topView controller starButton]) ifTrue: [^self].
+	Sensor blueButtonPressed ifTrue: [^view topView controller blueButtonActivity].
+	Sensor anyButtonPressed ifTrue: [^Sensor waitNoButton].
+	key := Sensor keyboard.
+	key == nil ifFalse: [self typed: key]!
+typed: aCharacter
+	| code |
+	code := aCharacter value.
+	code = 17 ifTrue: [^view scroll: -33].
+	code = 18 ifTrue: [^view scroll: 33].
+	(code between: 128 and: 135) ifTrue: [^view topView controller starKey: code]! !
 
 !StarTextLooks class methodsFor: 'instance creation'!
 on: aController document: aStarDocument
@@ -1027,6 +1253,18 @@ lastCommandIs: aSymbol
 	^lastCommand notNil and: [(lastCommand at: 1) == aSymbol]!
 setUndo: aBlock
 	undo := aBlock!
+post: aString
+	"Say aString, from another process: it shows when the windows next
+	look (showPosted), as only their process draws the message line."
+	posted := aString!
+showPosted
+	| m |
+	posted == nil ifTrue: [^self].
+	m := posted.
+	posted := nil.
+	message := m.
+	Transcript show: m; cr.
+	self displayMessage!
 deselect
 	selection == nil ifTrue: [^self].
 	selection := nil.
@@ -1194,7 +1432,7 @@ do: aSymbol to: aStarObject at: aPoint
 	said := aStarObject receive: thing on: self.
 	(aStarObject isKindOf: StarPrinter) ifTrue: [
 		undo := nil.
-		^self say: 'Printed ' , thing name , ' on ' , aStarObject name , ' (on no paper: there is no printer here).'].
+		^self say: said].
 	aSymbol == #move ifTrue: [
 		self removeIcon: icon.
 		undo := [aStarObject remove: thing. self icons addLast: icon]]
@@ -1265,6 +1503,10 @@ restore
 	self tile.
 	desktop display.
 	controllers do: [:c | c view display]!
+openPendingDebuggers
+	"Each time the windows look: what the printer has to say, too."
+	super openPendingDebuggers.
+	desktop == nil ifFalse: [desktop showPosted]!
 unschedule: aController
 	tiles == nil ifFalse: [tiles := (tiles reject: [:v | v == aController view]) asOrderedCollection].
 	starFocus == aController ifTrue: [starFocus := nil].

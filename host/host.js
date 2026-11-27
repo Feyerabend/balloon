@@ -93,7 +93,7 @@ function hostForget() {
 // once. Files dropped on the page are added; export gives one back as a
 // download. Names and contents are Latin-1, as the machine's Strings.
 
-const FILE = { NAMES: 0, SIZE: 1, READ: 2, WRITE: 3, DELETE: 4, RENAME: 5, EXPORT: 6 };
+const FILE = { NAMES: 0, SIZE: 1, READ: 2, WRITE: 3, DELETE: 4, RENAME: 5, EXPORT: 6, PRINT: 7 };
 const files = new Map();
 
 const latin1 = bytes => { let s = ""; for (const b of bytes) s += String.fromCharCode(b); return s; };
@@ -145,15 +145,69 @@ function hostFile(op, np, nn, bp, bl) {
   }
   case FILE.EXPORT: {
     if (!data) return 0;
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([data], { type: "application/octet-stream" }));
-    a.download = name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    const page = pbmCanvas(data);
+    if (page) {
+      page.toBlob(blob => download(blob, name.replace(/\.pbm$/i, "") + ".png"), "image/png");
+      return 1;
+    }
+    download(new Blob([data], { type: "application/octet-stream" }), name);
+    return 1;
+  }
+  case FILE.PRINT: {
+    const page = data && pbmCanvas(data);
+    if (!page) return 0;
+    printPage(page, name);
     return 1;
   }
   }
   return 0;
+}
+
+function download(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+// A page the Star's printer printed: a PBM (P4: a header, then each row
+// as bits, black 1, the leftmost the high bit), drawn into a canvas; or
+// null, if data is not one.
+function pbmCanvas(data) {
+  const head = latin1(data.subarray(0, 40)).match(/^P4\s+(\d+)\s+(\d+)\s/);
+  if (!head) return null;
+  const w = +head[1], h = +head[2], row = Math.ceil(w / 8), at = head[0].length;
+  if (data.length < at + row * h) return null;
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const g = c.getContext("2d"), img = g.createImageData(w, h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const black = (data[at + y * row + (x >> 3)] >> (7 - (x & 7))) & 1, v = black ? 0 : 255, i = (y * w + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+      img.data[i + 3] = 255;
+    }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+
+// Print a page on the person's own printer: the image in a frame of its
+// own, as wide as the paper, pixels kept square and sharp, and the
+// browser's print dialog on it.
+function printPage(canvas, name) {
+  const frame = document.createElement("iframe");
+  frame.style.cssText = "position:fixed;width:0;height:0;border:0;left:-10px;top:-10px";
+  document.body.appendChild(frame);
+  const doc = frame.contentDocument;
+  doc.open();
+  doc.write(`<!doctype html><title>${name.replace(/[<&]/g, "")}</title>` +
+    `<style>@page{margin:0}html,body{margin:0}img{width:100%;image-rendering:pixelated}</style>` +
+    `<img src="${canvas.toDataURL("image/png")}">`);
+  doc.close();
+  const img = doc.querySelector("img");
+  const go = () => { frame.contentWindow.focus(); frame.contentWindow.print(); setTimeout(() => frame.remove(), 60000); };
+  if (img.complete) go(); else img.onload = go;
 }
 
 // Files dropped on the page become the machine's files, by their names.
