@@ -205,6 +205,20 @@ Disk contentsOf: 'note.txt'
 Disk fileIn: 'Counter.st'
 ```
 
+## The Star desktop
+
+`star.html` (or `balloon.html?star`) starts the same machine as the
+Star desktop: documents, folders, the baskets and a printer as
+pictures, the Star's keys down the left, and a line at the top that
+says what is going on. Click a thing to select it, then press a key
+(or F1 to F8): **OPEN**, **PROPS** (its name), **MOVE** and **COPY**
+(then click where: a folder, a basket, the printer, or a place on the
+desktop), **DELETE**, **AGAIN**, **UNDO**, **STOP**. Return opens,
+Backspace deletes, Escape stops. The yellow or blue button on the
+desktop gives the Smalltalk-80 menu, so the browser and the rest are
+there too; the desktop is made of Smalltalk objects (category Star).
+Each edition keeps its own saved image; the files are shared.
+
 ## How it differs from Smalltalk-80
 
 - One font: the characters of the Luxor ABC80 (teletext's, 5 by 7),

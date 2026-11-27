@@ -8,6 +8,7 @@ oop_t display_form = NIL_OOP;
 int screen_dirty = 1;
 uint32_t clock_ms;
 int32_t local_seconds;
+int32_t edition;
 int yield_requested;
 int progress_done, progress_total;
 

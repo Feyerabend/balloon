@@ -88,7 +88,14 @@ startUp
 	(result at: 2) = 0 ifFalse: [^self error: 'the compilers differ'].
 	Transcript show: 'Balloon: 3 + 4 = '; show: (Compiler evaluate: '3 + 4') printString; cr.
 	Transcript show: 'Balloon: 30 factorial ='; cr; show: '  '; show: (Compiler evaluate: '30 factorial') printString; cr.
+	self edition = 1 ifTrue: [^StarManager open].
 	ControlManager open! !
+
+!System class methodsFor: 'editions'!
+edition
+	"What the page starts: 0 Smalltalk-80, 1 the Star desktop (st/star)."
+	<primitive: 157>
+	^0! !
 
 !System class methodsFor: 'host'!
 yield

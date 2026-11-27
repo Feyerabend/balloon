@@ -60,13 +60,14 @@ the window open when Balloon starts, as lines to do.
 
 ```
 make            # build the browser version into build/web/
-make test       # native checks; writes build/shot.png
+make test       # native checks; writes build/shot.png and build/star.png
 make run        # run the kernel image natively
 make stress     # the object memory, collecting at every allocation
 make serve      # http://localhost:8743/
 ```
 
-Or open `build/web/balloon.html`: the whole machine in one file.
+Or open `build/web/balloon.html`: the whole machine in one file. The same
+machine as the Star desktop is `build/web/star.html` (or `balloon.html?star`).
 
 What you do is kept: a snapshot of the whole machine, its objects, its
 windows, the methods that are running, is saved in the browser a moment

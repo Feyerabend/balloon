@@ -119,6 +119,14 @@ void vm_set_time(int32_t seconds_of_day)
     local_seconds = seconds_of_day;
 }
 
+/* Which edition the page is: 0 Smalltalk-80, 1 the Star desktop
+ * (System edition, primitive 157). Set before vm_init. */
+VM_EXPORT("vm_set_edition")
+void vm_set_edition(int32_t which)
+{
+    edition = which;
+}
+
 VM_EXPORT("vm_frame")
 int vm_frame(double now_ms)
 {

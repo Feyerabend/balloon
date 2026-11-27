@@ -1022,6 +1022,7 @@ static int primitive(int prim, int argc)
     case 132: return argc == 0 && prim_keyboard_next();
     case 133: return argc == 0 && succeed(0, INT((int32_t)clock_ms));
     case 156: return argc == 0 && succeed(0, INT(local_seconds));   /* Time secondsOfDay */
+    case 157: return argc == 0 && succeed(0, INT(edition));         /* System edition */
     case 134: yield_requested = 1; return succeed(argc, peek(argc));
     case 136: {  /* executeMethod: a CompiledMethod of no arguments, with the receiver as self */
         oop_t m = peek(0);

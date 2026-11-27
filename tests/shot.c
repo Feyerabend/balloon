@@ -534,8 +534,60 @@ static int write_screen(const char *path)
     return 1;
 }
 
+/* The Star edition: select, DELETE and UNDO, MOVE into a folder and
+ * UNDO, COPY onto the desktop, MOVE to the printer, OPEN from the keys
+ * on the left. Icons are 88 apart across and 76 down from (96, 34); the
+ * picture is 48 square, 12 in from the icon's left. */
+static void click(int x, int y)
+{
+    vm_event(EV_MOUSE_MOVE, x, y, 0);
+    frames(3);
+    vm_event(EV_MOUSE_DOWN, 0, 0, 0);
+    frames(3);
+    vm_event(EV_MOUSE_UP, 0, 0, 0);
+    frames(3);
+}
+
+static int icon_x(int column) { return 96 + (column - 1) * 88 + 36; }
+static int icon_y(int row) { return 34 + (row - 1) * 76 + 24; }
+
+static int write_star(const char *path)
+{
+    vm_set_edition(1);
+    if (!vm_init(640, 480)) { fprintf(stderr, "FAIL: vm_init\n"); return 0; }
+    int ok = expect("the Star desktop is open");
+    click(icon_x(1), icon_y(2));                       /* Notes */
+    ok &= expect("Notes, a document, is selected.");
+    key(132);                                          /* DELETE (F5) */
+    ok &= expect("Deleted Notes.");
+    key(134);                                          /* UNDO (F7) */
+    ok &= expect("Undone.");
+    click(icon_x(1), icon_y(1));                       /* Welcome */
+    key(130);                                          /* MOVE (F3) */
+    ok &= expect("MOVE Welcome to where?");
+    click(icon_x(1), icon_y(3));                       /* into Reports */
+    ok &= expect("Welcome is in Reports");
+    key(134);
+    ok &= expect("Undone.");
+    click(icon_x(1), icon_y(1));
+    key(131);                                          /* COPY (F4) */
+    click(420, 330);                                   /* onto the desktop */
+    ok &= expect("Copied Welcome.");
+    click(icon_x(1), icon_y(2));                       /* Notes */
+    key(130);
+    click(icon_x(2), icon_y(3));                       /* to the Printer */
+    ok &= expect("Printed Notes on Printer");
+    click(icon_x(1), icon_y(3));                       /* Reports */
+    click(36, 46);                                     /* the OPEN key, on the left */
+    ok &= expect("Opened Reports.");
+    frames(10);
+    if (ok) printf("ok: the Star desktop: select, DELETE, UNDO, MOVE to a folder and the printer, COPY, OPEN\n");
+    return ok && write_ppm(path);
+}
+
 int main(int argc, char **argv)
 {
+    if (argc > 2 && !strcmp(argv[1], "--star")) return write_star(argv[2]) ? 0 : 1;
     srand(1981);
     vm_set_time(10 * 3600 + 8 * 60 + 30);   /* 10:08:30, for a clock that looks the same every time */
     int ok = check_bitblt();

@@ -475,9 +475,30 @@ the inspector, and a Star document can be opened in a Smalltalk browser.
   corner when the mouse comes near: pixels 1× to 4× (page pixels to a
   pixel of the machine) and full screen, with the screen's size; the
   status line moves above it.
-- **S1 — the Star desktop.** Icons for documents, folders and the
-  wastebasket; the generic keys Move, Copy, Delete, Props, Again, Undo
-  (on function keys); property sheets. **The `star` edition.**
+- **S1a — the Star desktop.** **The `star` edition**: the same machine
+  and image, started by `star.html` (or `?star`), which `System edition`
+  (primitive 157, set by the host with `vm_set_edition`) tells
+  `System startUp`; each edition saves its own image, and they share the
+  files. `st/star/Star.st`: StarManager, a ControlManager whose
+  background is the desktop (the windows, the browser and the debugger
+  work over it as before; the yellow or blue button on the desktop gives
+  the Smalltalk-80 menu); StarDesktop with DesktopIcons of StarDocuments,
+  StarFolders, the in- and out-baskets and a StarPrinter, in icons of our
+  own drawing; a message line at the top; the Star's keys down the left
+  (OPEN, PROPS, MOVE, COPY, DELETE, AGAIN, UNDO, STOP), clickable, and
+  on F1 to F8 (128 to 135 to the machine), with Return, Backspace and
+  Escape. Select, then a key: MOVE and COPY ask where, and go into a
+  folder or basket, to the printer, or to a place on the desktop; DELETE
+  and UNDO; AGAIN repeats the last command on the new selection; OPEN
+  opens a document as editable text and a folder as a list (open, to
+  the desktop); PROPS renames (the sheet comes in S1b). No wastebasket:
+  the Star had none (DELETE deletes). **Tests:** a screen test of the
+  Star edition (select, DELETE, UNDO, MOVE into a folder and UNDO, COPY,
+  MOVE to the printer, OPEN from the keys), into build/star.png.
+- **S1b — windows and property sheets.** Star-style document and folder
+  windows (non-overlapping, as Star 1 had them, with their commands in
+  the header), property sheets with Done, Apply and Cancel, UNDO and
+  AGAIN in windows too.
 - **S2 — documents.** A WYSIWYG text editor with fonts and paragraphs,
   and frames for graphics in the text.
 - **S3 — and then.** A record file, or the Star's graphics editor, or

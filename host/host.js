@@ -40,7 +40,11 @@ function hostWrite(ptr, n) {
 // the page's address has ?fresh. The machine checks that the snapshot is
 // of the image it carries, and whole; if not, it starts afresh.
 
-const DB_NAME = "balloon", DB_STORE = "snapshots", DB_KEY = "image", FILE_STORE = "files";
+// Two editions, one machine: Smalltalk-80 (balloon.html) and the Star
+// desktop (star.html, or ?star); each has its own saved image, and they
+// share the files.
+const EDITION = /star[^/]*$/.test(location.pathname) || new URLSearchParams(location.search).has("star") ? 1 : 0;
+const DB_NAME = "balloon", DB_STORE = "snapshots", DB_KEY = EDITION ? "star" : "image", FILE_STORE = "files";
 
 function openDB() {
   return new Promise((resolve, reject) => {
@@ -238,9 +242,14 @@ async function main() {
   const start = document.getElementById("start");
   const bar = document.querySelector("#bar div");
   const what = document.getElementById("what");
+  if (EDITION) {
+    document.title = "Balloon Star";
+    document.getElementById("subtitle").textContent = "the Star desktop, in Smalltalk-80";
+  }
   const { instance } = await loadWasm();
   const vm = instance.exports;
   memory = vm.memory;
+  vm.vm_set_edition(EDITION);
 
   const [w0, h0] = wantedSize();
   const fresh = new URLSearchParams(location.search).has("fresh");

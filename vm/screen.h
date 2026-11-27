@@ -26,6 +26,7 @@ extern oop_t display_form;          /* nil until beDisplay; a root of the collec
 extern uint16_t cursor_bits[16];
 extern int screen_dirty;            /* the Display changed since the last present */
 extern uint32_t clock_ms;           /* the host's clock, at the start of this frame */
+extern int32_t edition;             /* what the page starts: 0 Smalltalk-80, 1 the Star desktop */
 extern int32_t local_seconds;       /* the time of day where the person is, in seconds since midnight */
 extern int yield_requested;         /* Smalltalk asked to wait for the next frame */
 extern int progress_done, progress_total;   /* how far the start has come, for the host to show */

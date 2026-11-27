@@ -47,6 +47,7 @@ int       vm_init(int width, int height);
 void      vm_event(uint32_t type, int32_t a, int32_t b, uint32_t mods);
 int       vm_frame(double now_ms);
 void      vm_set_time(int32_t seconds_of_day);   /* the local time of day, before a frame */
+void      vm_set_edition(int32_t which);         /* 0 Smalltalk-80, 1 the Star desktop; before vm_init */
 uint32_t *vm_present(void);
 
 #endif

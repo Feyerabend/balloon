@@ -23,7 +23,8 @@ INTERP_SRC = vm/om.c vm/interp.c vm/image.c vm/snapshot.c vm/bitblt.c vm/screen.
 # the font, made from fonts/abc80.txt by tools/mkfont.py), then MVC.
 KERNEL_ST = st/kernel/Object.st st/kernel/Behavior.st st/kernel/Magnitude.st st/kernel/Numbers.st \
             st/kernel/Collection.st st/kernel/Streams.st st/kernel/Files.st st/kernel/Methods.st st/kernel/Processes.st st/kernel/Compiler.st st/kernel/System.st \
-            st/graphics/Graphics.st build/Font.st st/mvc/MVC.st st/mvc/Tools.st
+            st/graphics/Graphics.st build/Font.st st/mvc/MVC.st st/mvc/Tools.st \
+            st/star/Star.st
 
 CFLAGS        = -std=c11 -Wall -Wextra -Werror -Ivm -Ibuild -D_DEFAULT_SOURCE
 WASM_CFLAGS   = $(CFLAGS) --target=wasm32 -O2 -ffreestanding -fno-builtin -nostdlib -mbulk-memory
@@ -40,7 +41,7 @@ WASM_OBJ = $(patsubst vm/%.c,build/wasm/%.o,$(VM_SRC) vm/klib.c)
 
 all: web
 
-web: build/web/vm.wasm build/web/index.html build/web/host.js build/web/balloon.html
+web: build/web/vm.wasm build/web/index.html build/web/host.js build/web/balloon.html build/web/star.html
 
 build/kernel_image.h: build/kernel.image tools/embed.py
 	$(PYTHON) -I tools/embed.py $< $@ kernel_image
@@ -59,6 +60,10 @@ build/web/%: host/%
 
 build/web/balloon.html: build/web/vm.wasm host/index.html host/host.js tools/single.py
 	$(PYTHON) -I tools/single.py host/index.html host/host.js build/web/vm.wasm > $@
+
+# the Star edition: the same page, which knows itself by its name
+build/web/star.html: build/web/balloon.html
+	cp $< $@
 
 build/shot: tests/shot.c $(VM_SRC) $(HEADERS) build/kernel_image.h
 	@mkdir -p build
@@ -159,6 +164,9 @@ test: build/shot build/omtest build/balloon build/balloon-asan build/kernel.imag
 	@echo "== BitBlt and the screen"
 	./build/shot build/shot.ppm
 	$(PYTHON) -I tools/ppm2png.py build/shot.ppm build/shot.png
+	@echo "== the Star desktop"
+	./build/shot --star build/star.ppm
+	$(PYTHON) -I tools/ppm2png.py build/star.ppm build/star.png
 
 stress: build/omtest
 	./build/omtest --gc-every 1 --gc-verify --steps 100000
