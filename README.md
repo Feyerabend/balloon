@@ -17,6 +17,8 @@ implementation. In it, Ingalls recounts Steve Jobs's famous visit to Xerox PARC,
 showing how easily he could modify the live system right in front of him.
 This demonstration famously inspired Jobs and went on to shape the graphical
 user interface and mouse-driven design of the Apple Lisa and Macintosh.
+Many employees from Xerox moved to Apple at the time, which also affected the
+transferred ideas.
 
 The name Balloon is from the cover of *Byte*'s Smalltalk issue, August 1981: a
 balloon leaving its island. [docs/HISTORY.md](docs/HISTORY.md) tells the
