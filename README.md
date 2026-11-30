@@ -9,6 +9,10 @@ compiled to WebAssembly, follows the Blue Book (Goldberg & Robson,
 *Smalltalk-80: The Language and its Implementation*, 1983); everything
 above it is to be written in Smalltalk.
 
+A very good introduction and demonstration to the real Smalltalk 76
+(and sometimes referencing 72) on an Alto is given by Dan Ingalls:
+[https://www.youtube.com/watch?v=uknEhXyZgsg](https://www.youtube.com/watch?v=uknEhXyZgsg).
+
 The name is from the cover of *Byte*'s Smalltalk issue, August 1981: a
 balloon leaving its island. [docs/HISTORY.md](docs/HISTORY.md) tells the
 history and sets out, part by part, where Balloon follows the originals,
