@@ -9,15 +9,14 @@ compiled to WebAssembly, follows the Blue Book (Goldberg & Robson,
 *Smalltalk-80: The Language and its Implementation*, 1983); everything
 above it is to be written in Smalltalk.
 
-A very good introduction and demonstration to the real Smalltalk 76
-(and sometimes referencing 72) on an Alto is given by Dan Ingalls:
+Dan Ingalls gives a great introduction and demonstration of Smalltalk-76
+(with references to Smalltalk-72) running on a real Xerox Alto:
 [https://www.youtube.com/watch?v=uknEhXyZgsg](https://www.youtube.com/watch?v=uknEhXyZgsg).
-Also a demonstration of Smalltalk-82, and JavaScript implementation.
-Ingalls tells the story of what Steve Jobs saw at Xerox PARC, and
-how easy some changes could be done on the system. Jobs famously
-was inspired by this, which came to influence the graphical user interface
-and mouse for the Lisa and for the Mac.
-
+The video also features demonstrations of Smalltalk-78 and a modern JavaScript
+implementation. In it, Ingalls recounts Steve Jobs's famous visit to Xerox PARC,
+showing how easily he could modify the live system right in front of him.
+This demonstration famously inspired Jobs and went on to shape the graphical
+user interface and mouse-driven design of the Apple Lisa and Macintosh.
 
 The name is from the cover of *Byte*'s Smalltalk issue, August 1981: a
 balloon leaving its island. [docs/HISTORY.md](docs/HISTORY.md) tells the
@@ -26,6 +25,13 @@ where it differs, and why.
 
 It is a sibling of [Lantern](https://github.com/Feyerabend/lantern), a Lisp
 Machine in a browser tab, and is built the same way.
+
+Another commercially available product was the Xerox Star. Aimed at office use,
+it introduced key concepts like the desktop metaphor and icons to represent
+objects such as documents. I actually saw it firsthand at a computer fair in the
+1980s alongside the IBM PC—and the Star impressed me far more than the IBM did. 
+You can watch a 1982 introduction to the system here:
+[https://www.youtube.com/watch?v=xJzYRgmnJrE](https://www.youtube.com/watch?v=xJzYRgmnJrE).
 
 Balloon is not affiliated with Xerox or PARC and contains none of their code,
 images, fonts or artwork.
