@@ -13,7 +13,7 @@ Object subclass: #MidiTest
 !MidiTest class methodsFor: 'running'!
 run
 	Failures := 0.
-	self exact; played; written; refused.
+	self exact; played; written; refused; notated.
 	Failures = 0
 		ifTrue: [Transcript show: 'midi: all ok'; cr]
 		ifFalse: [Transcript show: 'midi: '; print: Failures; show: ' failed'; cr]!
@@ -61,7 +61,22 @@ written
 	self check: 'a file written is read back the same' that: ok.
 	self check: 'and a key held over another of the same' that: (back notes collect: [:x | x stop]) = #(500 1000 20500 800)!
 refused
-	self check: 'what is not a MIDI file is not one' that: (MidiFile isMidi: 'P4 336 432') not! !
+	self check: 'what is not a MIDI file is not one' that: (MidiFile isMidi: 'P4 336 432') not!
+notated
+	"Both files notated on a grid of eighths: the tune as written, from
+	the one played unevenly and slowing at the end, too."
+	| exact played eighths |
+	exact := StarScore fromMidi: (MidiFile fromString: (Disk contentsOf: 'ode.mid')) named: 'exact'.
+	played := StarScore fromMidi: (MidiFile fromString: (Disk contentsOf: 'ode-played.mid')) named: 'played'.
+	self check: 'notated, nothing left out of chords' that: exact notate = 0 & (played notate = 0).
+	eighths := #(2 2 2 2 2 2 2 2 2 2 2 2 3 1 4 2 2 2 2 2 2 2 2 2 2 2 2 3 1 4).
+	self check: 'the file written exactly, notated: the tune as written' that:
+		(exact items collect: [:i | i duration * 8]) = eighths &
+		((exact items collect: [:i | i pitch]) = ((MidiFile fromString: (Disk contentsOf: 'ode.mid')) notes collect: [:n | n pitch])).
+	self check: 'the file played, notated: the same, its beat followed as it slows' that:
+		(played items collect: [:i | i duration * 8]) = eighths &
+		((played items collect: [:i | i pitch]) = (exact items collect: [:i | i pitch])).
+	self check: 'eight bars of four quarters' that: played totalDuration = 8! !
 
 !MidiTest class methodsFor: 'private'!
 check: aString that: aBoolean

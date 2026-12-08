@@ -1,13 +1,12 @@
 # PLAN — a score on the Star desktop, after Mockingbird
 
-A draft. Mockingbird was a music editor made at PARC in the early 1980s by
-John Maxwell and Severo Ornstein, written in Smalltalk on the Dorado
-(Maxwell & Ornstein, *Mockingbird: A Composer's Amanuensis*, Xerox PARC
-CSL-83-2, 1983). The composer played into it; it kept what was played, as
-a piano roll, and helped turn that into notation, leaving the musical
-decisions to the composer rather than guessing them. The details here
-are to be checked against the report before [HISTORY.md](HISTORY.md)
-gets its section.
+Mockingbird was a music editor made at PARC about 1980 by John Maxwell
+and Severo Ornstein, written in Mesa on the Dorado (Maxwell & Ornstein,
+*Mockingbird: A Composer's Amanuensis*, Xerox PARC CSL-83-2, January
+1983). The composer played into it; it kept what was played, as a piano
+roll, and helped turn that into notation, leaving the musical decisions
+to the composer. Its history, what came before it and what after, is in
+[HISTORY.md](HISTORY.md), section 6.
 
 Balloon's version is a new kind of thing on the Star desktop, as the
 paintings and card stacks are (S4): a **score**, opened, edited where it
@@ -126,8 +125,22 @@ One new primitive and its host side:
   played file's notes as Python works them out; `tests/st/Midi.st`
   reads both and compares. The notation is not yet made from a
   performance: that is transcription, S5.4.
-- **S5.4 Transcription.** Beat, quantize, split, voices, spelling, each a
-  command with UNDO; two staves, ties and beams.
+- **S5.4 Transcription**, in two parts.
+  - **S5.4a A melody.** *Done,* in `st/star/Notate.st`: Notate, in the
+    score's header, writes the performance out as the score's notes.
+    The first note begins a bar at the sheet's tempo, and the beat is
+    then followed from note to note (where Mockingbird's composer beat
+    in the bars), so a player slowing down is followed; notes are put
+    on the sheet's grid (quarters, eighths or sixteenths); a silence
+    shorter than a quarter and than the note is the note let go early,
+    longer ones are rests; values are tied across bars and where one is
+    not enough, and off the beat written up to the next beat; eighths
+    and sixteenths in a beat are beamed, and ties are drawn (`t` ties
+    or unties the note selected). Notes struck together: the highest is
+    kept. UNDO takes it all back. The test: the uneven, slowing
+    `ode-played.mid` notates exactly as the written one.
+  - **S5.4b Chords, voices and two staves.** Items of several pitches;
+    voices; the piano's two staves, split at a pitch.
 - **S5.5 Live playing.** Key ups, Web MIDI, recording.
 - **Docs.** A section in HISTORY.md (Mockingbird, and where Balloon
   differs), the score in GUIDE.md, and a TUTORIAL.md example (a new

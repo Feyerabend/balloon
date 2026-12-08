@@ -245,7 +245,66 @@ and Browser do.
 
 ---
 
-## 6. What Balloon does not copy
+## 6. Music: Mockingbird, before it and after
+
+Balloon's scores (S5) follow Mockingbird, PARC's music editor. Nothing
+of its code came down to later programs, and none of theirs is here,
+but its ideas sit in a line that is worth knowing.
+
+**Before.** Music was on the Alto almost from the start, in the
+Learning Research Group's Smalltalk-72. Ted Kaehler made a real-time
+piano roll in 1973: the music shown as it played, its notes edited and
+moved about, with no special hardware. In 1975 came TWANG, an editor of
+timbres for FM synthesis (John Chowning's method, from Stanford), with
+eight voices in real time from Steve Saunders' microcode, and a
+notation meant for children (Kay, *The Early History of Smalltalk*).
+Away from PARC, Leland Smith began SCORE at Stanford's AI lab in 1967;
+it drew its first music on a plotter in 1971, and in its later form for
+the PC it set music for publishers for decades.
+
+**Mockingbird.** John Maxwell and Severo Ornstein built it at PARC
+about 1980, and the report is *Mockingbird: A Composer's Amanuensis*
+(CSL-83-2, January 1983). It ran on the Dorado and was written in
+**Mesa**, not Smalltalk; Maxwell wrote the program, Ornstein designed
+it with him and made the interface to a Yamaha CP-30 synthesizer, whose
+keys the Dorado could sense and play. Pages were drawn with the Cedar
+graphics and printed on a laser printer, looking on the screen as they
+would on paper. The composer played, and Mockingbird kept the playing
+as a piano roll; struck a key on the first beat of each bar to mark the
+bars; had notes struck together made into chords and put the notes
+into voices; and then had Mockingbird guess the values, the chords and
+the beams. The authors put those guesses at about 80% right, the rest
+corrected by hand, and the composer, not the program, had the last
+word. It was shown at the International Computer Music Conference in
+1981; the video of it was, Maxwell said, the PARC video most asked for.
+It was never sold. The Computer History Museum calls it far more
+influential than widely used.
+
+**After.** Donald Byrd's thesis, *Music Notation by Computer* (1984),
+and later his Nightingale, for the Macintosh. The first notation
+programs for the Macintosh, in the mid-1980s: Mark of the Unicorn's
+Professional Composer, Electronic Arts' Deluxe Music Construction Set,
+ConcertWare. Finale (1988, Phil Farrand and John Borowicz, for Coda),
+which led the market through the 1990s and was discontinued in 2024.
+Sibelius, by Ben and Jonathan Finn, first as Sibelius 7 for the Acorn
+Archimedes (1993), then for Windows and the Mac. Dorico (2016), by the
+former Sibelius team at Steinberg; and MuseScore, free. Mockingbird's
+own idea, a performance turned into notation with the composer
+deciding, comes back in Finale's transcription from MIDI and in
+Sibelius's Flexi-time; whether through Mockingbird or not, the sources
+do not say.
+
+**Where Balloon differs.** It is Smalltalk, and a kind of document on
+the Star desktop, which Mockingbird was not. Its performances come from
+MIDI files (MIDI did not exist until 1983) and later from the browser.
+Instead of beats struck by the composer, Notate follows the beat from
+the notes themselves; a melody on one staff comes first, chords, voices
+and two staves later. Its symbols are drawn for it, after nothing of
+Mockingbird's.
+
+---
+
+## 7. What Balloon does not copy
 
 - **No code, images, fonts or artwork from Xerox.** The Blue Book is read
   and implemented; its text is not copied. Fonts and icons are drawn new.
@@ -254,7 +313,7 @@ and Browser do.
 
 ---
 
-## 7. Glossary
+## 8. Glossary
 
 - **BitBlt**: bit-block transfer, the one operation that draws everything.
 - **Context**: an activation of a method, as an object: receiver,
@@ -292,6 +351,12 @@ and Browser do.
 - Ungar, D. "Generation Scavenging". *SDE*, 1984.
 - Ingalls, D., Kaehler, T., Maloney, J., Wallace, S. and Kay, A. "Back to
   the Future: The Story of Squeak". *OOPSLA*, 1997.
+- Maxwell, J. T. and Ornstein, S. M. *Mockingbird: A Composer's
+  Amanuensis*. Xerox PARC CSL-83-2, January 1983.
+- Garcia, C. "Rediscovering Mockingbird: A Composer's Amanuensis".
+  Computer History Museum, 2017.
+- Byrd, D. *Music Notation by Computer*. PhD thesis, Indiana
+  University, 1984.
 - Freudenberg, B., Ingalls, D., Felgentreff, T., Pape, T. and Hirschfeld, R.
   "SqueakJS: A Modern and Practical Smalltalk that Runs in Any Browser".
   *DLS*, 2014.

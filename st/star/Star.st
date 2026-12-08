@@ -1623,7 +1623,7 @@ welcomeText
 		('and this one is underlined.' 8 0)
 		('' 0 0)
 		('Scores' 5 0)
-		('Ode to Joy is a score, after Mockingbird, the music editor of PARC: open it, and Play. Choose a value on the left, and click on the staff for a note; drag a note up or down, or use the arrows, # and -. PROPS gives its clef, key, meter and tempo; STOP stops it playing. Roll shows its notes as played, a piano roll; a MIDI file dropped on the page becomes a score of its own, and Export writes one.' 0 3)
+		('Ode to Joy is a score, after Mockingbird, the music editor of PARC: open it, and Play. Choose a value on the left, and click on the staff for a note; drag a note up or down, or use the arrows, # and -. PROPS gives its clef, key, meter and tempo; STOP stops it playing. Roll shows its notes as played, a piano roll; a MIDI file dropped on the page becomes a score of its own, Notate writes its playing out as notes, and Export writes a MIDI file.' 0 3)
 		('' 0 0)
 		('Underneath' 5 0)
 		('The line at the top says what is going on. The yellow or blue button on the desktop (the right or middle button, or Ctrl- or Option-click) gives the Smalltalk-80 menu: a browser, a workspace, the files, the clock. The desktop is made of Smalltalk objects: StarDesktop, StarDocument, StarText, in the categories Star.' 0 3)));

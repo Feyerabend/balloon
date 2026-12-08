@@ -72,7 +72,7 @@ own printer if you like. Paintings with a palette of tools, card stacks
 linked by buttons, and a calculator that counts exactly. Scores, after
 Mockingbird, PARC's music editor: notes put on a staff with the mouse,
 in a key and a meter, played aloud and printed; MIDI files dropped on the
-page, seen and edited as a piano roll, and written back
+page, seen and edited as a piano roll, notated, and written back
 ([docs/MOCKINGBIRD.md](docs/MOCKINGBIRD.md)).
 
 ![The Star desktop: icons, the keys on the left, and documents shown as their pages](docs/star.png)

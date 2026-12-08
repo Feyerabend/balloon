@@ -518,3 +518,22 @@ StarDesktop odeToJoy isPicture & (StarDesktop sketch isPicture) & (StarDocument 
 (StarScore named: 'Ode to Joy!') fileName ==> 'Ode-to-Joy.mid'
 (StarScore named: 'a') timeString: 65000 ==> '1:05'
 | m | m := MidiFile notes: (Array with: (Note pitch: 60 start: 0 length: 300)). (StarScore fromMidi: (MidiFile fromString: m contents) named: 'b') showsRoll ==> true
+
+# Notating a performance (S5.4a): the grid, the beat, rests, values tied, beams
+| s | s := StarDesktop odeToJoy. s performance: s notes. s notate. (s items collect: [:i | i duration]) = (StarDesktop odeToJoy items collect: [:i | i duration]) ==> true
+| s | s := StarDesktop odeToJoy. s performance: s notes. s notate. (s items collect: [:i | i pitch]) = (StarDesktop odeToJoy items collect: [:i | i pitch]) ==> true
+| s | s := StarDesktop odeToJoy. s performance: s notes. s notate. s undo. s items size ==> 15
+| s | s := StarScore named: 'a'. s performance: (Array with: (Note pitch: 60 start: 0 length: 2500)). s notate. (s items collect: [:i | i duration]) , (s items collect: [:i | i tied]) ==> (1 (1/4) true false )
+| s | s := StarScore named: 'a'. s performance: (Array with: (Note pitch: 60 start: 0 length: 200) with: (Note pitch: 62 start: 1000 length: 500)). s notate. s items collect: [:i | i pitch] ==> (60 nil nil 62 )
+| s | s := StarScore named: 'a'. s performance: (Array with: (Note pitch: 60 start: 0 length: 400) with: (Note pitch: 62 start: 500 length: 500)). s notate. s items size ==> 2
+| s | s := StarScore named: 'a'. s performance: (Array with: (Note pitch: 60 start: 0 length: 500) with: (Note pitch: 64 start: 10 length: 500) with: (Note pitch: 62 start: 500 length: 500)). s notate ==> 1
+| s | s := StarScore named: 'a'. s performance: (Array with: (Note pitch: 60 start: 0 length: 500) with: (Note pitch: 64 start: 10 length: 500) with: (Note pitch: 62 start: 500 length: 500)). s notate. s items first pitch ==> 64
+| s | s := StarScore named: 'a'. s performance: (Array with: (Note pitch: 60 start: 0 length: 250) with: (Note pitch: 62 start: 250 length: 750)). s notate. (s items collect: [:i | i duration]) ==> ((1/8) (1/8) (1/4) )
+| s | s := StarScore named: 'a'. s grid: 'Sixteenths'. s performance: (Array with: (Note pitch: 60 start: 0 length: 120) with: (Note pitch: 62 start: 125 length: 120) with: (Note pitch: 64 start: 250 length: 250)). s notate. (s beamGroupsIn: (s layoutWidth: 600)) ==> ((1 2 3 ) )
+| s | s := StarScore named: 'a'. s items: (Array with: (StarScoreNote pitch: 60 value: 1/2) with: (StarScoreNote pitch: 62 value: 1/8) with: (StarScoreNote pitch: 64 value: 1/8)). s beamGroupsIn: (s layoutWidth: 600) ==> ((2 3 ) )
+| s | s := StarScore named: 'a'. s items: (Array with: (StarScoreNote pitch: 60 value: 1/8) with: (StarScoreNote pitch: 62 value: 1/4) with: (StarScoreNote pitch: 64 value: 1/8)). s beamGroupsIn: (s layoutWidth: 600) ==> ()
+| s | s := StarScore named: 'a'. s items: (Array with: ((StarScoreNote pitch: 60 value: 1/4) tied: true; yourself) with: (StarScoreNote pitch: 60 value: 1/4)). (s notes collect: [:n | n length]) ==> (950 )
+| s | s := StarScore named: 'a'. s select: 0. s items: (Array with: (StarScoreNote pitch: 60 value: 1/4) with: (StarScoreNote pitch: 60 value: 1/4)). s select: 1. s toggleTie. s notes size ==> 1
+(StarScore named: 'a') valueAt: 1/8 for: 1/2 ==> ((1/8) false )
+(StarScore named: 'a') valueAt: 1/4 for: 3/4 ==> ((1/2) true )
+((StarScore named: 'a') meter: '6/8'; valueAt: 1/8 for: 1/2) ==> ((1/4) false )

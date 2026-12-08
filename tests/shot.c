@@ -982,7 +982,7 @@ static int write_star(const char *path)
     click(341 + 62 + 4, 347 + 68 - 16);                /* above the first note: a B after it */
     ok &= expect_since("sound: note 71 for 250");
     since();
-    click(414, 335);                                   /* Play, in the header */
+    click(407, 335);                                   /* Play, in the header */
     ok &= expect_since("Playing Ode to Joy, from the note selected. STOP stops it.");
     ok &= expect_since("sound: note 71 for 450");
     key(135);                                          /* STOP */
@@ -1027,7 +1027,7 @@ static int write_star(const char *path)
     key(134);                                          /* UNDO */
     ok &= expect("Took back the last change to Arpeggio.");
     since();
-    click(414, 335);                                   /* Play */
+    click(407, 335);                                   /* Play */
     ok &= expect_since("Playing Arpeggio, from the note selected. STOP stops it.");
     ok &= expect_since("sound: note 64 for 450");
     key(135);
@@ -1041,7 +1041,7 @@ static int write_star(const char *path)
     if (!black_at(ROLL_X(1100), ROLL_Y(66) - 1) || black_at(ROLL_X(560), ROLL_Y(64))) {
         fprintf(stderr, "FAIL: the note dragged is not where it was taken\n"); write_ppm("build/roll.ppm"); ok = 0;
     }
-    click(490, 335);                                   /* Export */
+    click(529, 335);                                   /* Export */
     ok &= expect("Exported Arpeggio as Arpeggio.mid, a MIDI file.");
     {
         uint8_t head[4] = {0};
@@ -1050,11 +1050,18 @@ static int write_star(const char *path)
             fprintf(stderr, "FAIL: Arpeggio.mid is not among the files as a MIDI file\n"); ok = 0;
         }
     }
-    click(450, 181);                                   /* Roll, in Ode to Joy's header, now the second window */
+    click(482, 335);                                   /* Notate: the roll written out as notes */
+    ok &= expect("Notated Arpeggio from its performance, on a grid of eighths. UNDO takes it back.");
+    frames(10);
+    if (!black_at(341 + 62 + 4, 347 + 76)) {           /* C4, its first note, on a ledger line below */
+        fprintf(stderr, "FAIL: the notes notated are not drawn\n"); write_ppm("build/notate.ppm"); ok = 0;
+    }
+    picture("star-notate");
+    click(441, 181);                                   /* Roll, in Ode to Joy's header, now the second window */
     ok &= expect("The piano roll of Ode to Joy: its notes as played, 16 notes.");
     frames(10);
     picture("star-roll");
-    if (ok) printf("ok: a MIDI file among the files is a score: its roll, a note raised, UNDO, played, dragged, exported; a score's roll\n");
+    if (ok) printf("ok: a MIDI file among the files is a score: its roll, a note raised, UNDO, played, dragged, exported, notated; a score's roll\n");
     return ok && write_ppm(path);
 }
 

@@ -24,7 +24,7 @@ INTERP_SRC = vm/om.c vm/interp.c vm/image.c vm/snapshot.c vm/bitblt.c vm/screen.
 KERNEL_ST = st/kernel/Object.st st/kernel/Behavior.st st/kernel/Magnitude.st st/kernel/Numbers.st \
             st/kernel/Collection.st st/kernel/Streams.st st/kernel/Files.st st/kernel/Methods.st st/kernel/Processes.st st/kernel/Compiler.st st/kernel/System.st st/kernel/Sound.st st/kernel/Midi.st \
             st/graphics/Graphics.st build/Font.st st/mvc/MVC.st st/mvc/Tools.st \
-            st/star/Text.st st/star/Star.st st/star/Records.st st/star/Paint.st st/star/Cards.st st/star/Score.st st/star/Roll.st
+            st/star/Text.st st/star/Star.st st/star/Records.st st/star/Paint.st st/star/Cards.st st/star/Score.st st/star/Roll.st st/star/Notate.st
 
 CFLAGS        = -std=c11 -Wall -Wextra -Werror -Ivm -Ibuild -D_DEFAULT_SOURCE
 WASM_CFLAGS   = $(CFLAGS) --target=wasm32 -O2 -ffreestanding -fno-builtin -nostdlib -mbulk-memory

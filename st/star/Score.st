@@ -1,5 +1,5 @@
 "Scores (S5.2): music on one staff, after Mockingbird, the music editor
-John Maxwell and Severo Ornstein made at PARC in Smalltalk (1983). A
+John Maxwell and Severo Ornstein made at PARC, in Mesa (1983). A
 StarScore is a melody: notes and rests one after another, each a pitch
 (a MIDI key number; nil for a rest) and a value, a Fraction of a whole
 note, so that a dotted quarter is 3/8 and the notes' times are exact.
@@ -20,13 +20,13 @@ Our own symbols throughout: the clefs, notes, rests and accidentals are
 drawn below as rows of pixels."!
 
 StarObject subclass: #StarScore
-	instanceVariableNames: 'items clef keyName meter tempo entryValue dotted selection undoState player performance rollSelection showsRoll'
+	instanceVariableNames: 'items clef keyName meter tempo entryValue dotted selection undoState player performance rollSelection showsRoll grid'
 	classVariableNames: 'Glyphs'
 	poolDictionaries: ''
 	category: 'Star-Score'!
 
 Object subclass: #StarScoreNote
-	instanceVariableNames: 'pitch value dotted'
+	instanceVariableNames: 'pitch value dotted tied'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'Star-Score'!
@@ -77,18 +77,25 @@ duration
 	self dotted ifTrue: [^value * 3 / 2].
 	^value!
 isRest
-	^pitch == nil! !
+	^pitch == nil!
+tied
+	"Whether it is tied to the next: heard as one note with it, if the
+	next is of the same pitch."
+	^tied == true!
+tied: aBoolean
+	tied := aBoolean! !
 
 !StarScoreNote methodsFor: 'copying'!
 duplicate
-	^StarScoreNote pitch: pitch value: value dotted: self dotted! !
+	^(StarScoreNote pitch: pitch value: value dotted: self dotted) tied: self tied; yourself! !
 
 !StarScoreNote methodsFor: 'printing'!
 printOn: aStream
 	pitch == nil
 		ifTrue: [aStream nextPutAll: 'a rest']
 		ifFalse: [aStream nextPutAll: 'a note '; print: pitch].
-	aStream nextPutAll: ' of '; print: self duration! !
+	aStream nextPutAll: ' of '; print: self duration.
+	self tied ifTrue: [aStream nextPutAll: ' tied']! !
 
 !StarScoreNote methodsFor: 'private'!
 setPitch: p value: v dotted: d
@@ -294,7 +301,7 @@ lengthString
 properties
 	| keys rows |
 	keys := StarScore keyNames.
-	rows := Array new: 8.
+	rows := Array new: 9.
 	rows at: 1 put: #('Name' #name #text).
 	rows at: 2 put: #('Kind' #kindName #info).
 	rows at: 3 put: (Array with: 'Clef' with: #clef with: #choice with: #('Treble' 'Bass')).
@@ -302,7 +309,8 @@ properties
 	rows at: 5 put: (Array with: '' with: #keyName with: #choice with: (keys copyFrom: 5 to: 7)).
 	rows at: 6 put: (Array with: 'Meter' with: #meter with: #choice with: StarScore meters).
 	rows at: 7 put: (Array with: 'Tempo' with: #tempo with: #choice with: StarScore tempos).
-	rows at: 8 put: #('Length' #lengthString #info).
+	rows at: 8 put: (Array with: 'Grid' with: #grid with: #choice with: StarScore grids).
+	rows at: 9 put: #('Length' #lengthString #info).
 	^rows! !
 
 !StarScore methodsFor: 'music'!
@@ -474,18 +482,24 @@ sound: aPitch
 notes
 	"The notes to play from the item selected, or from the beginning:
 	Notes, in milliseconds, each a little shorter than its value, so that
-	repeated notes are heard apart."
-	| out starts first whole |
+	repeated notes are heard apart; notes tied, as one."
+	| out starts first whole item begin length |
 	out := OrderedCollection new.
 	starts := self starts.
 	first := self selection max: 1.
 	whole := self wholeMilliseconds.
+	begin := nil.
 	first to: self items size do: [:i |
-		(self items at: i) isRest ifFalse: [
-			out add: (Note
-				pitch: (self items at: i) pitch
-				start: (((starts at: i) - (starts at: first)) * whole) rounded
-				length: (((self items at: i) duration * whole * 9 / 10) rounded max: 1))]].
+		item := self items at: i.
+		item isRest ifFalse: [
+			begin == nil ifTrue: [begin := starts at: i. length := 0].
+			length := length + item duration.
+			(item tied and: [i < self items size and: [(self items at: i + 1) pitch = item pitch]]) ifFalse: [
+				out add: (Note
+					pitch: item pitch
+					start: ((begin - (starts at: first)) * whole) rounded
+					length: ((length * whole) - (item duration * whole / 10)) rounded).
+				begin := nil]]].
 	^out asArray!
 play
 	self stopPlaying.
@@ -538,13 +552,18 @@ systemsIn: spots
 formWidth: w selection: anIndex
 	"The score drawn at a width, as many systems high as it needs, with
 	the item at anIndex (0 for none) shown reversed."
-	| spots systems f |
+	| spots systems f groups beamed |
 	spots := self layoutWidth: w.
 	systems := self systemsIn: spots.
 	f := Form width: w height: systems * StarScore systemHeight + 8.
 	f fillWhite.
 	1 to: systems do: [:s | self drawSystem: s width: w on: f].
-	spots do: [:spot | self draw: spot on: f].
+	groups := self beamGroupsIn: spots.
+	beamed := Set new.
+	groups do: [:g | g do: [:i | beamed add: i]].
+	spots do: [:spot | self draw: spot on: f beamed: (beamed includes: spot index)].
+	groups do: [:g | self drawBeam: (g collect: [:i | spots at: i]) on: f].
+	self drawTiesIn: spots width: w on: f.
 	spots isEmpty ifFalse: [self drawEnd: spots last on: f].
 	(anIndex between: 1 and: spots size) ifTrue: [f reverse: (self boxOf: (spots at: anIndex))].
 	^f!
@@ -581,7 +600,9 @@ drawSystem: s width: w on: f
 		font displayString: digits on: f
 			at: (x + 4 + (14 - (font widthOf: digits) // 2)) @ (top + (k - 1 * 16) - 1)
 			clippingBox: f boundingBox rule: Form paint]!
-draw: spot on: f
+draw: spot on: f beamed: isBeamed
+	"An item: its accidental, ledger lines, head, dot, and its stem and
+	flags, unless it is beamed (drawBeam:on: draws those)."
 	| item x0 p y up stemX flags glyph |
 	item := self items at: spot index.
 	x0 := spot x + (spot accidental == nil ifTrue: [0] ifFalse: [9]).
@@ -599,7 +620,7 @@ draw: spot on: f
 	StarScore draw: glyph on: f at: x0 @ y.
 	item dotted ifTrue: [
 		f fill: ((x0 + (item value = 1 ifTrue: [13] ifFalse: [11])) @ (y - (p even ifTrue: [5] ifFalse: [1])) extent: 2 @ 2) mask: Form black].
-	item value = 1 ifTrue: [^self].
+	(item value = 1 or: [isBeamed]) ifTrue: [^self].
 	up := p < 4.
 	stemX := up ifTrue: [x0 + 8] ifFalse: [x0].
 	up
@@ -630,7 +651,7 @@ drawEnd: spot on: f
 !StarScore methodsFor: 'windows'!
 window
 	| v |
-	v := StarWindow on: self commands: #(('Play' #play:) ('Roll' #switchView:) ('Export' #export:) ('Undo' #undo) ('Props' #props) ('Close' #close)).
+	v := StarWindow on: self commands: #(('Play' #play:) ('Roll' #switchView:) ('Notate' #notate:) ('Export' #export:) ('Props' #props) ('Close' #close)).
 	v addSubView: (StarScoreView new model: self; yourself).
 	^v!
 play: aController
@@ -655,7 +676,7 @@ duplicate
 	^(StarScore named: name)
 		items: (self items collect: [:n | n duplicate]);
 		clef: self clef; keyName: self keyName; meter: self meter; tempo: self tempo;
-		performance: self performance; showRoll: self showsRoll;
+		performance: self performance; showRoll: self showsRoll; grid: self grid;
 		yourself! !
 
 !StarScore methodsFor: 'printing'!
@@ -829,6 +850,7 @@ typed: aCharacter
 	c = $# ifTrue: [^model raiseSelection: 1].
 	c = $- ifTrue: [^model raiseSelection: -1].
 	c = $. ifTrue: [^model toggleDot].
+	(c = $t or: [c = $T]) ifTrue: [^model toggleTie].
 	(c = $r or: [c = $R]) ifTrue: [^model insertRest].
 	code = 32 ifTrue: [model isPlaying ifTrue: [^model stopPlaying]. ^model play: view topView controller].
 	(code between: 49 and: 53) ifTrue: [^model chooseValue: (StarScore valueNames at: code - 48)]! !
