@@ -94,6 +94,12 @@ int32_t host_file(int32_t op, const uint8_t *name, uint32_t n, uint8_t *buf, uin
     return 0;
 }
 
+int32_t host_sound(int32_t op, int32_t pitch, int32_t velocity, int32_t at_ms, int32_t length_ms)
+{
+    (void)op; (void)pitch; (void)velocity; (void)at_ms; (void)length_ms;
+    return 1;
+}
+
 void host_write(const char *s, uint32_t n)
 {
     if (console_len + n < sizeof console - 1) {

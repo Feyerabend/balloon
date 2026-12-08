@@ -1,0 +1,19 @@
+sound: silence
+sound: note 60 velocity 80 at +0 for 230
+sound: note 62 velocity 80 at +250 for 230
+sound: note 64 velocity 80 at +500 for 230
+sound: note 65 velocity 80 at +750 for 230
+sound: note 67 velocity 80 at +1000 for 230
+sound: note 69 velocity 80 at +1250 for 230
+sound: note 71 velocity 80 at +1500 for 230
+sound: note 72 velocity 80 at +1750 for 230
+sound: silence
+sound: note 60 velocity 100 at +0 for 1000
+sound: note 64 velocity 60 at +0 for 500
+sound: note 67 velocity 60 at +0 for 500
+sound: note 72 velocity 90 at +500 for 500
+sound: silence
+sound: note 48 velocity 80 at +0 for 300
+sound: note 49 velocity 80 at +400 for 300
+sound: silence
+sound: all ok

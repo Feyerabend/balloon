@@ -229,7 +229,67 @@ function acceptDrops() {
   });
 }
 
-const imports = { env: { host_write: hostWrite, host_snapshot: hostSnapshot, host_forget: hostForget, host_file: hostFile } };
+// ---- sound ----------------------------------------------------------------------
+//
+// Notes from the machine (Sound, in Smalltalk), played by Web Audio: a
+// plain triangle wave with a short rise and fall, as a machine of the
+// time might have made. Each note comes with the time it begins on the
+// machine's clock (the frames' time, in milliseconds, kept to 30 bits),
+// which is turned into the AudioContext's. Browsers let sound start only
+// after the person has clicked or typed, so the context is made, or
+// woken, then; notes before it are not heard.
+
+const SOUND = { NOTE: 0, SILENCE: 1 };
+let audio = null, audioOut = null;
+const sounding = new Set();
+
+function wakeAudio() {
+  try {
+    if (!audio) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audio = new AC();
+      audioOut = audio.createGain();
+      audioOut.gain.value = 0.25;
+      audioOut.connect(audio.destination);
+    }
+    if (audio.state === "suspended") audio.resume();
+  } catch (e) { audio = null; }
+}
+for (const type of ["pointerdown", "keydown"]) addEventListener(type, wakeAudio, { capture: true });
+
+function hostSound(op, pitch, velocity, atMs, lengthMs) {
+  if (op === SOUND.SILENCE) {
+    for (const o of sounding) { try { o.stop(); } catch (e) { /* not started */ } }
+    sounding.clear();
+    return 1;
+  }
+  if (op !== SOUND.NOTE || !audio) return audio ? 0 : 1;   // no context yet: a note unheard
+  // from the machine's clock to the AudioContext's, both in seconds
+  const MASK = 0x40000000;
+  let ahead = (atMs - (performance.now() % MASK)) % MASK;
+  if (ahead > MASK / 2) ahead -= MASK;
+  if (ahead < -MASK / 2) ahead += MASK;
+  const t0 = audio.currentTime + Math.max(0, ahead) / 1000;
+  const t1 = t0 + lengthMs / 1000;
+  const peak = (velocity / 127) * 0.6;
+  const osc = audio.createOscillator(), env = audio.createGain();
+  osc.type = "triangle";
+  osc.frequency.value = 440 * Math.pow(2, (pitch - 69) / 12);
+  env.gain.setValueAtTime(0, t0);
+  env.gain.linearRampToValueAtTime(peak, t0 + 0.005);
+  env.gain.setTargetAtTime(peak * 0.7, t0 + 0.005, 0.08);
+  env.gain.setValueAtTime(peak * 0.7, Math.max(t0 + 0.006, t1 - 0.02));
+  env.gain.linearRampToValueAtTime(0, t1);
+  osc.connect(env).connect(audioOut);
+  osc.start(t0);
+  osc.stop(t1 + 0.01);
+  sounding.add(osc);
+  osc.onended = () => { sounding.delete(osc); env.disconnect(); };
+  return 1;
+}
+
+const imports = { env: { host_write: hostWrite, host_snapshot: hostSnapshot, host_forget: hostForget, host_file: hostFile, host_sound: hostSound } };
 
 // Copy a saved snapshot into the machine and resume it; false if there is
 // none, or it will not do.

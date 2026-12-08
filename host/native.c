@@ -26,6 +26,22 @@ void host_write(const char *s, uint32_t n)
     fflush(stdout);
 }
 
+/* No sound here: each note is written to the console, its time counted
+ * from the first note after the start or the last silence, so that a
+ * test sees the same lines at every run. */
+static int sound_from_set;
+static int32_t sound_from;
+
+int32_t host_sound(int32_t op, int32_t pitch, int32_t velocity, int32_t at_ms, int32_t length_ms)
+{
+    if (op == SOUND_SILENCE) { sound_from_set = 0; printf("sound: silence\n"); fflush(stdout); return 1; }
+    if (op != SOUND_NOTE) return 0;
+    if (!sound_from_set) { sound_from = at_ms; sound_from_set = 1; }
+    printf("sound: note %d velocity %d at +%d for %d\n", pitch, velocity, at_ms - sound_from, length_ms);
+    fflush(stdout);
+    return 1;
+}
+
 /* --snapshot FILE: where Smalltalk snapshot saves, and what is resumed */
 static const char *snapshot_path;
 

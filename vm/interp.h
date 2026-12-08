@@ -150,6 +150,19 @@ __attribute__((import_module("env"), import_name("host_file")))
 #endif
 int32_t host_file(int32_t op, const uint8_t *name, uint32_t name_len, uint8_t *buf, uint32_t len);
 
+/* The host's sound: notes, each a pitch (a MIDI key number, 60 the middle
+ * C), a velocity (1 to 127), a time on the machine's millisecond clock
+ * (clock_ms) at which it begins, and a length in milliseconds. A note
+ * whose time has passed begins at once. Natively there is no sound: the
+ * notes are written to the console, for the tests.
+ *   SOUND_NOTE     schedule a note: 1, or 0 if the host has no sound
+ *   SOUND_SILENCE  stop every note, sounding or scheduled: 1 or 0 */
+enum { SOUND_NOTE, SOUND_SILENCE };
+#ifdef __wasm__
+__attribute__((import_module("env"), import_name("host_sound")))
+#endif
+int32_t host_sound(int32_t op, int32_t pitch, int32_t velocity, int32_t at_ms, int32_t length_ms);
+
 /* The host's console: Transcript output, and the interpreter's own
  * complaints. host/native.c writes it to stdout; the browser to the console. */
 #ifdef __wasm__

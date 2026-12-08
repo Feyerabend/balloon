@@ -22,7 +22,7 @@ INTERP_SRC = vm/om.c vm/interp.c vm/image.c vm/snapshot.c vm/bitblt.c vm/screen.
 # The image's Smalltalk, in the order it is read: the kernel, graphics (with
 # the font, made from fonts/abc80.txt by tools/mkfont.py), then MVC.
 KERNEL_ST = st/kernel/Object.st st/kernel/Behavior.st st/kernel/Magnitude.st st/kernel/Numbers.st \
-            st/kernel/Collection.st st/kernel/Streams.st st/kernel/Files.st st/kernel/Methods.st st/kernel/Processes.st st/kernel/Compiler.st st/kernel/System.st \
+            st/kernel/Collection.st st/kernel/Streams.st st/kernel/Files.st st/kernel/Methods.st st/kernel/Processes.st st/kernel/Compiler.st st/kernel/System.st st/kernel/Sound.st \
             st/graphics/Graphics.st build/Font.st st/mvc/MVC.st st/mvc/Tools.st \
             st/star/Text.st st/star/Star.st st/star/Records.st st/star/Paint.st st/star/Cards.st
 
@@ -140,6 +140,12 @@ test: build/shot build/omtest build/balloon build/balloon-asan build/kernel.imag
 	  grep "^ok: \|^FAIL" build/files.out; \
 	  if grep -qx "files: all ok" build/files.out && test -f build/files/FiledIn.st; then echo "ok: the files"; \
 	  else cat build/files.out; echo "FAIL: files"; exit 1; fi
+	@echo "== sound: notes, a player in a process, the host told of each note"
+	@$(PYTHON) -I tools/stc.py -o build/sound.image --start SoundTest:run $(KERNEL_ST) tests/st/Sound.st > /dev/null
+	@./build/balloon build/sound.image > build/sound.out; \
+	  grep "^ok: \|^FAIL" build/sound.out; \
+	  if grep "^sound: " build/sound.out | diff tests/sound.expected - > build/sound.diff; then echo "ok: the notes the host was told of"; \
+	  else cat build/sound.diff; echo "FAIL: sound"; exit 1; fi
 	@echo "== the tutorial's examples"
 	@$(PYTHON) -I tools/stc.py -o build/tutorial.image --start TutorialTest:run $(KERNEL_ST) docs/tutorial/Counter.st docs/tutorial/StarNote.st tests/st/Tutorial.st > /dev/null
 	@./build/balloon build/tutorial.image > build/tutorial.out; \

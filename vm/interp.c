@@ -611,6 +611,24 @@ static int prim_file(int prim, int argc)
     return 0;
 }
 
+/* Sound (primitives 161 and 162), through host_sound:
+ *   Sound primNote: pitch velocity: v at: ms for: length
+ *   Sound primSilence */
+static int prim_sound(int prim, int argc)
+{
+    if (prim == 162) return argc == 0 && host_sound(SOUND_SILENCE, 0, 0, 0, 0) && succeed(0, peek(0));
+    if (argc != 4) return 0;
+    int32_t v[4];
+    for (int i = 0; i < 4; i++) {
+        oop_t o = peek(3 - i);
+        if (!om_is_int(o)) return 0;
+        v[i] = VALUE(o);
+    }
+    if (v[0] < 0 || v[0] > 127 || v[1] < 1 || v[1] > 127 || v[2] < 0 || v[3] < 1 || v[3] > 600000) return 0;
+    if (!host_sound(SOUND_NOTE, v[0], v[1], v[2], v[3])) return 0;
+    return succeed(4, peek(4));
+}
+
 static int prim_host_write(void)
 {
     oop_t s = peek(0);
@@ -1024,6 +1042,7 @@ static int primitive(int prim, int argc)
     case 131: return argc == 0 && succeed(0, INT(sensor_buttons));
     case 132: return argc == 0 && prim_keyboard_next();
     case 133: return argc == 0 && succeed(0, INT((int32_t)clock_ms));
+    case 161: case 162: return prim_sound(prim, argc);
     case 156: return argc == 0 && succeed(0, INT(local_seconds));   /* Time secondsOfDay */
     case 157: return argc == 0 && succeed(0, INT(edition));         /* System edition */
     case 159: return argc == 0 && succeed(0, INT((int32_t)(input_events & 0x3FFFFFFF)));   /* Sensor eventCount */
