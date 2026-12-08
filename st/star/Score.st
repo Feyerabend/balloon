@@ -20,7 +20,7 @@ Our own symbols throughout: the clefs, notes, rests and accidentals are
 drawn below as rows of pixels."!
 
 StarObject subclass: #StarScore
-	instanceVariableNames: 'items clef keyName meter tempo entryValue dotted selection undoState player'
+	instanceVariableNames: 'items clef keyName meter tempo entryValue dotted selection undoState player performance rollSelection showsRoll'
 	classVariableNames: 'Glyphs'
 	poolDictionaries: ''
 	category: 'Star-Score'!
@@ -382,15 +382,20 @@ undo
 	after. Answers whether there was a change to take back."
 	| now |
 	undoState == nil ifTrue: [^false].
-	now := Array with: self items with: self selection.
-	items := undoState first.
-	selection := undoState last.
+	now := Array with: self items with: self selection with: self performance with: self rollSelection.
+	items := undoState at: 1.
+	selection := undoState at: 2.
+	performance := undoState at: 3.
+	rollSelection := undoState at: 4.
 	undoState := now.
 	self changed: #score.
 	^true!
 remember
-	"Before a change: the items as they were, for UNDO."
-	undoState := Array with: (self items collect: [:n | n duplicate]) with: self selection!
+	"Before a change: the items and the performance as they were, for
+	UNDO. (A performance's Notes are not changed, but replaced.)"
+	undoState := Array
+		with: (self items collect: [:n | n duplicate]) with: self selection
+		with: self performance with: self rollSelection!
 newItem: aPitch
 	^StarScoreNote pitch: aPitch value: (StarScore valueOf: self entryValue) dotted: self dotted!
 insert: anItem
@@ -484,7 +489,7 @@ notes
 	^out asArray!
 play
 	self stopPlaying.
-	player := NotePlayer new notes: self notes.
+	player := NotePlayer new notes: self playingNotes.
 	player play!
 stopPlaying
 	player == nil ifFalse: [player stop].
@@ -625,13 +630,15 @@ drawEnd: spot on: f
 !StarScore methodsFor: 'windows'!
 window
 	| v |
-	v := StarWindow on: self commands: #(('Play' #play:) ('Undo' #undo) ('Props' #props) ('Close' #close)).
+	v := StarWindow on: self commands: #(('Play' #play:) ('Roll' #switchView:) ('Export' #export:) ('Undo' #undo) ('Props' #props) ('Close' #close)).
 	v addSubView: (StarScoreView new model: self; yourself).
 	^v!
 play: aController
-	self items isEmpty ifTrue: [^self desktop say: name , ' has no notes to play.'].
+	| from |
+	self playingNotes isEmpty ifTrue: [^self desktop say: name , ' has no notes to play.'].
 	self play.
-	self desktop say: 'Playing ' , name , (self selection > 1 ifTrue: [', from the note selected.'] ifFalse: ['.']) , ' STOP stops it.'! !
+	from := self showsRoll ifTrue: [self rollSelection] ifFalse: [self selection].
+	self desktop say: 'Playing ' , name , (from > 1 ifTrue: [', from the note selected.'] ifFalse: ['.']) , ' STOP stops it.'! !
 
 !StarScore methodsFor: 'commands in windows'!
 starUndoIn: aController
@@ -648,6 +655,7 @@ duplicate
 	^(StarScore named: name)
 		items: (self items collect: [:n | n duplicate]);
 		clef: self clef; keyName: self keyName; meter: self meter; tempo: self tempo;
+		performance: self performance; showRoll: self showsRoll;
 		yourself! !
 
 !StarScore methodsFor: 'printing'!
@@ -670,7 +678,9 @@ top
 	top == nil ifTrue: [top := 0].
 	^top!
 scroll: pixels
-	top := ((self top + pixels) min: (self scoreForm height - (frame height - 12) max: 0)) max: 0.
+	| h |
+	h := model showsRoll ifTrue: [self rollForm height] ifFalse: [self scoreForm height].
+	top := ((self top + pixels) min: (h - (frame height - 12) max: 0)) max: 0.
 	self display! !
 
 !StarScoreView methodsFor: 'layout'!
@@ -721,8 +731,9 @@ indexBefore: aPoint
 
 !StarScoreView methodsFor: 'displaying'!
 displayView
-	"The palette, then the score on white."
+	"The palette, then the score on white; or the piano roll."
 	| box r f |
+	model showsRoll ifTrue: [^self displayRoll].
 	box := self insideFrame.
 	Display fill: box mask: Form white.
 	self displayPalette.
@@ -774,6 +785,7 @@ redButtonActivity
 	"In the palette, choose; on a note, select it and drag it up or down;
 	elsewhere on the staff, put a new note there."
 	| p i spot q s pos |
+	model showsRoll ifTrue: [^self rollButtonActivity].
 	p := Sensor mousePoint.
 	view topView controller takeFocus.
 	i := view paletteAt: p.
@@ -808,6 +820,7 @@ typed: aCharacter
 	c := aCharacter.
 	code = 17 ifTrue: [^view scroll: -20].
 	code = 18 ifTrue: [^view scroll: 20].
+	model showsRoll ifTrue: [^self rollTyped: aCharacter].
 	code = 28 ifTrue: [^model select: model selection - 1].
 	code = 29 ifTrue: [^model select: model selection + 1].
 	code = 30 ifTrue: [^model stepSelection: 1].

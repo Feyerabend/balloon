@@ -498,3 +498,23 @@ StarDesktop odeToJoy lengthString ==> '15 notes and rests, 4 bars'
 | s | s := StarDesktop odeToJoy. s select: 1. s chooseValue: 'Half'. s totalDuration ==> (17/4)
 (StarDesktop odeToJoy formWidth: 288 selection: 0) width ==> 288
 StarDesktop odeToJoy isPicture & (StarDesktop sketch isPicture) & (StarDocument new isPicture not) ==> true
+
+# MIDI files (S5.3): written and read back; the piano roll of a score
+(MidiFile fromString: (MidiFile notes: (Array with: (Note pitch: 60 start: 0 length: 300) with: (Note pitch: 62 velocity: 99 start: 1000 length: 1))) contents) notes last velocity ==> 99
+(MidiFile fromString: (MidiFile notes: (Array with: (Note pitch: 60 start: 0 length: 300) with: (Note pitch: 62 start: 1000 length: 1))) contents) duration ==> 1001
+(MidiFile notes: (Array with: (Note pitch: 60 start: 0 length: 300))) contents size ==> 41
+(MidiFile isMidi: 'MThd') | (MidiFile isMidi: (MidiFile notes: #()) contents) ==> true
+| s | s := StarScore named: 'a'. s performance: (Array with: (Note pitch: 60 start: 500 length: 400) with: (Note pitch: 64 start: 0 length: 100)). (s performance collect: [:n | n pitch]) ==> (64 60 )
+| s | s := StarScore named: 'a'. s performance: (Array with: (Note pitch: 60 start: 500 length: 400) with: (Note pitch: 64 start: 0 length: 100)). s rollRange ==> (54 70 )
+| s | s := StarScore named: 'a'. s performance: (Array with: (Note pitch: 60 start: 500 length: 400) with: (Note pitch: 64 start: 0 length: 100)). s duration ==> 900
+| s | s := StarScore named: 'a'. s performance: (Array with: (Note pitch: 60 start: 500 length: 400) with: (Note pitch: 64 start: 0 length: 100)). s showRoll: true. s rollSelect: 2. (s playingNotes collect: [:n | n start]) , (s playingNotes collect: [:n | n length]) ==> (0 400 )
+| s | s := StarScore named: 'a'. s performance: (Array with: (Note pitch: 60 start: 500 length: 400) with: (Note pitch: 64 start: 0 length: 100)). s rollSelect: 1. s remember. s moveNote: s selectedNote by: 1000 pitch: 2. (s performance collect: [:n | n pitch]) , (Array with: s rollSelection) ==> (60 66 2 )
+| s | s := StarScore named: 'a'. s performance: (Array with: (Note pitch: 60 start: 500 length: 400) with: (Note pitch: 64 start: 0 length: 100)). s rollSelect: 1. s remember. s moveNote: s selectedNote by: 1000 pitch: 2. s undo. (s performance collect: [:n | n start]) ==> (0 500 )
+| s | s := StarScore named: 'a'. s performance: (Array with: (Note pitch: 60 start: 500 length: 400) with: (Note pitch: 64 start: 0 length: 100)). s rollSelect: 2. s remember. s stretchNote: s selectedNote by: -1000. s selectedNote length ==> 10
+| s | s := StarScore named: 'a'. s performance: (Array with: (Note pitch: 60 start: 500 length: 400) with: (Note pitch: 64 start: 0 length: 100)). s rollSelect: 1. s deleteNote. s performance size ==> 1
+| s | s := StarScore named: 'a'. s performance: (Array with: (Note pitch: 60 start: 500 length: 400) with: (Note pitch: 64 start: 0 length: 100)). (s rollNoteAt: 30 @ 26 width: 380) , (s rollNoteAt: 36 @ 27 width: 380) ==> (1 false 1 true )
+| s | s := StarScore named: 'a'. s performance: (Array with: (Note pitch: 60 start: 500 length: 400) with: (Note pitch: 64 start: 0 length: 100)). s rollNoteAt: 30 @ 30 width: 380 ==> nil
+| s | s := StarScore named: 'a'. s performance: (Array with: (Note pitch: 60 start: 500 length: 400) with: (Note pitch: 64 start: 0 length: 100)). (s rollFormWidth: 380) extent ==> 380@73
+(StarScore named: 'Ode to Joy!') fileName ==> 'Ode-to-Joy.mid'
+(StarScore named: 'a') timeString: 65000 ==> '1:05'
+| m | m := MidiFile notes: (Array with: (Note pitch: 60 start: 0 length: 300)). (StarScore fromMidi: (MidiFile fromString: m contents) named: 'b') showsRoll ==> true

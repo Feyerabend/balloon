@@ -110,7 +110,22 @@ One new primitive and its host side:
   are both "pictures" there now). Ode to Joy is on the desktop to begin
   with. Not yet: chords, ties across bars, beams (S5.4).
 - **S5.3 MIDI files.** Read and write; a dropped `.mid` becomes a score's
-  performance; the piano roll.
+  performance; the piano roll. *Done:* `MidiFile` in `st/kernel/Midi.st`
+  reads formats 0 and 1 (tempo changes, running status, note offs as
+  note ons of velocity 0, the channels kept apart) into Notes in
+  milliseconds, and writes format 0 at 500 ticks a quarter, a tick a
+  millisecond, so what is written comes back the same. A score keeps a
+  performance beside its notation; Roll, in its header, shows it as a
+  piano roll in lines (`st/star/Roll.st`), and a score with no
+  performance is given one from its notes. In the roll: select, drag in
+  time and pitch, stretch by the end, arrows, DELETE, UNDO, Play from
+  the note selected; Export writes what is shown as a `.mid`. The
+  desktop looks among the files once a second, and a new `.mid` (one
+  dropped on the page) becomes a score there, selected. Tests:
+  `tools/mkmidi.py` writes `ode.mid` and `ode-played.mid` and the
+  played file's notes as Python works them out; `tests/st/Midi.st`
+  reads both and compares. The notation is not yet made from a
+  performance: that is transcription, S5.4.
 - **S5.4 Transcription.** Beat, quantize, split, voices, spelling, each a
   command with UNDO; two staves, ties and beams.
 - **S5.5 Live playing.** Key ups, Web MIDI, recording.

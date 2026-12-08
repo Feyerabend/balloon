@@ -1,0 +1,70 @@
+"A start for the MIDI test (see the Makefile), run with --files on a
+directory holding the files tools/mkmidi.py makes: ode.mid read and
+checked, ode-played.mid read and its notes written out a line each for
+the Makefile to compare with ode-played.txt, and a file written and
+read back the same."!
+
+Object subclass: #MidiTest
+	instanceVariableNames: ''
+	classVariableNames: 'Failures'
+	poolDictionaries: ''
+	category: 'Tests'!
+
+!MidiTest class methodsFor: 'running'!
+run
+	Failures := 0.
+	self exact; played; written; refused.
+	Failures = 0
+		ifTrue: [Transcript show: 'midi: all ok'; cr]
+		ifFalse: [Transcript show: 'midi: '; print: Failures; show: ' failed'; cr]!
+exact
+	| m n |
+	m := MidiFile fromString: (Disk contentsOf: 'ode.mid').
+	self check: 'a file of format 0 is read: its name, tempo and meter' that:
+		m name = 'Ode to Joy' & (m tempo = 120) & (m meter = #(4 4)).
+	self check: 'thirty notes, in order' that: m notes size = 30.
+	n := m notes first.
+	self check: 'the first an E at once, nine tenths of a quarter at 120' that:
+		n pitch = 64 & (n start = 0) & (n length = 450) & (n velocity = 80).
+	n := m notes last.
+	self check: 'the last a C after fifteen seconds, nine tenths of a half' that:
+		n pitch = 60 & (n start = 15000) & (n length = 900).
+	self check: 'the dotted quarter and the eighth' that:
+		((m notes copyFrom: 13 to: 14) collect: [:x | x length]) = #(675 225)!
+played
+	| m |
+	m := MidiFile fromString: (Disk contentsOf: 'ode-played.mid').
+	self check: 'a file of format 1, two tracks, running status, offs as ons: thirty notes' that:
+		m notes size = 30.
+	self check: 'the same tune' that:
+		(m notes collect: [:x | x pitch]) =
+			((MidiFile fromString: (Disk contentsOf: 'ode.mid')) notes collect: [:x | x pitch]).
+	m notes do: [:x |
+		Transcript show: 'midi: '; print: x pitch; show: ' '; print: x velocity;
+			show: ' '; print: x start; show: ' '; print: x length; cr]!
+written
+	| notes m back ok |
+	notes := Array
+		with: (Note pitch: 60 velocity: 90 start: 0 length: 500)
+		with: (Note pitch: 64 velocity: 70 start: 0 length: 1000)
+		with: (Note pitch: 67 velocity: 50 start: 500 length: 300)
+		with: (Note pitch: 60 velocity: 100 start: 500 length: 20000).
+	m := MidiFile notes: notes.
+	m name: 'A chord'.
+	Disk at: 'chord.mid' put: m contents.
+	back := MidiFile fromString: (Disk contentsOf: 'chord.mid').
+	ok := back name = 'A chord' & (back notes size = 4).
+	ok ifTrue: [
+		m notes doWithIndex: [:a :i | | b |
+			b := back notes at: i.
+			ok := ok & (a pitch = b pitch) & (a velocity = b velocity) & (a start = b start) & (a length = b length)]].
+	self check: 'a file written is read back the same' that: ok.
+	self check: 'and a key held over another of the same' that: (back notes collect: [:x | x stop]) = #(500 1000 20500 800)!
+refused
+	self check: 'what is not a MIDI file is not one' that: (MidiFile isMidi: 'P4 336 432') not! !
+
+!MidiTest class methodsFor: 'private'!
+check: aString that: aBoolean
+	aBoolean == true
+		ifTrue: [Transcript show: 'ok: '; show: aString; cr]
+		ifFalse: [Transcript show: 'FAIL: '; show: aString; cr. Failures := Failures + 1]! !

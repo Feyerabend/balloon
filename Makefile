@@ -22,9 +22,9 @@ INTERP_SRC = vm/om.c vm/interp.c vm/image.c vm/snapshot.c vm/bitblt.c vm/screen.
 # The image's Smalltalk, in the order it is read: the kernel, graphics (with
 # the font, made from fonts/abc80.txt by tools/mkfont.py), then MVC.
 KERNEL_ST = st/kernel/Object.st st/kernel/Behavior.st st/kernel/Magnitude.st st/kernel/Numbers.st \
-            st/kernel/Collection.st st/kernel/Streams.st st/kernel/Files.st st/kernel/Methods.st st/kernel/Processes.st st/kernel/Compiler.st st/kernel/System.st st/kernel/Sound.st \
+            st/kernel/Collection.st st/kernel/Streams.st st/kernel/Files.st st/kernel/Methods.st st/kernel/Processes.st st/kernel/Compiler.st st/kernel/System.st st/kernel/Sound.st st/kernel/Midi.st \
             st/graphics/Graphics.st build/Font.st st/mvc/MVC.st st/mvc/Tools.st \
-            st/star/Text.st st/star/Star.st st/star/Records.st st/star/Paint.st st/star/Cards.st st/star/Score.st
+            st/star/Text.st st/star/Star.st st/star/Records.st st/star/Paint.st st/star/Cards.st st/star/Score.st st/star/Roll.st
 
 CFLAGS        = -std=c11 -Wall -Wextra -Werror -Ivm -Ibuild -D_DEFAULT_SOURCE
 WASM_CFLAGS   = $(CFLAGS) --target=wasm32 -O2 -ffreestanding -fno-builtin -nostdlib -mbulk-memory
@@ -146,6 +146,13 @@ test: build/shot build/omtest build/balloon build/balloon-asan build/kernel.imag
 	  grep "^ok: \|^FAIL" build/sound.out; \
 	  if grep "^sound: " build/sound.out | diff tests/sound.expected - > build/sound.diff; then echo "ok: the notes the host was told of"; \
 	  else cat build/sound.diff; echo "FAIL: sound"; exit 1; fi
+	@echo "== MIDI files: read, and written and read back"
+	@$(PYTHON) -I tools/stc.py -o build/midi.image --start MidiTest:run $(KERNEL_ST) tests/st/Midi.st > /dev/null
+	@rm -rf build/midi; $(PYTHON) -I tools/mkmidi.py build/midi
+	@./build/balloon --files build/midi build/midi.image > build/midi.out; \
+	  grep "^ok: \|^FAIL" build/midi.out; \
+	  if grep -qx "midi: all ok" build/midi.out && grep "^midi: [0-9]" build/midi.out | sed 's/^midi: //' | diff build/midi/ode-played.txt - > build/midi.diff; \
+	  then echo "ok: the MIDI files"; else cat build/midi.out build/midi.diff; echo "FAIL: MIDI files"; exit 1; fi
 	@echo "== the tutorial's examples"
 	@$(PYTHON) -I tools/stc.py -o build/tutorial.image --start TutorialTest:run $(KERNEL_ST) docs/tutorial/Counter.st docs/tutorial/StarNote.st tests/st/Tutorial.st > /dev/null
 	@./build/balloon build/tutorial.image > build/tutorial.out; \

@@ -982,7 +982,7 @@ static int write_star(const char *path)
     click(341 + 62 + 4, 347 + 68 - 16);                /* above the first note: a B after it */
     ok &= expect_since("sound: note 71 for 250");
     since();
-    click(500, 335);                                   /* Play, in the header */
+    click(414, 335);                                   /* Play, in the header */
     ok &= expect_since("Playing Ode to Joy, from the note selected. STOP stops it.");
     ok &= expect_since("sound: note 71 for 450");
     key(135);                                          /* STOP */
@@ -997,6 +997,64 @@ static int write_star(const char *path)
     frames(10);
     picture("star-score");
     if (ok) printf("ok: a score: a note selected, moved, UNDO, a note put, played and stopped, and printed\n");
+
+    /* S5.3: a MIDI file comes among the files, as one dropped on the page
+     * does: C, E and G, half a second each; the desktop finds it within a
+     * second, and it is a score, selected, to be opened as a piano roll. */
+    static const uint8_t arpeggio[] = {
+        'M','T','h','d', 0,0,0,6, 0,0, 0,1, 0x01,0xF4,
+        'M','T','r','k', 0,0,0,33,
+        0x00, 0xFF,0x51,0x03, 0x07,0xA1,0x20,
+        0x00, 0x90,60,80,  0x83,0x42, 60,0,
+        0x32, 64,80,  0x83,0x42, 64,0,
+        0x32, 67,80,  0x83,0x42, 67,0,
+        0x00, 0xFF,0x2F,0x00 };
+    vm_event(EV_MOUSE_MOVE, 160, 470, 0); frames(3);
+    host_file(FILE_WRITE, (const uint8_t *)"Arpeggio.mid", 12, (uint8_t *)arpeggio, sizeof arpeggio);
+    ok &= frames_until("Arpeggio, from the file Arpeggio.mid, is on the desktop: OPEN it for its piano roll.", 200);
+    key(128);
+    ok &= expect("Opened Arpeggio.");
+    /* Its window is the third, the roll drawn from 259, 347: C4 to C5
+     * and some room (56 to 72), three pixels a half step, the notes' bars
+     * from 28 across, a pixel to 10 ms. E, at half a second: */
+    #define ROLL_X(ms) (259 + 28 + (ms) / 10)
+    #define ROLL_Y(p) (347 + (72 - (p)) * 3 + 8)
+    since();
+    click(ROLL_X(600), ROLL_Y(64));                    /* E selected */
+    ok &= expect_since("sound: note 64 for 250");
+    key(30);                                           /* a half step up */
+    ok &= expect_since("sound: note 65 for 250");
+    key(134);                                          /* UNDO */
+    ok &= expect("Took back the last change to Arpeggio.");
+    since();
+    click(414, 335);                                   /* Play */
+    ok &= expect_since("Playing Arpeggio, from the note selected. STOP stops it.");
+    ok &= expect_since("sound: note 64 for 450");
+    key(135);
+    ok &= expect("Stopped the music.");
+    since();
+    vm_event(EV_MOUSE_MOVE, ROLL_X(600), ROLL_Y(64), 0); frames(3);
+    vm_event(EV_MOUSE_DOWN, 0, 0, 0); frames(3);       /* E dragged later and up a whole step, shown selected, reversed */
+    vm_event(EV_MOUSE_MOVE, ROLL_X(800), ROLL_Y(66), 0); frames(5);
+    vm_event(EV_MOUSE_UP, 0, 0, 0); frames(5);
+    ok &= expect_since("sound: note 66 for 250");
+    if (!black_at(ROLL_X(1100), ROLL_Y(66) - 1) || black_at(ROLL_X(560), ROLL_Y(64))) {
+        fprintf(stderr, "FAIL: the note dragged is not where it was taken\n"); write_ppm("build/roll.ppm"); ok = 0;
+    }
+    click(490, 335);                                   /* Export */
+    ok &= expect("Exported Arpeggio as Arpeggio.mid, a MIDI file.");
+    {
+        uint8_t head[4] = {0};
+        if (host_file(FILE_SIZE, (const uint8_t *)"Arpeggio.mid", 12, 0, 0) <= 14
+            || host_file(FILE_READ, (const uint8_t *)"Arpeggio.mid", 12, head, 4) != 4 || memcmp(head, "MThd", 4)) {
+            fprintf(stderr, "FAIL: Arpeggio.mid is not among the files as a MIDI file\n"); ok = 0;
+        }
+    }
+    click(450, 181);                                   /* Roll, in Ode to Joy's header, now the second window */
+    ok &= expect("The piano roll of Ode to Joy: its notes as played, 16 notes.");
+    frames(10);
+    picture("star-roll");
+    if (ok) printf("ok: a MIDI file among the files is a score: its roll, a note raised, UNDO, played, dragged, exported; a score's roll\n");
     return ok && write_ppm(path);
 }
 
