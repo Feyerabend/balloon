@@ -22,10 +22,15 @@ desktop, with the file's notes for its performance."!
 !StarScore class methodsFor: 'instance creation'!
 fromMidi: aMidiFile named: aString
 	"A score with the file's notes for its performance, shown as a roll;
-	the tempo and meter of the file where the sheet has them."
-	| s t m |
+	the tempo and meter of the file where the sheet has them; the piano's
+	two staves if it goes well below middle C and above it."
+	| s t m low high |
 	s := self named: aString.
 	s performance: aMidiFile notes; showRoll: true.
+	aMidiFile notes isEmpty ifFalse: [
+		low := aMidiFile notes inject: 127 into: [:a :n | a min: n pitch].
+		high := aMidiFile notes inject: 0 into: [:a :n | a max: n pitch].
+		(low < 57 and: [high > 64]) ifTrue: [s clef: 'Piano']].
 	t := aMidiFile tempo printString.
 	(self tempos includes: t) ifTrue: [s tempo: t].
 	aMidiFile meter == nil ifFalse: [
@@ -243,7 +248,7 @@ switchView: aController
 	self performance isEmpty ifTrue: [
 		was := self selection.
 		selection := 0.
-		self items isEmpty ifFalse: [performance := self notes].
+		self totalDuration > 0 ifTrue: [performance := self notes].
 		selection := was].
 	self showRoll: true.
 	self desktop say: 'The piano roll of ' , name , ': its notes as played, ' ,

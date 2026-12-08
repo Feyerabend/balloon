@@ -13,7 +13,7 @@ Object subclass: #MidiTest
 !MidiTest class methodsFor: 'running'!
 run
 	Failures := 0.
-	self exact; played; written; refused; notated.
+	self exact; played; written; refused; notated; twoHands.
 	Failures = 0
 		ifTrue: [Transcript show: 'midi: all ok'; cr]
 		ifFalse: [Transcript show: 'midi: '; print: Failures; show: ' failed'; cr]!
@@ -76,7 +76,23 @@ notated
 	self check: 'the file played, notated: the same, its beat followed as it slows' that:
 		(played items collect: [:i | i duration * 8]) = eighths &
 		((played items collect: [:i | i pitch]) = (exact items collect: [:i | i pitch])).
-	self check: 'eight bars of four quarters' that: played totalDuration = 8! !
+	self check: 'eight bars of four quarters' that: played totalDuration = 8!
+twoHands
+	"The file for two hands: on the piano's staves, the tune in the right
+	hand, the chords in the left."
+	| s right left |
+	s := StarScore fromMidi: (MidiFile fromString: (Disk contentsOf: 'ode-hands.mid')) named: 'hands'.
+	self check: 'a file for two hands is given the piano''s staves' that: s isPiano.
+	self check: 'notated: nine chords, all the left hand''s' that: s notate = 9.
+	right := s voices at: 1.
+	left := s voices at: 2.
+	self check: 'the right hand the tune' that:
+		(right collect: [:i | i duration * 8]) = #(2 2 2 2 2 2 2 2 2 2 2 2 3 1 4 2 2 2 2 2 2 2 2 2 2 2 2 3 1 4).
+	self check: 'the left hand a chord a bar, two in the last' that:
+		(left collect: [:i | i duration]) = (#(1 1 1 1 1 1 1) , (Array with: 1 / 2 with: 1 / 2)) &
+		((left collect: [:i | i pitches]) first = #(48 55)) & ((left collect: [:i | i pitches]) last = #(48 55)).
+	self check: 'the two hands played together' that:
+		(s notes select: [:n | n start = 0]) size = 3! !
 
 !MidiTest class methodsFor: 'private'!
 check: aString that: aBoolean

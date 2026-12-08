@@ -139,8 +139,21 @@ One new primitive and its host side:
     or unties the note selected). Notes struck together: the highest is
     kept. UNDO takes it all back. The test: the uneven, slowing
     `ode-played.mid` notates exactly as the written one.
-  - **S5.4b Chords, voices and two staves.** Items of several pitches;
-    voices; the piano's two staves, split at a pitch.
+  - **S5.4b Chords, voices and two staves.** *Done:* an item is a note,
+    a chord or a rest; a score has two voices, laid out together in
+    columns of what begins at once (Mockingbird's syncs), each column
+    as wide as its shortest value needs. Piano, on the sheet, gives two
+    staves, treble and bass, joined and barred together, the first
+    voice on the upper and the second on the lower; on one staff the
+    first voice's stems go up and the second's down. In a chord a head
+    a step from the next is put beside the stem, and accidentals close
+    together are staggered. Click in the column of the note selected
+    to add to its chord; the palette's last box (or `v`) chooses the
+    voice, and on the piano's staves the staff clicked does. Notate
+    makes chords of what begins together and, for the piano, parts the
+    hands at middle C; a MIDI file that goes well below and above
+    middle C is given the piano's staves. Tested with `ode-hands.mid`
+    (the tune, and a chord a bar in the left hand).
 - **S5.5 Live playing.** Key ups, Web MIDI, recording.
 - **Docs.** A section in HISTORY.md (Mockingbird, and where Balloon
   differs), the score in GUIDE.md, and a TUTORIAL.md example (a new

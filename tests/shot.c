@@ -1056,12 +1056,22 @@ static int write_star(const char *path)
     if (!black_at(341 + 62 + 4, 347 + 76)) {           /* C4, its first note, on a ledger line below */
         fprintf(stderr, "FAIL: the notes notated are not drawn\n"); write_ppm("build/notate.ppm"); ok = 0;
     }
+    /* S5.4b: the second voice, from the palette (its last box), and a D
+     * put in it at the beginning, its stem down beside the C's */
+    click(257 + 4 + 37 + 18, 345 + 4 + 81 + 13);
+    since();
+    click(341 + 62 + 4, 347 + 72);
+    ok &= expect_since("sound: note 62 for 250");
+    frames(5);
+    if (!black_at(341 + 62, 347 + 72 + 20)) {
+        fprintf(stderr, "FAIL: the second voice's note is not drawn, its stem down\n"); write_ppm("build/notate.ppm"); ok = 0;
+    }
     picture("star-notate");
     click(441, 181);                                   /* Roll, in Ode to Joy's header, now the second window */
     ok &= expect("The piano roll of Ode to Joy: its notes as played, 16 notes.");
     frames(10);
     picture("star-roll");
-    if (ok) printf("ok: a MIDI file among the files is a score: its roll, a note raised, UNDO, played, dragged, exported, notated; a score's roll\n");
+    if (ok) printf("ok: a MIDI file among the files is a score: its roll, a note raised, UNDO, played, dragged, exported, notated, a second voice; a score's roll\n");
     return ok && write_ppm(path);
 }
 

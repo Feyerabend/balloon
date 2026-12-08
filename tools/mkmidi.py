@@ -4,6 +4,9 @@ first eight bars of Beethoven's Ode to Joy), written out twice.
 
   ode.mid         exactly as written: format 0, 480 ticks to a quarter,
                   120 beats a minute, every note on time.
+  ode-hands.mid   for two hands: the tune, and below it the left hand's
+                  chords (C and G, or G and D), a bar each, the last
+                  bar two halves; exactly, format 0.
   ode-played.txt  the notes of ode-played.mid, a line each: key,
                   velocity, start and length in milliseconds, the times
                   worked out here through the tempos, for the tests to
@@ -70,6 +73,32 @@ def exact():
     return head + track(events)
 
 
+# The left hand: (bass, fifth above, bars long), the harmony of each bar.
+LEFT = [(48, 1), (43, 1), (48, 1), (43, 1), (48, 1), (43, 1), (48, 1), (43, 0.5), (48, 0.5)]
+
+
+def hands():
+    division = 480
+    events = [(0, b"\xff\x03\x0cOde, 2 hands"), (0, tempo(500000))]
+    notes = []
+    t = 0
+    for key, quarters in ODE:
+        length = int(quarters * division)
+        notes.append((t, bytes([0x90, key, 80])))
+        notes.append((t + length * 9 // 10, bytes([0x80, key, 64])))
+        t += length
+    t = 0
+    for bass, bars in LEFT:
+        length = int(bars * 4 * division)
+        for key in (bass, bass + 7):
+            notes.append((t, bytes([0x90, key, 60])))
+            notes.append((t + length * 9 // 10, bytes([0x80, key, 64])))
+        t += length
+    events += sorted(notes, key=lambda e: (e[0], e[1][0] != 0x80, e[1][1]))
+    head = b"MThd" + struct.pack(">IHHH", 6, 0, 1, division)
+    return head + track(events)
+
+
 def played():
     division = 96
     rng = random.Random(1983)
@@ -122,7 +151,7 @@ def main():
         sys.exit(__doc__)
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
-    for name, data in (("ode.mid", exact()), ("ode-played.mid", played())):
+    for name, data in (("ode.mid", exact()), ("ode-played.mid", played()), ("ode-hands.mid", hands())):
         with open(os.path.join(out, name), "wb") as f:
             f.write(data)
     with open(os.path.join(out, "ode-played.txt"), "w") as f:

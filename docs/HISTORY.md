@@ -298,8 +298,10 @@ do not say.
 the Star desktop, which Mockingbird was not. Its performances come from
 MIDI files (MIDI did not exist until 1983) and later from the browser.
 Instead of beats struck by the composer, Notate follows the beat from
-the notes themselves; a melody on one staff comes first, chords, voices
-and two staves later. Its symbols are drawn for it, after nothing of
+the notes themselves, and parts the hands at middle C where Mockingbird
+let the composer put notes into voices; it has two voices and the
+piano's two staves, where Mockingbird had as many as piano music
+needed. Its symbols are drawn for it, after nothing of
 Mockingbird's.
 
 ---

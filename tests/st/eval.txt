@@ -529,11 +529,34 @@ StarDesktop odeToJoy isPicture & (StarDesktop sketch isPicture) & (StarDocument 
 | s | s := StarScore named: 'a'. s performance: (Array with: (Note pitch: 60 start: 0 length: 500) with: (Note pitch: 64 start: 10 length: 500) with: (Note pitch: 62 start: 500 length: 500)). s notate ==> 1
 | s | s := StarScore named: 'a'. s performance: (Array with: (Note pitch: 60 start: 0 length: 500) with: (Note pitch: 64 start: 10 length: 500) with: (Note pitch: 62 start: 500 length: 500)). s notate. s items first pitch ==> 64
 | s | s := StarScore named: 'a'. s performance: (Array with: (Note pitch: 60 start: 0 length: 250) with: (Note pitch: 62 start: 250 length: 750)). s notate. (s items collect: [:i | i duration]) ==> ((1/8) (1/8) (1/4) )
-| s | s := StarScore named: 'a'. s grid: 'Sixteenths'. s performance: (Array with: (Note pitch: 60 start: 0 length: 120) with: (Note pitch: 62 start: 125 length: 120) with: (Note pitch: 64 start: 250 length: 250)). s notate. (s beamGroupsIn: (s layoutWidth: 600)) ==> ((1 2 3 ) )
-| s | s := StarScore named: 'a'. s items: (Array with: (StarScoreNote pitch: 60 value: 1/2) with: (StarScoreNote pitch: 62 value: 1/8) with: (StarScoreNote pitch: 64 value: 1/8)). s beamGroupsIn: (s layoutWidth: 600) ==> ((2 3 ) )
+| s | s := StarScore named: 'a'. s grid: 'Sixteenths'. s performance: (Array with: (Note pitch: 60 start: 0 length: 120) with: (Note pitch: 62 start: 125 length: 120) with: (Note pitch: 64 start: 250 length: 250)). s notate. (s beamGroupsIn: (s layoutWidth: 600)) collect: [:g | g collect: [:sp | sp index]] ==> ((1 2 3 ) )
+| s | s := StarScore named: 'a'. s items: (Array with: (StarScoreNote pitch: 60 value: 1/2) with: (StarScoreNote pitch: 62 value: 1/8) with: (StarScoreNote pitch: 64 value: 1/8)). (s beamGroupsIn: (s layoutWidth: 600)) collect: [:g | g collect: [:sp | sp index]] ==> ((2 3 ) )
 | s | s := StarScore named: 'a'. s items: (Array with: (StarScoreNote pitch: 60 value: 1/8) with: (StarScoreNote pitch: 62 value: 1/4) with: (StarScoreNote pitch: 64 value: 1/8)). s beamGroupsIn: (s layoutWidth: 600) ==> ()
 | s | s := StarScore named: 'a'. s items: (Array with: ((StarScoreNote pitch: 60 value: 1/4) tied: true; yourself) with: (StarScoreNote pitch: 60 value: 1/4)). (s notes collect: [:n | n length]) ==> (950 )
 | s | s := StarScore named: 'a'. s select: 0. s items: (Array with: (StarScoreNote pitch: 60 value: 1/4) with: (StarScoreNote pitch: 60 value: 1/4)). s select: 1. s toggleTie. s notes size ==> 1
 (StarScore named: 'a') valueAt: 1/8 for: 1/2 ==> ((1/8) false )
 (StarScore named: 'a') valueAt: 1/4 for: 3/4 ==> ((1/2) true )
 ((StarScore named: 'a') meter: '6/8'; valueAt: 1/8 for: 1/2) ==> ((1/4) false )
+
+# Chords, voices and the piano's two staves (S5.4b)
+(StarScoreNote pitches: #(67 60 64) value: 1/4 dotted: false) pitches ==> (60 64 67 )
+(StarScoreNote pitches: #(67 60 64) value: 1/4 dotted: false) pitch ==> 67
+| n | n := StarScoreNote pitch: 60 value: 1/4. n addPitch: 64; addPitch: 60. n pitches ==> (60 64 )
+| n | n := StarScoreNote pitches: #(60 64) value: 1/4 dotted: false. n transpose: 2. n pitches ==> (62 66 )
+(StarScoreNote pitches: #(60 64) value: 1/4 dotted: false) duplicate pitches ==> (60 64 )
+| s | s := StarScore named: 'a'. s items: (Array with: (StarScoreNote pitches: #(60 64) value: 1/4 dotted: false)). s select: 1. s stepSelection: 1. s selectedItem pitches ==> (62 65 )
+| s | s := StarScore named: 'a'. s items: (Array with: (StarScoreNote pitch: 60 value: 1/4)). s select: 1. s addToChord: 4. s selectedItem pitches ==> (60 71 )
+| s | s := StarScore named: 'a'. s items: (Array with: (StarScoreNote pitch: 60 value: 1/4)). s select: 1. s addToChord: 4. s undo. s items first pitches ==> (60 )
+| s | s := StarScore named: 'a'. s items: (Array with: (StarScoreNote pitches: #(60 64 67) value: 1/4 dotted: false)). (s notes collect: [:n | n pitch]) ==> (60 64 67 )
+| s | s := StarScore named: 'a'. s items: (Array with: (StarScoreNote pitch: 72 value: 1/2)). s voice: 2. s items: (Array with: (StarScoreNote pitch: 48 value: 1/4) with: (StarScoreNote pitch: 55 value: 1/4)). (s notes collect: [:n | n start]) ==> (0 0 500 )
+| s | s := StarScore named: 'a'. s items: (Array with: (StarScoreNote pitch: 72 value: 1/2)). s voice: 2. s items: (Array with: (StarScoreNote pitch: 48 value: 1/4) with: (StarScoreNote pitch: 55 value: 1/4)). (s layoutWidth: 600) collect: [:sp | sp voice * 100 + sp x] ==> (162 262 284 )
+| s | s := StarScore named: 'a'. s items: (Array with: (StarScoreNote pitch: 72 value: 1/2)). s voice: 2. s items: (Array with: (StarScoreNote pitch: 48 value: 1/4)). s voice: 1. s select: 1. s voice: 2. s selection ==> 0
+| s | s := StarScore named: 'a'. s items: (Array with: (StarScoreNote pitch: 72 value: 1)). s voice: 2. s items: (Array with: (StarScoreNote pitch: 48 value: 1/4)). s totalDuration ==> 1
+| s | s := StarScore named: 'a'. s clef: 'Piano'. Array with: s systemHeight with: (s staffTop: 1 staff: 2) with: (s staffAt: 120 system: 1) with: (s staffAt: 60 system: 1) ==> (152 100 2 1 )
+| s | s := StarScore named: 'a'. s clef: 'Piano'. s voice: 2. Array with: (s positionOf: 48) with: (s pitchAt: 0) ==> (3 43 )
+| s | s := StarScore named: 'a'. s clef: 'Piano'. (s formWidth: 400 selection: 0) height ==> 160
+| s | s := StarScore named: 'a'. s items: (Array with: (StarScoreNote pitches: #(66 70 73) value: 1/4 dotted: false)). (s layoutWidth: 600) first accidentals ==> (1 -1 1 )
+| s | s := StarScore named: 'a'. s accidentalOffsets: (StarScoreNote pitches: #(66 70 73) value: 1/4 dotted: false) accidentals: #(1 -1 1) staff: 1 ==> (0 7 0 )
+| s | s := StarScore named: 'a'. (s widthOfColumn: (Array with: (StarScoreNote pitch: 60 value: 1) with: (StarScoreNote pitch: 72 value: 1/4))) ==> 22
+| s | s := StarScore named: 'a'. s hasSecond: (StarScoreNote pitches: #(64 65) value: 1/4 dotted: false) ==> true
+| s | s := StarScore named: 'a'. s clef: 'Piano'. s performance: (Array with: (Note pitch: 72 start: 0 length: 900) with: (Note pitch: 48 start: 0 length: 900) with: (Note pitch: 55 start: 0 length: 900)). s notate. (s voices collect: [:v | v first pitches]) ==> ((72 ) (48 55 ) )
