@@ -94,9 +94,14 @@ int32_t host_file(int32_t op, const uint8_t *name, uint32_t n, uint8_t *buf, uin
     return 0;
 }
 
+/* No sound: each note is written to the console, where expect() finds it. */
 int32_t host_sound(int32_t op, int32_t pitch, int32_t velocity, int32_t at_ms, int32_t length_ms)
 {
-    (void)op; (void)pitch; (void)velocity; (void)at_ms; (void)length_ms;
+    char line[64];
+    (void)velocity; (void)at_ms;
+    int n = op == SOUND_SILENCE ? snprintf(line, sizeof line, "sound: silence\n")
+                                : snprintf(line, sizeof line, "sound: note %d for %d\n", pitch, length_ms);
+    host_write(line, (uint32_t)n);
     return 1;
 }
 
@@ -959,6 +964,39 @@ static int write_star(const char *path)
     frames(10);
     picture("star-cards");
     if (ok) printf("ok: a card stack: > to the next card, a button pressed, the map, a card chosen in it, Edit\n");
+
+    /* S5.2: Ode to Joy, a score. Its window is the third, its view from
+     * 257, 345; the score is drawn from 84 in and 2 down, its staff's top
+     * line at 36, a step of the staff 4 pixels, its notes from 62 across,
+     * 22 apart. */
+    click(icon_x(2), icon_y(6));
+    key(128);
+    ok &= expect("Opened Ode to Joy.");
+    since();
+    click(341 + 106 + 4, 347 + 68 - 4);                /* the third note, F, selected */
+    key(30);                                           /* up a step: G */
+    ok &= expect_since("sound: note 67 for 250");
+    key(134);                                          /* UNDO */
+    ok &= expect("Took back the last change to Ode to Joy.");
+    since();
+    click(341 + 62 + 4, 347 + 68 - 16);                /* above the first note: a B after it */
+    ok &= expect_since("sound: note 71 for 250");
+    since();
+    click(500, 335);                                   /* Play, in the header */
+    ok &= expect_since("Playing Ode to Joy, from the note selected. STOP stops it.");
+    ok &= expect_since("sound: note 71 for 450");
+    key(135);                                          /* STOP */
+    ok &= expect("Stopped the music.");
+    key(29);                                           /* the next note selected: the new one shown as it is */
+    frames(5);
+    if (!black_at(341 + 84 + 4, 347 + 68 - 16)) { fprintf(stderr, "FAIL: the new note is not drawn\n"); write_ppm("build/score.ppm"); ok = 0; }
+    click(icon_x(2), icon_y(6));
+    key(131);                                          /* COPY the score */
+    click(icon_x(2), icon_y(3));                       /* to the Printer */
+    ok &= expect("Ode to Joy is sent to Printer.");
+    frames(10);
+    picture("star-score");
+    if (ok) printf("ok: a score: a note selected, moved, UNDO, a note put, played and stopped, and printed\n");
     return ok && write_ppm(path);
 }
 

@@ -69,7 +69,10 @@ worked out from formulas in Smalltalk (after VERK, the ABC 802's work
 processor). Record files fill documents in, a document a record; a
 printer prints them in the background, a page a second, and onto your
 own printer if you like. Paintings with a palette of tools, card stacks
-linked by buttons, and a calculator that counts exactly.
+linked by buttons, and a calculator that counts exactly. Scores, after
+Mockingbird, PARC's music editor: notes put on a staff with the mouse,
+in a key and a meter, played aloud and printed
+([docs/MOCKINGBIRD.md](docs/MOCKINGBIRD.md)).
 
 ![The Star desktop: icons, the keys on the left, and documents shown as their pages](docs/star.png)
 

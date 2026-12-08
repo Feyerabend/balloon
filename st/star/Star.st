@@ -404,19 +404,19 @@ starPropsIn: aController
 
 !StarDocument methodsFor: 'testing'!
 canHold: aStarObject
-	"A painting: copied in, as a frame at the end."
-	^aStarObject isKindOf: StarPainting!
+	"A painting or a score: copied in, as a frame at the end."
+	^aStarObject isPicture!
 keepsWhatItReceives
 	^false! !
 
 !StarDocument methodsFor: 'operations'!
 receive: aPainting on: aDesktop
-	"A copy of the painting, in a frame, in a paragraph of its own at the
-	end of the text, centred."
+	"A copy of the painting (or the score), in a frame, in a paragraph of
+	its own at the end of the text, centred."
 	| t |
 	t := self richText.
 	t replaceFrom: t size to: t size - 1 with: (StarText fromString: '').
-	t replaceFrom: t size to: t size - 1 with: (StarText withFrame: (StarFrame on: (aPainting copyOf: aPainting form))).
+	t replaceFrom: t size to: t size - 1 with: (StarText withFrame: (StarFrame on: aPainting pictureForm)).
 	t lookAt: t size put: 16.
 	self changed: #text.
 	^'A copy of ' , aPainting name , ' is at the end of ' , name , '.'!
@@ -595,8 +595,8 @@ properties
 
 !StarPrinter methodsFor: 'testing'!
 canHold: aStarObject
-	"A document, a painting, or a folder: its documents."
-	^(aStarObject isKindOf: StarDocument) or: [(aStarObject isKindOf: StarFolder) or: [aStarObject isKindOf: StarPainting]]!
+	"A document, a painting or a score, or a folder: its documents."
+	^(aStarObject isKindOf: StarDocument) or: [(aStarObject isKindOf: StarFolder) or: [aStarObject isPicture]]!
 keepsWhatItReceives
 	^false!
 isDeletable
@@ -608,7 +608,7 @@ receive: aStarObject on: aDesktop
 	the document goes back where it was, as on the Star. The pages come
 	out into the tray, one by one, in a process of their own. A folder:
 	each document in it."
-	(aStarObject isKindOf: StarPainting) ifTrue: [
+	aStarObject isPicture ifTrue: [
 		self queue addLast: (Array with: aStarObject name with: aStarObject asText).
 		self changed: #list.
 		self startPrinting.
@@ -1574,6 +1574,7 @@ standard
 	d add: self customers column: 1 row: 5.
 	d add: self sketch column: 2 row: 5.
 	d add: self history column: 1 row: 6.
+	d add: self odeToJoy column: 2 row: 6.
 	^d!
 welcomeText
 	"The Welcome document's text, with @ where its frame goes."
@@ -1620,6 +1621,9 @@ welcomeText
 		('This paragraph is centred,' 0 1)
 		('this one is to the right,' 2 2)
 		('and this one is underlined.' 8 0)
+		('' 0 0)
+		('Scores' 5 0)
+		('Ode to Joy is a score, after Mockingbird, the music editor of PARC: open it, and Play. Choose a value on the left, and click on the staff for a note; drag a note up or down, or use the arrows, # and -. PROPS gives its clef, key, meter and tempo; STOP stops it playing.' 0 3)
 		('' 0 0)
 		('Underneath' 5 0)
 		('The line at the top says what is going on. The yellow or blue button on the desktop (the right or middle button, or Ctrl- or Option-click) gives the Smalltalk-80 menu: a browser, a workspace, the files, the clock. The desktop is made of Smalltalk objects: StarDesktop, StarDocument, StarText, in the categories Star.' 0 3)));
@@ -1859,6 +1863,7 @@ start: aSymbol
 	self say: (aSymbol == #move ifTrue: ['MOVE'] ifFalse: ['COPY']) , ' ' , selection object name ,
 		' to where? Click a folder, a basket, the printer, or a place on the desktop.'!
 stop
+	NotePlayer stopAll ifTrue: [^self say: 'Stopped the music.'].
 	pending == nil ifTrue: [^self say: 'Nothing to stop.'].
 	pending := nil.
 	self say: 'Stopped.'!

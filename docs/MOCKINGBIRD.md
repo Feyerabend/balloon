@@ -98,7 +98,17 @@ One new primitive and its host side:
   `tests/sound.expected`. Try `Sound scale` in a workspace.
 - **S5.2 The score.** `StarScore` with notation only; the score view,
   one staff, our own symbols; notes placed and edited with the mouse;
-  played; printed. An icon and a property sheet.
+  played; printed. An icon and a property sheet. *Done,* in `st/star/Score.st`:
+  one staff, treble or bass; seven keys, four meters, four tempos on its
+  property sheet; a melody of notes and rests as exact Fractions,
+  spelled in the key, with accidentals kept through the bar; systems
+  that break to the window's width. The values on the left as a
+  palette; a click on a note selects it and a drag moves it, a click
+  elsewhere on the staff puts a note there; arrows, `#` and `-`, `1`–`5`,
+  `.` and `r` from the keys; Play from the note selected, STOP; UNDO;
+  COPY into a document or to the printer (the painting and the score
+  are both "pictures" there now). Ode to Joy is on the desktop to begin
+  with. Not yet: chords, ties across bars, beams (S5.4).
 - **S5.3 MIDI files.** Read and write; a dropped `.mid` becomes a score's
   performance; the piano roll.
 - **S5.4 Transcription.** Beat, quantize, split, voices, spelling, each a

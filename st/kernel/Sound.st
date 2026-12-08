@@ -22,7 +22,7 @@ Object subclass: #Note
 
 Object subclass: #NotePlayer
 	instanceVariableNames: 'notes process'
-	classVariableNames: 'Lead'
+	classVariableNames: 'Lead Playing'
 	poolDictionaries: ''
 	category: 'System-Sound'!
 
@@ -95,7 +95,22 @@ lead
 	"How long before a note is due the host is told of it, in milliseconds."
 	^Lead!
 lead: milliseconds
-	Lead := milliseconds! !
+	Lead := milliseconds!
+playing
+	"The players playing now."
+	Playing == nil ifTrue: [Playing := OrderedCollection new].
+	^Playing!
+stopAll
+	"Stop every player; answer whether one was playing."
+	| was |
+	was := self playing asArray.
+	was do: [:p | p stop].
+	^was isEmpty not!
+forget: aPlayer
+	| kept |
+	kept := OrderedCollection new.
+	self playing do: [:p | p == aPlayer ifFalse: [kept add: p]].
+	Playing := kept! !
 
 !NotePlayer methodsFor: 'accessing'!
 notes
@@ -108,7 +123,8 @@ play
 	"Play the notes in a process of its own, and answer the receiver at
 	once. Playing again first stops what is playing."
 	self stop.
-	process := [self playNotes. process := nil] newProcess.
+	NotePlayer playing add: self.
+	process := [self playNotes. process := nil. NotePlayer forget: self] newProcess.
 	process priority: Processor userInterruptPriority.
 	process resume!
 stop
@@ -116,6 +132,7 @@ stop
 	| p |
 	p := process.
 	process := nil.
+	NotePlayer forget: self.
 	p == nil ifFalse: [p terminate. Sound silence]!
 isPlaying
 	^process notNil!
